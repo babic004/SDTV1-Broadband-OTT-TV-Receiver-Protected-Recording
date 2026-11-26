@@ -2,8 +2,7 @@
 **Dokument:** Korisničke priče (User Stories)
 **Oznaka projekta:** O03 | **Grupa:** G7 (Grupa VIII)
 **Članovi tima:** Obradović Duško (RA 40/2023), Stevanović Siniša (RA 58/2023), Babić Nikola (RA 94/2023)
-**Datum:** 25.11.2026. | **Verzija:** 1.5 (Finalna)
-
+**Datum:** 25.11.2026. | **Verzija
 ---
 
 ## 1. Kontekst i Razgraničenje Sistema
