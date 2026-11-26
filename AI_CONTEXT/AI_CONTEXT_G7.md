@@ -1,162 +1,192 @@
 # AI_CONTEXT.md — Handoff Dokument za Projekat O03 (Broadband OTT TV prijemnik)
 
+**Verzija konteksta:** 2.1 | **Datum ažuriranja:** 26.11.2026.
+
 ---
 
 ## 1. Pregled projekta, cilj i okruženje
 
-- **Projekat:** Šifra `O03` — *Broadband OTT TV prijemnik: zaštićeno snimanje* (grupni projekat, 3 studenta).
-- **Tim (Grupa 7 / G7):**
-  - Obradović Duško (`RA 40/2023`)
-  - Stevanović Siniša (`RA 58/2023`)
-  - Babić Nikola (`RA 94/2023`)
-- **Rok i format odbrane:** **03.12.2026.** — 5 minuta prezentacija (**5 slajdova**: uvod, 3 sadržajna slajda, zaključak) + 5 minuta demonstracija uživo (HDMI + projektor) + individualno pitanje za svakog člana.
-- **Obavezni isporučivi rezultati:**
-  1. Detaljna tehnička specifikacija (funkcionalni i nefunkcionalni zahtevi, komponente i interfejsi, tokovi podataka, ponašanje aplikacije, obrada grešaka, plan verifikacije).
-  2. Funkcionalna implementacija (izvorni kod + uputstvo za pokretanje + demonstracija).
-- **Zadatak iz postavke:**
-  - *Specifični deo (O03):* Reprodukovati i ručno snimati stream sa jednostavnom custom enkripcijom; dijalogom unositi ključ i demonstrirati ispravan, pogrešan i nedostajući ključ (vidi usvojeni model autentifikacije i demo tokove u Sekciji 2).
-  - *Zajednički zahtevi (obavezni za sve projekte):* Live TV zapper (sledeći/prethodni servis, direktan unos broja, lista servisa), info dijalog (info banner) pri promeni servisa, regulacija i utišavanje zvuka, EPG/TV vodič, upravljanje tastaturom kao daljinskim upravljačem (strelice, `ENTER`, brojevi, slova za dijaloge).
-  - *Tip prenosa (Broadband OTT):* Lokalni HLS server i javno dostupni HLS/MPEG-DASH streamovi; servisne informacije i EPG dobavljaju se od OTT Middleware (MW) REST servera.
-- **Ciljno okruženje i tehnologije:**
-  - **OS / Platforma:** PC / **Linux** (povezan na TV/ekran preko HDMI i zvučnika); od ponuđenih platformi (*1. Linux Monolit; 2. Linux + Web; 3. Android TV sa TIF*) zaključana je varijanta **2. Linux + Web** (potvrđeno 25.11.2026.).
-  - **Jezik, UI framework, A/V SDK i alati:** *Još nisu finalno izabrani* (u okviru Linux + Web varijante: HTML+CSS+JS za UI, backend jezik i A/V biblioteke otvoreni). Nijedan novi LLM ne sme samoinicijativno pretpostaviti stack dok se tim ne izjasni.
+* **Projekat:** Šifra `O03` — *Broadband OTT TV prijemnik: zaštićeno snimanje* (grupni projekat, 3 studenta).
+* **Tim (Grupa 7 / G7):**
+  * Obradović Duško (`RA 40/2023`)
+  * Stevanović Siniša (`RA 58/2023`)
+  * Babić Nikola (`RA 94/2023`)
+* **Rok i format odbrane:** **03.12.2026.** — 5 minuta prezentacija (**5 slajdova**: uvod, 3 sadržajna slajda, zaključak) + 5 minuta demonstracija uživo (HDMI + projektor) + individualno pitanje za svakog člana.
+* **Obavezni isporučivi rezultati:**
+  1. Detaljna tehnička specifikacija (slučajevi upotrebe, korisničke priče, HLR, LLR / funkcionalni zahtevi, tehnički postulati, komponente i interfejsi, tokovi podataka, stanja, obrada grešaka, plan verifikacije sa dokazima).
+  2. Funkcionalna implementacija (izvorni kod + uputstvo za pokretanje + ponovljiva demonstracija).
+* **Zadatak iz postavke:**
+  * *Specifični deo (O03):* Reprodukovati i ručno snimati stream sa jednostavnom custom enkripcijom; demonstrirati ispravan, pogrešan i nedostajući ključ (vidi usvojeni model rotirajućih ključeva po kanalu i sistemskih tabela ključeva u Sekciji 2.2).
+  * *Zajednički zahtevi (obavezni za sve projekte):* Live TV zapper (sledeći/prethodni servis, direktan unos broja, lista servisa), info dijalog (info banner) pri promeni servisa, regulacija i utišavanje zvuka, EPG/TV vodič, upravljanje tastaturom kao daljinskim upravljačem (strelice, `ENTER`, brojevi, slova za dijaloge).
+  * *Tip prenosa (Broadband OTT):* Lokalni HLS server i javno dostupni HLS/MPEG-DASH streamovi; servisne informacije i EPG dobavljaju se od OTT Middleware (MW) REST servera.
+* **Razdvajanje razvojnog i izvršnog okruženja (po `instrukcije_za_izradu_projekata.md`):**
+  * **Razvojno okruženje:** Linux/Ubuntu (ili uređivanje na Windows/Linux uz prevođenje i testiranje na Linux-u), Git, HTML/CSS/JavaScript + DevTools pregledača za UI, `FFmpeg` / `ffprobe` za pripremu i nezavisnu inspekciju test-medija, automatizovani testovi (`CTest` ili ekvivalent za izabrani backend), debugger i logovi.
+  * **Izvršno okruženje:** PC / **Linux** povezan na ekran/TV preko HDMI i zvučnika; od ponuđenih varijanti (*1. Linux Monolit; 2. Linux + Web; 3. Android TV + TIF*) zaključana je varijanta **2. Linux + Web** (potvrđeno 25.11.2026.).
+  * **Otvoreni delovi stack-a:** Konkretan backend jezik (C/C++/Python/Node.js), A/V/HLS biblioteka (`hls.js` + HTML `<video>` / MSE, `FFmpeg`, `GStreamer` ili `libmpv`) i komunikacioni most (lokalni HTTP/JSON + Fetch API / WebSocket ili Chrome Native Messaging) još nisu zaključani (`OQ-01`). Nijedan LLM ne sme samoinicijativno pretpostaviti stack dok se tim ne izjasni.
 
 ---
 
 ## 2. Usvojene arhitektonske, funkcionalne i dizajnerske odluke
 
-### 2.1 Metodološka pravila i ključni principi iz predavanja (`all-lectures.pdf`, Predavanja 1–7)
-- **Obavezan V-model (V-shape) rada:** Zabranjen je linearni pristup (direktno pisanje koda ili gomilanje nepovezanih zahteva). Svaki nivo specifikacije na levoj strani V-modela mora imati direktan verifikacioni par na desnoj strani (vidi Sekciju 5).
-- **Pravila pisanja zahteva:**
-  - Zabranjene su nejasne/nemerljive formulacije (npr. *"sistem treba da bude brz i pouzdan"*). Svaki zahtev mora imati konkretnu operaciju, očekivani ishod i merljiv kriterijum.
-  - Svaki važan zahtev ima jedinstvenu oznaku (`REQ-XX`), razdvojenu na **obavezne funkcionalnosti** i **moguća proširenja**, uz definisan način provere (verifikacije).
-  - Obavezno obraditi rubne slučajeve: nedostajuća datoteka, neispravni podaci, promena izbora korisnika pre završetka prethodne operacije.
-- **Pravila za LLM asistenciju:** LLM pomaže u otkrivanju nejasnoća i strukturiranju, ali **NE SME samostalno izmišljati nedostajuće zahteve** i predstavljati ih kao deo zadatka.
-- **Konceptualni okvir i OTT pipeline (Predavanja 1, 2 i 4):**
-  - Tri tehničke faze: *Production (Head-end: Versioning, A/V Coding, Metadata prep, Encryption, Chunking, Publishing) → Distribution (Broadband non-managed / OTT: IP → TCP ili UDP/QUIC → HTTP(S) → HLS `.m3u8` / MPEG-DASH `.mpd` + chunk fajlovi; one-to-one pull model) → Consumption (Reception → Processing → Presentation)*.
-  - **OTT potrošački lanac (bez broadcast RF front-enda):** Nema RF tjunera, demodulatora, FEC-a ni hardverskog DVB CAS-a. CPU izvršava `Stream RX` (HTTP preko TCP/IP steka), `Decryption / Access Control`, `SW Demux`, `C&C` (orkestraciju), `Metadata parsing` i `UI/HMI`. Posvećeni `Audio/Video Decoders` proizvode PCM audio i nekompresovane video frejmove (npr. YUV 4:2:0), `GPU` vrši **Composition / Layering / Blending** (video sloj + OSD grafički sloj) i šalje sliku na `HDMI TX` (ekran), dok zvuk ide ka zvučnicima. `Shared Memory` čini `RAM` (baferi, korisnički ključ) i `Flash / Disk` (deterministički token, snimci, podešavanja).
-  - **Razdvajanje Data i Metadata:** *Data* = enkriptovani/dekriptovani A/V segmenti (`H.264/AVC`, `H.265/HEVC`, `VP9`, `AV1`; audio `AAC`/`HE-AAC`/`AC-3`; kontejneri `fMP4/CMAF`, `WebM`, `MPEG-TS` chunkovi). *Metadata* = zasebna isporuka preko HTTP REST API-ja (`JSON/XML` — `LOG IN`, `LOG OUT`, `GET SERVICES`, `GET SERVICE INFO`, EPG), playlist/manifest fajlovi (`.m3u8`, `.mpd` sa `Periods / Adaptation Sets / Representations`) i zaglavlja lokalnih snimaka.
-- **Video kodiranje, sinhronizacija i implikacije na O03 (Predavanje 3):**
-  - Video kompresija koristi prostorno i vremensko kodiranje u okviru **GOP** (*Group of Pictures*): počinje celim **I-frejmom**, praćenim prediktovanim **P/B-frejmovima** (makroblokovi, vektori pokreta, reziduali). Zbog toga operacije `Cut` (`US-19`) i frame-by-frame premotavanje (`US-17`) moraju uvažiti granice GOP-a / I-frejmova i OTT segmenata.
-  - Sinhronizacija se oslanja na **DTS** (*Decoding Time Stamp*) i **PTS** (*Presentation Time Stamp*) u odnosu na zajednički referentni takt; prihvatljiva A/V **lipsync tolerancija je ~150 ms**.
-- **Slojevita arhitektura Host SW-a i odgovornosti slojeva (Predavanja 5, 6 i 7):**
-  - **Drivers / HAL** (*„Šta hardver može?”*): Linux kernel drajveri (`open`, `close`, `ioctl`, `read`, `write`), baferi (*producer-consumer*), VDEC/ADEC/GPU/HMI/I/O.
-  - **Platform / PAL / OS** (*„Šta programer želi?”*): OS *in the small* (procesi, niti, memorija, fajl sistem), Common Libs (TCP/IP, SSL, OpenGL/DirectFB), **A/V SDKs** (na Linux-u npr. `FFmpeg` / `GStreamer` kao objektni *filter graph* pipeline-i) i kripto biblioteka. Za izolaciju zavisnosti i prenosivost koriste se **wrapper / glue slojevi**.
-  - **Middleware / AL** (*„Šta aplikacija / korisnik želi?”*): OTT Client, Media Player, UI Framework, i funkcionalni blokovi po modelu iz Predavanja 7: **Service Control** (servisna lista, zapping), **Player + Route manager** (orkestracija aktivnog signal path-a), **EPG Control / Event Information Manager**, **Reminder** (zakazana snimanja i 1-minutni tajmer za `US-21`), **PVR Control** (snimanje, pauza, lista, play, copy, cut, delete) i **Setup** (perzistencija podešavanja, tokena i poslednjeg gledanog kanala).
-  - **Application (Live TV App / Web OSD):** Isključivo korisnička interakcija i prezentacija (MVP šablon) — prima tastere, poziva MW API-je, reaguje na **asinhrone callbackove/događaje** (zapping i mrežne operacije su neblokirajuće!) i osvežava OSD. Ne sme sadržati nisku logiku dekodiranja i mrežnih protokola.
-  - *(Napomena: Predavanja 6–7 koriste Android TIF / Comedia / Broadcom Nexus za laboratorijske primere; O03 cilja **PC/Linux + Web**, pa se primenjuju navedeni arhitekturni principi, podela slojeva i MW blokova prilagođeni Linux + Web OTT steku.)*
-- **Dve obavezne perspektive i anotacija dijagrama (Predavanja 2–7):**
-  - Za svaki ključni scenario izrađuju se: (1) **Dataflow / Signal Path** (numerisane strelice sa anotacijama konkretnih protokola, formata i tipova podataka) i (2) **Command & Control — UML Sequence Diagram** (životni ciklus objekata, API pozivi kroz slojeve i asinhroni callbackovi/eventi, ne pojednostavljene strelice).
+### 2.1 Metodološka pravila i principi iz `all-lectures.pdf` (Predavanja 1–7) i `instrukcije_za_izradu_projekata.md`
 
-### 2.2 Konkretne odluke ponašanja sistema (definisane u `user_story_G7.md`, v1.6)
-- **Autentifikacija: deterministički token na disku + korisnički ključ u RAM-u (`US-01`, `US-12`–`US-15`):**
-  - Sa servera dolazi **već enkriptovan** Broadband OTT stream.
-  - Korisnik **samo pri prvoj prijavi** unosi korisničko ime i lozinku (bez ključa, tastatura + `ENTER`). Headend vraća **deterministički token**, koji se **čuva na disku** (sledeće pokretanje preskače login ekran). Za iste kredencijale headend uvek vraća isti token (iz tokena se ne mogu dobiti kredencijali).
-  - Klijent šalje token serveru i dobija **korisnički ključ** za dešifrovanje (**svaki korisnik ima svoj ključ**). Ključ se čuva **isključivo u RAM-u** i pri svakom pokretanju se ponovo preuzima tokenom.
-  - Pogrešni kredencijali → *"Pogrešni podaci, pokušajte ponovo"*, login ekran ostaje.
-  - Server odbije token (istekao/nevažeći) → *"Neispravni login podaci"*; ponovna prijava preko *Log Out*.
-  - Server nedostupan, lista kanala prazna ili prekid mreže tokom gledanja → **"No Signal"**.
-- **Zapper, Lista, Info Banner, Zvuk, EPG (`US-02`–`US-07`):**
-  - **Channel Up/Down (`US-02`):** `↑`/`↓` sa cikličnim prelazom (*wrap-around*); **debounce od 500 ms** nakon poslednjeg pritiska pre pokretanja učitavanja novog streama.
-  - **Numeric Zapping (`US-03`):** Cifre `0-9`, OSD prikaz, **2 s** timeout ili odmah na `ENTER`; nepostojeći broj → *"Kanal ne postoji"*.
-  - **Lista kanala (`US-04`):** Taster `L`; prikazuje najviše **7 kanala** istovremeno, fokus je **uvek centriran** (3 iznad + fokus + 3 ispod), dvosmerni *wrap-around* (na vrhu i na dnu liste); za `< 7` kanala bez skrolovanja i centriranja.
-  - **Info Banner (`US-05`):** Taster `I` ili automatski **5 s** pri promeni kanala; sadrži broj/naziv kanala, naziv + satnicu + progress bar **trenutne** emisije, naziv + vreme početka **sledeće** emisije.
-  - **Zvuk (`US-06`):** `+`/`-` korak **5%**, horizontalni OSD klizač (0–100%) vidljiv **2 s** u donjem delu ekrana; `M` je Mute/Unmute. Pritisak `+`/`-` tokom Mute moda **automatski deaktivira Mute** i nastavlja regulaciju od prethodne vrednosti (ne od 0%).
-  - **EPG (`US-07`):** Taster `G`, hronološki raspored emisija za izabrani kanal sa OTT MW; strelicama se navigira kroz emisije i **može se menjati kanal unutar EPG prikaza** (`ENTER` za prelazak na izabrani kanal, `ESC` za zatvaranje).
-- **Zaštićeno snimanje, pauza i upravljanje snimcima (`US-08`–`US-19`, `US-21`):**
-  - **Snimanje (`US-08`–`US-10`):** Snima se **isključivo enkriptovan stream** i snimanje se može aktivirati **isključivo nad live TV kanalom** (ne nad snimljenim sadržajima). Taster `R` ne pauzira live TV, već otvara dijalog sa poljem za naziv fajla (`Kanal_YYYYMMDD_HHMMSS`) i lokacijom čuvanja (podrazumevano iz Settings-a, inicijalno `./recordings/`).
-  - **Prostor na disku (`US-08`):** Minimalni prag je **500 MB** (provera pre starta i tokom snimanja; ako padne ispod 500 MB u toku snimanja, snimanje se automatski zaustavlja i dotadašnji snimak se čuva).
-  - **Promena kanala tokom snimanja (`US-08`):** Dijalog upozorenja *"Snimanje je u toku. Prekinuti snimanje?"*; `ENTER` zaustavlja i čuva snimak (`US-10`) pa prelazi na traženi kanal; `ESC` zatvara dijalog i nastavlja snimanje na trenutnom kanalu.
-  - **Pauza snimanja (`US-09`):** `SPACE` tokom snimanja pauzira upis (`⏸ PAUZA`), live TV nastavlja normalno; segmenti tokom pauze se ne baferuju i gube se; ponovni `SPACE` nastavlja snimanje u isti fajl; `R` završava snimanje (`US-10`).
-  - **Lista snimaka i drop-down meni (`US-11`):** Otvara se tasterom `P` ili iz Settings menija; u metapodatke snimka upisuje se korisničko ime, a lista prikazuje **isključivo snimke trenutno prijavljenog korisnika** (metapodaci: naziv fajla, kanal, naziv emisije iz EPG-a ili `"Nepoznato"`, datum/vreme, trajanje, status `Enkriptovano`). Na `ENTER` iskače **drop-down meni**: **Play**, **Copy**, **Cut**, **Delete**.
-  - **Ključevi i demonstracija (`US-12`–`US-14`):**
-    - *Ispravan ključ (`US-12`):* Jedan korisnički ključ iz RAM-a direktno dešifruje snimak (nema tabele ključeva po sekcijama ni promene ključa u letu za snimak).
-    - *Pogrešan ključ (`US-13`) — Live TV:* Internet veza se prekine, ključ se na serveru promeni, klijent to propusti. Po povratku veze klijent pokušava da dešifruje nove pakete starim ključem, otkriva da ne odgovara i **tiho** ponovo šalje token serveru, preuzima novi ključ i menja ga u RAM-u. Na odbrani se pokazuje da **stream ne puca**.
-    - *Nedostajući ključ (`US-14`):* Pokretanje bez interneta (token je na disku, ključa nema u RAM-u) → Live TV prikazuje `"No Signal"`, lista snimaka radi, Play daje *"Ključ nedostaje! Reprodukcija nije moguća."*
-  - **Premotavanje (`US-17`):** Tokom reprodukcije snimka `←` (-5s) / `→` (+5s) sa **debouncingom na 250 ms**; pri držanju strelice prikazuje se **po jedan frejm** na svakih 250 ms; skok unapred pri kraju pozicionira se na kraj snimka ili bezbedno zaustavlja reprodukciju.
-  - **Copy (`US-18`), Cut (`US-19`), Delete (`US-16`):** Izvršavaju se isključivo iz drop-down menija nad snimkom; *Copy* otvara pop-up sa trenutnom lokacijom i unosom nove (npr. fleš); *Cut* seče zadato trajanje sa početka ili kraja snimka; *Delete* briše uz potvrdu (samo sopstvene snimke).
-- **Podešavanja, Odjava i Zakazano snimanje (`US-15`, `US-20`, `US-21`) + Navigacija:**
-  - **Settings meni (`US-20`):** Otvara se tasterom `S` sa 3 kategorije:
+* **Obavezan tok rada (V-model):** `slučaj upotrebe → zahtevi (US → HLR → LLR/REQ + tehnički postulati) → specifikacija dizajna → implementacione iteracije → provera`. Svaki nivo na levoj strani V-modela ima direktan verifikacioni par na desnoj strani.
+* **Pravila pisanja zahteva i tehničkih postulata:**
+  * Zabranjene su nemerljive formulacije (npr. *"sistem treba da bude brz i pouzdan"*). Svaki detaljni zahtev (`REQ-XX`) mora imati konkretnu operaciju, očekivani ishod, merljiv kriterijum i definisan način provere.
+  * Jasno razdvojiti **obavezne funkcionalnosti** od **mogućih proširenja**.
+  * Obavezno definisati rubne slučajeve: nedostajuća datoteka, neispravni podaci, prekid mreže/napajanja i promena korisničkog izbora pre završetka prethodne operacije (asinhroni konflikti/otkazivanje).
+  * U okviru zahteva definisati osnovne tehničke postulate: formate/standarde, tip putanje signala, raslojavanje softvera, ključne interfejse, granice modula i dizajn šablone (npr. **MVP** za aplikaciju — uz obavezno objašnjenje *koji problem rešava i gde se tačno vidi u rešenju*, ne samo navođenje naziva).
+* **Konceptualni okvir i OTT pipeline (Predavanja 1, 2 i 4):**
+  * Tri tehničke faze: *Production (Head-end: Versioning, A/V Coding, Metadata prep, Encryption, Chunking, Publishing) → Distribution (Broadband non-managed / OTT: IP → TCP ili UDP/QUIC → HTTP(S) → HLS `.m3u8` / MPEG-DASH `.mpd` + chunk fajlovi; one-to-one pull model) → Consumption (Reception → Processing → Presentation)*.
+  * **OTT potrošački lanac (bez broadcast RF front-enda):** Nema RF tjunera, demodulatora, FEC-a ni hardverskog DVB CAS-a. CPU izvršava `Stream RX` (HTTP preko TCP/IP steka), `Decryption / Access Control` (sistemska funkcija za dekriptovanje), `SW Demux`, `C&C` (orkestraciju), `Metadata parsing` i `UI/HMI`. `Audio/Video Decoders` proizvode PCM audio i video frejmove (npr. YUV 4:2:0), `GPU` vrši **Composition / Layering / Blending** (video + OSD sloj) ka `HDMI TX`, a zvuk ide ka zvučnicima. `Shared Memory` čini `RAM` (baferi, trenutno aktivni ključ kanala za Live TV) i `Flash / Disk` (deterministički token, enkriptovani snimci, metapodaci, podešavanja, i **zaštićeni sistemski deo memorije** sa posebnim fajlovima tabela ključeva).
+  * **Razdvajanje Data i Metadata (i komandnog vs. medijskog interfejsa u Linux + Web):**
+    * *Data:* enkriptovani/dekriptovani A/V segmenti (`H.264/AVC`, `H.265/HEVC`, `VP9`, `AV1`; audio `AAC`/`HE-AAC`/`AC-3`; kontejneri `fMP4/CMAF`, `WebM`, `MPEG-TS` chunkovi).
+    * *Metadata & C&C:* zasebna isporuka preko HTTP REST API-ja (`JSON/XML` — `LOG IN`, `LOG OUT`, `GET SERVICES`, `GET SERVICE INFO`, `GET KEY`, EPG), manifest fajlovi (`.m3u8`, `.mpd`), metapodaci lokalnih snimaka i sistemski fajlovi tabela ključeva. U Linux + Web varijanti komandni interfejs (HTTP/JSON + WebSocket) i tok medijskih podataka moraju biti jasno razdvojeni u dizajnu.
+* **Video kodiranje, sinhronizacija i implikacije na O03 (Predavanje 3):**
+  * Video kompresija koristi **GOP** (*Group of Pictures*): počinje celim **I-frejmom**, praćenim prediktovanim **P/B-frejmovima**. Operacije `Cut` (`US-18`), premotavanje po frejmovima (`US-16`) i prelazak na drugi kanal tokom snimanja (`US-08`) moraju uvažiti granice GOP-a / I-frejmova i segmenata.
+  * Sinhronizacija se zasniva na **DTS/PTS** u odnosu na referentni takt; prihvatljiva A/V **lipsync tolerancija je ~150 ms**.
+* **Slojevita arhitektura Host SW-a i odgovornosti slojeva (Predavanja 5, 6 i 7):**
+  * **Drivers / HAL** (*„Šta hardver može?”*): Linux kernel drajveri (`open`, `close`, `ioctl`, `read`, `write`), baferi (*producer-consumer*), VDEC/ADEC/GPU/HMI/I/O.
+  * **Platform / PAL / OS** (*„Šta programer želi?”*): OS *in the small*, Common Libs (TCP/IP, SSL, OpenGL), **A/V SDKs** (npr. `FFmpeg` / `GStreamer` / `hls.js` + MSE) i **sistemski kripto/dekripcioni modul** (sistemska funkcija za dekriptovanje videa sa ekskluzivnim pristupom tabelama ključeva u sistemskom delu memorije). Platformske zavisnosti izdvajaju se od prenosive logike kroz **wrapper / glue interfejse**.
+  * **Middleware / AL** (*„Šta aplikacija / korisnik želi?”*): OTT Client, Media Player, i funkcionalni moduli: **Service Control**, **Player + Route manager**, **EPG Control / Event Information Manager**, **Reminder** (zakazana snimanja i 1-minutni tajmer), **PVR Control** (snimanje, pauza, lista, play, copy, cut, delete + održavanje tabela ključeva) i **Setup** (perzistencija podešavanja, tokena i poslednjeg kanala). Jasno označiti šta tim implementira, šta preuzima iz biblioteka i šta simulira.
+  * **Application (Live TV App / Web OSD):** Isključivo prezentacija i korisnička interakcija (MVP šablon) — prima tastere, poziva asinhrone MW API-je, obrađuje callbackove/događaje i osvežava OSD. Ne sme sadržati logiku parsiranja, kriptografije ni niskog upravljanja uređajem.
+* **Obavezni dijagrami u fazi dizajna (Predavanja 2–7 + Instrukcije):**
+  1. Arhitekturni blok dijagram po slojevima (HAL / PAL / Middleware / Web App).
+  2. Dataflow / Signal Path dijagrami sa numerisanim strelicama i anotacijama protokola/formata (razdvojeno Data i Metadata, uz producer–consumer vlasništvo bafera).
+  3. UML sekvencijalni dijagrami (Command & Control) sa stvarnim modulima, API pozivima, asinhronim callbackovima, greškama i otkazivanjem.
+  4. Dijagram stanja ili tabela prelaza za stanje prijemnika/aplikacije.
+* **Formalna provera, dokazi i rad sa LLM-om (`instrukcije_za_izradu_projekata.md` Sekcije 3–4):**
+  * Svaki važan test prati strukturu: `oznaka testa → zahtev (REQ-XX) → preduslovi i ulaz → koraci → očekivani rezultat → stvarni rezultat i dokaz`.
+  * Razlikovati **jedinične**, **integracione** i **testove prihvatanja**; jasno beležiti status: **uspešno**, **neuspešno**, **nije izvršeno**, **nije moguće proveriti**.
+  * Koristiti nezavisnu proveru medija (`ffprobe -show_programs -show_streams`, kontrolna suma/identitet uzoraka); ne menjati zahteve samo da bi test prošao; raditi u malim, proverljivim iteracijama i deliti ugovore interfejsa u timu.
+  * LLM **NE SME samostalno izmišljati nedostajuće zahteve** i predstavljati ih kao deo zadatka.
+
+### 2.2 Konkretne odluke ponašanja sistema (usklađeno sa `user_story.md` v2.3, `use_case.md` v1.2, `HLR.md` v2.2)
+
+* **Autentifikacija, rotirajući ključevi po kanalu i tabele ključeva (`US-01`, `US-12`–`US-14`, `UC-01`, `UC-06`, `UC-08`, `HLR-01`–`HLR-03`, `HLR-26`–`HLR-31`, `HLR-52`):**
+  * Sa servera dolazi **već enkriptovan** Broadband OTT stream; **svaki kanal ima svoj ključ koji se periodično menja**.
+  * Korisnik **samo pri prvoj prijavi** unosi korisničko ime i lozinku (bez ručnog unosa ključa, potvrda na `ENTER`). Headend vraća **deterministički token** koji se **čuva na disku** (sledeće pokretanje preskače login ekran). Za iste kredencijale headend uvek vraća isti token (iz tokena se ne mogu dobiti kredencijali).
+  * Za Live TV klijent tokenom pribavlja trenutno važeći ključ izabranog kanala; pri svakoj periodičnoj rotaciji ključa (ili nakon prekida mreže) klijent pomoću tokena tiho preuzima novi ključ tog kanala bez pucanja streama.
+  * **Tabele ključeva za snimke:** Tokom snimanja sistem paralelno pravi i ažurira **tabelu ključeva** koja beleži koji je ključ korišćen u kom periodu / za koji opseg paketa. Tabela ključeva čuva se u **posebnom fajlu u sistemskom delu memorije** (simuliranog sistema) i pristupa joj se **isključivo pozivom sistemske funkcije za dekriptovanje videa**.
+  * Pogrešni kredencijali → *"Pogrešni podaci, pokušajte ponovo"*, login ekran ostaje.
+  * Server odbije sačuvani token (istekao/nevažeći) → *"Neispravni login podaci"*; ponovna prijava preko *Log Out*.
+  * Server nedostupan, lista kanala prazna ili prekid mreže tokom gledanja → **"No Signal"** na Live TV-u, dok su **offline pregled i reprodukcija postojećih snimaka mogući**.
+* **Zapper, Lista, Info Banner, Zvuk, EPG (`US-02`–`US-07`, `UC-02`, `UC-03`, `HLR-04`–`HLR-15`):**
+  * **Channel Up/Down (`US-02`):** `↑`/`↓` sa cikličnim prelazom (*wrap-around*); **debounce od 500 ms** nakon poslednjeg pritiska pre učitavanja novog streama i preuzimanja njegovog aktivnog ključa.
+  * **Numeric Zapping (`US-03`):** Cifre `0–9`, OSD prikaz, **2 s** timeout ili odmah na `ENTER`; nepostojeći broj → *"Kanal ne postoji"*.
+  * **Lista kanala (`US-04`):** Taster `L`; prikazuje najviše **7 kanala** istovremeno, fokus **uvek centriran** (3 iznad + fokus + 3 ispod), dvosmerni *wrap-around*; za `< 7` kanala bez skrolovanja i centriranja.
+  * **Info Banner (`US-05`):** Taster `I` ili automatski **5 s** pri promeni kanala; sadrži broj/naziv kanala, naziv + satnicu + progress bar **trenutne** emisije, naziv + vreme početka **sledeće** emisije (ili status nedostupnosti EPG-a).
+  * **Zvuk (`US-06`):** `+`/`-` korak **5%**, horizontalni OSD klizač (0–100%) vidljiv **2 s** u donjem delu ekrana; `M` je Mute/Unmute. Pritisak `+`/`-` tokom Mute moda **automatski deaktivira Mute** i nastavlja od prethodne vrednosti (ne od 0%).
+  * **EPG (`US-07`):** Taster `G`, hronološki raspored emisija za izabrani kanal sa OTT MW; navigacija strelicama kroz emisije i **promena kanala unutar EPG prikaza** (`ENTER` prebacuje na kanal, `ESC` zatvara).
+* **Zaštićeno snimanje, pauza i upravljanje snimcima (`US-08`–`US-13`, `US-15`–`US-18`, `UC-04`, `UC-06`, `UC-07`, `HLR-16`–`HLR-29`, `HLR-32`–`HLR-39`):**
+  * **Trenutno pokretanje snimanja (`US-08`, `UC-04`, `HLR-16`–`HLR-17`):** Snima se **isključivo enkriptovan stream** i isključivo nad **Live TV kanalom** (nikad nad snimljenim sadržajem). Pritiskom na `R` (ili *Počni snimanje* u podešavanjima) Live TV se ne pauzira i snimanje **odmah započinje bez čekanja na `ENTER`**. Odmah na početku kreira se datoteka na podrazumevanoj internoj lokaciji (inicijalno `./recordings/` ili iz Settings-a) sa podrazumevanim nazivom **`YYYY:MM:DD_HH:MM_CHANNEL`** i poseban fajl tabele ključeva u sistemskom delu memorije, uz indikator `● REC`. U slučaju **nestanka struje / naglog prekida rada**, do tog trenutka snimljeni sadržaj i njegova tabela ključeva ostaju sačuvani na uređaju.
+  * **Prostor na disku (`US-08`, `HLR-19`):** Minimalni prag je **500 MB** pre i tokom snimanja; ako prostor padne ispod 500 MB tokom snimanja, snimanje se automatski zaustavlja i dotadašnji snimak sa tabelom ključeva ostaje sačuvan.
+  * **Promena kanala tokom snimanja (`US-08`, `UC-04` A3, `HLR-18`):** Snimanje se **ne prekida** — u isti snimak nastavlja se upis novog (promenjenog) kanala, a u tabelu ključeva se dodaje novi unos sa ključem promenjenog kanala za pripadajući opseg paketa.
+  * **Pauza snimanja (`US-09`, `HLR-20`–`HLR-21`):** `SPACE` tokom snimanja pauzira upis (`⏸ PAUZA`), Live TV nastavlja normalno; segmenti tokom pauze se ne baferuju i gube se; ponovni `SPACE` nastavlja upis u istu datoteku i po potrebi dopunjava tabelu ključeva ako se ključ kanala promenio tokom pauze.
+  * **Zaustavljanje i čuvanje (`US-10`, `UC-04`, `HLR-22`–`HLR-23`):** Ponovnim pritiskom na `R` snimanje se zaustavlja, tabela ključeva se zaključuje i otvara se **dijalog za čuvanje** u kome korisnik može da izmeni podrazumevani naziv (`YYYY:MM:DD_HH:MM_CHANNEL`) i internu lokaciju čuvanja. Na `ENTER` snimak se finalizuje i premešta/preimenuje (uz ažuriranje reference ka tabeli ključeva) sa potvrdom; na `ESC` dijalog se zatvara, a snimak ostaje sačuvan pod podrazumevanim nazivom i lokacijom.
+  * **Lista snimaka i drop-down meni (`US-11`, `HLR-24`–`HLR-25`):** Otvara se tasterom `P` ili iz Settings menija; u metapodatke snimka upisuje se korisničko ime, a lista prikazuje **isključivo snimke trenutno prijavljenog korisnika** (naziv fajla, kanal, emisija ili `"Nepoznato"`, datum/vreme, trajanje, status `Enkriptovano`). Na `ENTER` otvara se **drop-down meni**: **Play**, **Copy**, **Cut**, **Delete**.
+  * **Reprodukcija (online i offline) i demo scenariji za ključeve (O03):**
+    * *Ispravan ključ (`US-12`, `UC-06`, `HLR-26`, `HLR-28`):* Izborom *Play* poziva se sistemska funkcija za dekriptovanje videa koja iz posebnog fajla tabele ključeva u sistemskoj memoriji čita odgovarajuće ključeve za svaki period/paket i dešifruje snimak — radi i **offline** (bez interneta).
+    * *Periodična rotacija / pogrešan stari ključ — Live TV (`UC-01` A3, `HLR-03`):* Internet veza se prekine, ključ kanala na serveru se promeni, klijent to propusti. Po povratku veze klijent detektuje neuspeh dešifrovanja starim ključem, **tiho** šalje token serveru, preuzima novi ključ kanala i nastavlja reprodukciju — na odbrani se pokazuje da **stream ne puca**.
+    * *Nedostajuća ili neispravna tabela ključeva (`US-13`, `UC-06` A2, `HLR-29`):* Zadržano za demo *missing/wrong key* nad snimkom — ako fajl tabele ključeva u sistemskoj memoriji nedostaje, oštećen je ili ključ u tabeli ne odgovara enkriptovanim paketima, sistemska funkcija odbija reprodukciju i prikazuje poruku o grešci.
+  * **Premotavanje (`US-16`, `HLR-34`–`HLR-35`):** Tokom reprodukcije snimka `←` (-5 s) / `→` (+5 s) sa **debouncingom na 250 ms**; pri držanju tastera prikazuje se **po jedan kadar** na svakih 250 ms, uz pronalaženje odgovarajućeg ključa iz tabele ključeva preko sistemske funkcije za dekriptovanje.
+  * **Copy (`US-17`), Cut (`US-18`), Delete (`US-15`):** Isključivo iz drop-down menija nad snimkom:
+    * *Copy* je dozvoljen **isključivo unutar internog skladišta uređaja** (prebacivanje na USB fleš / eksterni medijum je zabranjeno iz sigurnosnih razloga) i kreira pripadajuću tabelu ključeva u sistemskoj memoriji za kopiju.
+    * *Cut* seče zadato trajanje sa početka ili kraja uz validaciju, ažurira/reindeksira tabelu ključeva u sistemskoj memoriji i ažurira trajanje u metapodacima.
+    * *Delete* uz potvrdu trajno briše sopstveni snimak, metapodatke i pripadajući fajl tabele ključeva iz sistemske memorije.
+* **Podešavanja, Odjava i Zakazano snimanje (`US-14`, `US-19`, `US-20`, `UC-05`, `UC-08`, `HLR-30`–`HLR-31`, `HLR-40`–`HLR-45`):**
+  * **Settings meni (`US-19`, `UC-08`):** Otvara se tasterom `S` i ima **4 glavne kategorije**:
     1. *Video:* osvetljenje, rezolucija prikaza prozora (*Resolution* — menja rezoluciju prozora aplikacije, **ne** kvalitet OTT streama), veličina fonta OSD-a, kontrast.
     2. *Audio:* audio profil (*Mono* / *Stereo*), nivo pojačanja (%), sound output (uvek fiksno **Speaker**).
-    3. *Recordings:* *Počni snimanje*, *Zakaži snimanje* (`US-21`), *Zakazana snimanja* (`US-21`), *Prikaži listu snimljenih videa*, *Slobodna memorija* (u MB + preračunato u **raspoložive minute** za trenutnu rezoluciju i bitrate streama), *Zauzeta memorija* (ukupno + pregled po korisnicima), *Podrazumevana lokacija/datoteka čuvanja*, i **Log Out**.
-  - **Odjava (`US-15`):** Isključivo preko *Settings → Recordings → Log Out*; briše **token sa diska i ključ iz RAM-a** (sledeće pokretanje traži login), gasi reprodukciju (ili uz potvrdu čuva aktivni snimak) i vraća na login ekran (`US-01`).
-  - **Zakazivanje snimanja (`US-21`):** Isključivo ručni unos u *Settings → Recordings → Zakaži snimanje* (kanal, datum, početak, kraj, naziv fajla, lokacija). Validacija pri potvrdi (početak u prošlosti, kraj pre početka, slobodan prostor < 500 MB) i odbijanje preklapanja sa postojećim terminom. 1 minut pre početka: upozorenje sa dugmadima **Pređi** / **Otkaži** (`ESC` = Otkaži) i tajmerom odbrojavanja; bez izbora → automatski prelazak na zakazani kanal. Sukob sa aktivnim ručnim snimanjem rešava se u istom upozorenju. Ako korisnik nije prijavljen ili je uređaj ugašen → snimanje se označava kao propušteno, uz obaveštenje pri sledećoj prijavi. Lista i otkazivanje termina su u *Settings → Recordings → Zakazana snimanja*.
-  - **Globalni `ESC`:** Uvek radi kao **korak nazad (Back)** za tačno jedan nivo u hijerarhiji menija/dijaloga/drop-down menija/reprodukcije.
+    3. *Recordings:* *Počni snimanje*, *Zakaži snimanje*, *Zakazana snimanja*, *Prikaži listu snimljenih videa*, *Slobodna memorija* (u MB + preračunato u **raspoložive minute** za trenutnu rezoluciju i bitrate streama), *Zauzeta memorija* (ukupno + pregled po korisnicima), *Podrazumevana lokacija čuvanja* (isključivo interna lokacija).
+    4. **Log Out:** zasebna 4. kategorija (jedini način odjave korisnika sa sistema).
+  * **Odjava (`US-14`, `UC-08`, `HLR-30`–`HLR-31`):** Isključivo preko *Settings → Log Out*; briše **samo sačuvani token** sa diska (**tabele ključeva u sistemskoj memoriji ostaju sačuvane** za snimke), prekida reprodukciju (ili uz potvrdu bezbedno čuva aktivni snimak i njegovu tabelu ključeva pre odjave) i vraća na login ekran (`UC-01`).
+  * **Zakazano snimanje (`US-20`, `UC-05`, `HLR-43`–`HLR-45`):** Isključivo ručni unos u *Settings → Recordings → Zakaži snimanje* (kanal, datum, početak, kraj, naziv fajla, interna lokacija). Validacija pri potvrdi (početak u prošlosti, kraj pre početka, slobodan prostor < 500 MB, interna putanja, preklapanje termina). **1 minut** pre početka: upozorenje sa dugmadima **Pređi** / **Otkaži** (`ESC` = Otkaži) i odbrojavanjem; bez izbora → automatski prelazak i snimanje uz tabelu ključeva. Sukob sa aktivnim ručnim snimanjem rešava se u istom upozorenju. Ako je korisnik odjavljen ili uređaj ugašen → snimanje se beleži kao propušteno uz obaveštenje pri sledećoj prijavi. Lista i otkazivanje termina su u *Settings → Recordings → Zakazana snimanja*.
+  * **Globalni `ESC`:** Uvek radi kao **korak nazad (Back)** za tačno jedan nivo u hijerarhiji menija/dijaloga/drop-down menija/reprodukcije.
 
 ---
 
 ## 3. Izričito odbačene opcije (NE predlagati ponovo)
 
-- **Checkbox za neenkriptovano snimanje u `US-08`:** Odbačeno — stream je već enkriptovan na serveru i sistem sme da snima isključivo u enkriptovanom formatu.
-- **Dijalog za ručni unos ključa pri prijavi ili pri reprodukciji snimka (`US-01`, `US-11`–`US-14`):** Odbačeno — prijava se radi jednom kredencijalima (`US-01`), token ide na disk, ključ se tokenom preuzima u RAM, a snimci iz liste se puštaju direktno opcijom *Play*.
-- **Tabela ključeva po sekcijama u snimku (`US-08`, `US-12`):** Odbačeno — jedan ključ iz RAM-a direktno dešifruje snimak; pri promeni ključa na serveru klijent ponovo šalje token i menja ključ u RAM-u.
-- **Nastavak snimanja na novom kanalu u isti fajl (`US-08`):** Odbačeno — promena kanala tokom snimanja otvara dijalog upozorenja (`ENTER` zaustavlja i čuva snimak pa menja kanal; `ESC` nastavlja snimanje).
-- **Aktiviranje snimanja nad snimljenim video fajlovima (`US-08`):** Odbačeno — snimanje je dozvoljeno isključivo nad live TV kanalom.
-- **Ručna promena kvaliteta OTT streama kroz `Settings → Video → Resolution` (`US-20`):** Odbačeno — `Resolution` menja isključivo rezoluciju prozora aplikacije; kvalitet OTT streama određuje adaptivni striming / QoS mreže.
-- **Tastaturne prečice za `Log Out` (`X`), `Copy` (`C`), `Cut` (`T`) i `Delete` (`DELETE`):** Odbačeno — `Log Out` postoji samo u Settings meniju, a `Copy`, `Cut` i `Delete` postoje samo u drop-down meniju nad snimkom.
-- **300 ms debounce za rapid zapping:** Odbačeno kao prekratko za realno HTTP iniciranje HLS segmenta; zamenjeno sa **500 ms**.
-- **50 MB minimalni limit slobodnog prostora za snimanje:** Odbačeno kao premalo za video; zamenjeno sa **500 MB** uz obavezno automatsko zaustavljanje tokom snimanja ako padne ispod 500 MB.
-- **Prikaz snimaka drugih korisnika u listi (`US-11`):** Odbačeno — svaki prijavljeni korisnik vidi i može brisati isključivo svoje snimke.
-- **Komercijalni DRM (Widevine, PlayReady, FairPlay) i hardverski DVB tjuner/CAS:** Van opsega sistema (Broadband OTT sa custom enkripcijom).
-- **Niski implementacioni detalji i sekcije "Pretpostavke" / "Matrica pokrivenosti" u User Story fajlu:** Svesno izbačeni iz `user_story_G7.md` kako bi korisničke priče ostale čitljive na nivou korisničkih ciljeva (ti detalji idu u HLR/LLR/Specifikaciju).
-- **Linearni razvoj ("sve odjednom" ili kodiranje pre dokumentacije):** Odbačeno u korist strogog V-modela.
+* **Jedan statički korisnički ključ isključivo u RAM-u (bez tabela ključeva):** Odbačeno — svaki kanal ima svoj ključ koji se periodično menja, a tokom snimanja se pravi tabela ključeva u posebnom fajlu u sistemskom delu memorije (pristupa joj se pozivom sistemske funkcije za dekriptovanje videa).
+* **Blokiranje offline reprodukcije postojećih snimaka bez internet veze:** Odbačeno — offline reprodukcija već snimljenih videa je omogućena zahvaljujući lokalno sačuvanim tabelama ključeva u sistemskom delu memorije.
+* **Brisanje tabela ključeva prilikom odjave (`Log Out`):** Odbačeno — `Log Out` uklanja samo token, dok tabele ključeva ostaju sačuvane (brišu se samo pri brisanju pripadajućeg snimka).
+* **Kopiranje ili čuvanje snimaka na eksterni medijum (USB fleš):** Odbačeno iz sigurnosnih razloga — snimanje i `Copy` dozvoljeni su isključivo unutar internog skladišta uređaja.
+* **Checkbox za neenkriptovano snimanje (`US-08`):** Odbačeno — sistem snima isključivo enkriptovani stream.
+* **Dijalog za naziv i lokaciju PRE pokretanja snimanja (čekanje na `ENTER` nakon `R`):** Odbačeno — `R` odmah pokreće snimanje na podrazumevanu internu lokaciju sa podrazumevanim imenom `YYYY:MM:DD_HH:MM_CHANNEL` (radi otpornosti na nestanak struje), a dijalog za promenu naziva i lokacije otvara se tek pri zaustavljanju snimanja (`R`).
+* **Dijalog upozorenja/prekida pri promeni kanala tokom snimanja:** Odbačeno — promena kanala tokom snimanja nastavlja snimanje novog (promenjenog) kanala u isti fajl uz upis ključa novog kanala u tabelu ključeva.
+* **`Log Out` unutar kategorije `Recordings`:** Odbačeno — `Log Out` je zasebna **4. kategorija** u `Settings` meniju.
+* **Tehnički detalji (poput starog `US-13` za tihu zamenu ključa, tajmera, tastera) u `user_story.md`:** Odbačeno — `user_story.md` sadrži isključivo korisničke priče (`US-01`–`US-20`), dok je tiha zamena ključa pokrivena u `use_case.md` (`UC-01` A3) i `HLR.md` (`HLR-03`).
+* **Dijalog za ručni unos ključa pri prijavi ili pri reprodukciji snimka:** Odbačeno — jednokratni login kredencijalima, token na disku, automatsko preuzimanje ključeva za Live TV i sistemske tabele ključeva za snimke.
+* **Aktiviranje snimanja nad već snimljenim fajlovima:** Odbačeno — snimanje je dozvoljeno isključivo nad Live TV kanalom.
+* **Ručna promena kvaliteta OTT streama kroz `Settings → Video → Resolution`:** Odbačeno — `Resolution` menja isključivo rezoluciju prozora aplikacije.
+* **Tastaturne prečice za `Log Out` (`X`), `Copy` (`C`), `Cut` (`T`) i `Delete` (`DELETE`):** Odbačeno — `Log Out` je samo u `Settings`, a `Copy`/`Cut`/`Delete` samo u drop-down meniju nad snimkom.
+* **300 ms debounce za rapid zapping i 50 MB limit slobodnog prostora:** Odbačeno — usvojeno **500 ms** debounce i **500 MB** minimalni prag prostora.
+* **Prikaz snimaka drugih korisnika u listi (`US-11`):** Odbačeno — potpuna izolacija snimaka po prijavljenom korisniku.
+* **Komercijalni DRM (Widevine, PlayReady, FairPlay) i hardverski DVB tjuner/CAS:** Van opsega sistema.
+* **Linearni razvoj ("sve odjednom" ili kodiranje pre dokumentacije):** Odbačeno u korist strogog V-modela.
 
 ---
 
 ## 4. Trenutna struktura fajlova i urađeni posao
 
-- **Radni direktorijum:** Root Git repozitorijuma (pitaj kada ovo pročitaš i mi ćemo ti reći koji je, a kada ti kažemo ti izmeni ovo).
-- **Postojeći fajlovi:**
-  - `user_story_G7.md` *(Verzija 1.6 — Finalna)* — Sadrži kontekst, profil korisnika, ulaze/izlaze (do OSD sloja), 21 detaljnu korisničku priču (`US-01`–`US-21` sa *Given-When-Then* kriterijumima i graničnim uslovima) i tabelu mapiranja tastature.
-  - `AI_CONTEXT.md` *(ovaj dokument)* — Handoff kontekst, rezime pravila iz `all-lectures.pdf` i V-model plan rada.
-  - `all-lectures.pdf` *(referentni materijal)* — Predavanja 1–7 (DTV/OTT pipeline, standardi, Host SW stek, HAL/PAL, Middleware/AL).
-- **Format dokumentacije:** Sva dalja dokumentacija (HLR, LLR, arhitektura) piše se kao **Markdown fajlovi** (npr. `HLR_G7.md`, `LLR_G7.md`).
-- **Status:** Faza 1 (User Stories, `US-01`–`US-21`) je **finalizovana** i spremna za prelazak na Fazu 2 (HLR) i Fazu 3 (LLR). HLR, LLR, arhitektura, UML dijagrami, specifikacija i kod još nisu započeti.
+* **Radni direktorijum:** Root Git repozitorijuma *(upisati tačnu putanju kada tim potvrdi)*.
+* **Postojeći i završeni fajlovi:**
+  * `user_story.md` *(Verzija 2.3 — Finalna)* — Profil korisnika i 20 čistih korisničkih priča (`US-01`–`US-20`) bez tehničkih detalja, usklađene sa offline reprodukcijom i internim kopiranjem.
+  * `use_case.md` *(Verzija 1.2 — Finalna)* — Akteri, granice sistema i 8 slučajeva korišćenja (`UC-01`–`UC-08`) usklađeni sa periodičnom rotacijom ključeva po kanalu, sistemskim tabelama ključeva, offline reprodukcijom i internim skladištem.
+  * `HLR.md` *(Verzija 2.2 — Finalna)* — 53 zahteva visokog nivoa (`HLR-01`–`HLR-53`) u jedinstvenoj tabeli (`HLR | Naslov | Kratak opis | Main flow`), grupisani u 3 kategorije, sa oznakama `Obavezno` / `Proširenje` i sledljivošću.
+  * `instrukcije_za_izradu_projekata.md` *(Referentni vodič)* — Zvanične smernice predmeta (redosled rada, razdvajanje razvojnog i izvršnog okruženja, Linux + Web alati/API-ji, LLM radni tok, formalni format testova i dokaza).
+  * `all-lectures.pdf` *(Referentni materijal)* — Predavanja 1–7 (DTV/OTT pipeline, standardi, Host SW stek, HAL/PAL, Middleware/AL).
+  * `AI_CONTEXT.md` *(ovaj dokument, Verzija 2.1)* — Ažurirani handover kontekst.
+* **Format dokumentacije:** Sva dalja dokumentacija (LLR, tehnički postulati, arhitektura, plan testiranja) piše se kao **Markdown fajlovi** (npr. `LLR.md`, `architecture_design.md`, `test_specification.md`).
+* **Status:** **Faza 1** (User Stories + Use Cases) i **Faza 2** (HLR) su **završene i usklađene**. Sledeći korak je zatvaranje ključnih otvorenih pitanja (`OQ-01`–`OQ-05`, `OQ-07`) i prelazak na **Fazu 3 (LLR — `REQ-XX` + tehnički postulati + početni plan verifikacije)**.
 
 ---
 
 ## 5. Plan budućih koraka (V-Model / V-Shape) i otvorena pitanja
 
 ### 5.1 Obavezni tok rada po fazama (V-model sa sledljivošću)
-Svaki artefakt na levoj strani mora imati direktnu referencu (`US-XX` ↔ `HLR-XX` ↔ `REQ-XX` ↔ `Komponenta/UML` ↔ `TC-XX`) ka odgovarajućem testu na desnoj strani:
+
+Svaki artefakt na levoj strani mora imati direktnu referencu (`US-XX` ↔ `UC-XX` ↔ `HLR-XX` ↔ `REQ-XX` ↔ `Komponenta/UML` ↔ `TC-XX`) ka odgovarajućem testu na desnoj strani:
 
 ```text
-FAZA 1: User Stories (US-01..21) ========================> FAZA 7b: Acceptance Testovi / Demo (03.12.2026)
-   \                                                                 /
-    FAZA 2: HLR (High-Level Req.) =========================> FAZA 7a: Sistemski testovi (HLR/NFR provera)
-       \                                                           /
-        FAZA 3 & 4: LLR (REQ-XX) + SW/Tech Req. ==========> FAZA 6c: Funkcionalni testovi po REQ-XX
-           \                                                     /
-            FAZA 5: Arhitektura & UML dijagrami ==========> FAZA 6b: Integracioni testovi (MW/AV/OSD)
-               \                                               /
-                =====> FAZA 6a: Implementacija modula & Unit testovi
+FAZA 1: User Stories (US-01..20) & Use Cases (UC-01..08) [DONE] ===> FAZA 7b: Acceptance Testovi / Demo (03.12.2026)
+   \                                                                         /
+    FAZA 2: HLR (HLR-01..53) [DONE] ===============================> FAZA 7a: Sistemski testovi (HLR/NFR provera)
+       \                                                                   /
+        FAZA 3 & 4: LLR (REQ-XX) + SW/Tech Postulati ==============> FAZA 6c: Funkcionalni testovi po REQ-XX
+           \                                                             /
+            FAZA 5: Arhitektura, UML & Plan provere ===============> FAZA 6b: Integracioni testovi (MW/AV/OSD)
+               \                                                       /
+                =====> FAZA 6a: Implementacija u iteracijama & Unit testovi
 ```
 
 **Detaljan redosled narednih koraka:**
-1. **Zatvaranje otvorenih pitanja iz 5.2** (bar `OQ-01`, `OQ-02`, `OQ-03` pre dubljih tehničkih detalja u LLR/Arhitekturi).
-2. **Definisanje HLR (*High-Level Requirements*):** Grupisani tačno prema zahtevu profesora u 3 kategorije:
-   - (1) Zahtevi koji proizilaze iz korisničkih ciljeva (`US-01`–`US-21`);
-   - (2) Zahtevi koji proizilaze iz razgraničenja sistema (ulazi, izlazi, granice prema OTT MW, HLS serveru, disku);
-   - (3) Zahtevi koji proizilaze iz osnovnih tehničkih ograničenja (okruženje za razvoj i izvršavanje na Linux + Web platformi).
-3. **Definisanje LLR (*Low-Level / Functional Requirements*):**
-   - Atomski funkcionalni zahtevi sa oznakama `REQ-01`, `REQ-02`, ... (konkretna operacija, očekivani ishod, merljivi kriterijumi u ms/MB/% i ponašanje u greškama).
-   - Razdvojiti na **Obavezne** i **Proširenja** (npr. *Schedule recording*, *Cut*, napredna podešavanja ako vreme bude ograničeno).
-   - Za svaki `REQ-XX` odmah definisati metodu verifikacije (`TC-XX`) i prolazak kroz slojeve arhitekture.
-4. **Definisanje Software & Technical Requirements (NFR + Tehnički postulati):**
-   - Opis tehničkih karakteristika, standarda/formata (HLS `.m3u8`/`.ts`, MPEG-DASH `.mpd`/fMP4, H.264/AAC, HTTP REST/JSON, custom enkripcioni format `.enc`), ograničenja sistema (500 MB prag, 500 ms zapper debounce, 250 ms seek debounce, 1 min tajmer zakazanog snimanja, A/V lipsync tolerancija ~150 ms iz Predavanja 3) i zavisnosti okruženja.
-   - Definisanje dizajn šablona (npr. MVP za aplikacioni sloj, Observer/Callback za asinhroni OTT MW & player događaje, Producer-Consumer za segment downloader/dekripter/recorder, Wrapper/Glue za PAL/AV SDK).
-5. **Kreiranje arhitekture i UML dijagrama (po `all-lectures.pdf`):**
-   - **Blok dijagram softverskog steka** (HAL/Drivers → PAL/OS/Libs/A/V SDK → OTT MW/Client [Service Control, Player/Route, EPG, Reminder, PVR, Setup] → App/Web OSD).
-   - **Dataflow dijagrami (Signal Path)** anotirani protokolima i formatima za ključne tokove (Live dešifrovana reprodukcija, paralelno enkriptovano snimanje, reprodukcija snimka, `Cut`).
-   - **State mašina** aplikacije/prijemnika (Init/Login → LiveTV → Recording/PausedRec → ScheduledAlert → Menu/List/EPG/DropDown → Playback/Scrubbing → Error/NoSignal).
-   - **UML sekvencijalni dijagrami (Command & Control)** sa konkretnim API pozivima i asinhronim callbackovima (Prijava i dobijanje tokena/ključa, Zapping, Snimanje + zakazano snimanje, Playback iz liste, tiha zamena ključa u `US-13`).
-   - **Plan verifikacije** (matrica sledljivosti `US-XX` → `HLR-XX` → `REQ-XX` → `TC-XX` za unit, integraciono, sistemsko i acceptance testiranje).
-6. **Objedinjavanje dokumentacije u finalnu Tehničku Specifikaciju** (uključujući i 5 slajdova za 5-minutnu prezentaciju).
-7. **Implementacija po V-modelu (odozdo nagore uz testiranje):** Razvoj i unit testiranje modula (kripto/RAM key & token manager, REST/EPG klijent, HLS/segment downloader, PVR recorder/scheduler/cutter, A/V player wrapper, Web OSD/MVP UI) → integracija → sistemska verifikacija svih `REQ-XX` → proba 5-minutne demo prezentacije preko HDMI.
+1. **Zatvaranje otvorenih pitanja iz 5.2** (pre svega `OQ-01`, `OQ-02`, `OQ-03`, `OQ-05` pre pisanja LLR-a i dizajna).
+2. **Definisanje LLR (`LLR.md` — detaljni funkcionalni zahtevi `REQ-01`…):**
+   * Atomski, merljivi zahtevi (ms, MB, %, tačni tekstovi poruka, mapiranje tastera, rubni slučajevi i ponašanje pri asinhronim prekidima).
+   * Jasna podela na **Obavezne** i **Proširenja** (rešiti zavisnost `HLR-30` vs. `HLR-40` iz `OQ-07`).
+   * Uz svaki `REQ-XX` odmah navesti način verifikacije i vezu na `TC-XX`.
+3. **Definisanje Tehničkih postulata, NFR i zahteva arhitekture/interfejsa:**
+   * Standardi i formati (HLS `.m3u8`/`.ts` ili fMP4, MPEG-DASH `.mpd`, H.264/AAC, HTTP REST/JSON, custom `.enc` format + format sistemskog fajla tabele ključeva).
+   * Razdvajanje razvojnog i izvršnog okruženja (`Linux + Web`), komunikacioni ugovor između Web UI-ja i lokalnog servisa (HTTP/JSON + WebSocket, CORS), odvajanje komandnog interfejsa od medijskog toka i API sistemske funkcije za dekriptovanje.
+   * Dizajn šabloni uz obrazloženje problema koji rešavaju i gde se vide u rešenju: **MVP** (Web App), **Producer–Consumer** (download/decrypt/record baferi), **Observer/Callback** (asinhroni događaji), **Wrapper/Glue** (izolacija platforme, sistemskog kripto modula i A/V SDK-a).
+4. **Specifikacija dizajna i plan provere (`architecture_design.md`, `test_specification.md`):**
+   * Blok dijagram softverskog steka (označiti: *implementirano* / *biblioteka* / *simulirano*).
+   * Dataflow / Signal Path dijagrami (Live dešifrovana reprodukcija sa rotacijom ključa, paralelno enkriptovano snimanje sa upisom u sistemsku tabelu ključeva i promenom kanala, offline/online reprodukcija snimka kroz sistemsku funkciju za dekriptovanje, `Cut`).
+   * Dijagram stanja / tabela prelaza aplikacije.
+   * UML sekvencijalni dijagrami (Prijava/token/ključ po kanalu, Zapping sa debounce-om, Ručno i zakazano snimanje, Playback iz liste kroz sistemsku funkciju za dekriptovanje, periodična/tiha zamena ključa pri povratku mreže).
+   * Plan provere (`TC-XX → REQ-XX → preduslovi i ulaz → koraci → očekivani rezultat → stvarni rezultat i dokaz`) sa nezavisnom `ffprobe` verifikacijom i evidencijom statusa.
+5. **Implementacija u malim, proverljivim iteracijama (odozdo nagore + testiranje):**
+   * Prvo rizične pretpostavke (prevod, pokretanje okruženja, poziv lokalnog interfejsa, reprodukcija, periodična rotacija ključa i sistemska tabela ključeva) → moduli + unit testovi → integracija → acceptance testovi i proba 5-minutne prezentacije (5 slajdova) + 5-minutnog HDMI demoa.
 
-### 5.2 Otvorena pitanja (za tim pre/tokom faze HLR i LLR)
-- **OQ-01 (Stack u okviru Linux + Web):** ✅ *Platforma zaključana: **2. Linux + Web**.* Otvoreno: konkretan izbor backend jezika (npr. C/C++/Python/Node.js), A/V/HLS biblioteka (FFmpeg/GStreamer/hls.js) i načina pokretanja Web UI-ja (browser/Electron/WebKit).
-- **OQ-02 (Enkripcioni algoritam i `.enc` format):** Koja tačno custom simetrična enkripcija se koristi (npr. XOR, AES-128-CTR, AES-128-GCM) i kako je organizovan `.enc` fajl (po segmentima sa zaglavljem/indeksom) da bi `Cut` (`US-19`) i frame-by-frame seek na 250 ms (`US-17`) radili brzo i bez oštećenja toka?
-- **OQ-03 (Serverska infrastruktura):** Da li lokalni HLS server (sa već enkriptovanim segmentima) i OTT MW REST server već postoje u laboratorijskoj infrastrukturi ili tim mora da implementira i testne servere (npr. Python/Node + FFmpeg HLS segmenter)?
-- **OQ-04 (`US-21` tekstovi poruka):** Utvrditi tačan tekst poruke o preklapanju termina i obaveštenja o propuštenom zakazanom snimanju.
+### 5.2 Otvorena pitanja (za tim pre Faze 3 — LLR i Arhitekture)
+
+* **OQ-01 (Stack u okviru Linux + Web):** ✅ *Platforma zaključana: **2. Linux + Web**.* Otvoreno: backend jezik (C/C++/Python/Node.js), mehanizam komunikacije Web UI ↔ backend (lokalni HTTP/JSON + WebSocket ili Chrome Native Messaging), A/V/HLS biblioteka (`hls.js` + HTML `<video>` / MSE, `FFmpeg`, `GStreamer`, `libmpv`) i način pokretanja Web UI-ja (pregledač/Electron/WebKit).
+* **OQ-02 (Enkripcioni algoritam, `.enc` format, tabela ključeva i sistemska funkcija za dekriptovanje):** Koja tačno custom simetrična enkripcija se koristi (npr. XOR, AES-128-CTR, AES-128-GCM), koliki je period rotacije ključa po kanalu, kako je strukturiran fajl tabele ključeva u sistemskom delu memorije (npr. `recording_id`, opseg paketa/segmenata ili timestamp, `channel_id`, `key_value`) i kako glasi ugovor sistemske funkcije za dekriptovanje da bi `Cut` (`US-18`), seek na 250 ms (`US-16`) i očuvanje snimka pri nestanku struje (`US-08`) radili pouzdano?
+* **OQ-03 (Serverska infrastruktura):** Da li lokalni enkriptovani HLS server (sa periodičnom rotacijom ključeva po kanalu) i OTT MW REST server već postoje u laboratoriji ili tim pravi sopstvene testne servere (npr. Python/Node + FFmpeg HLS segmenter)?
+* **OQ-04 (`US-20` tekstovi poruka):** Utvrditi tačan tekst poruke o preklapanju termina i obaveštenja o propuštenom zakazanom snimanju.
+* **OQ-05 (Promena kanala tokom snimanja i heterogeni tokovi):** Pošto promena kanala nastavlja snimanje novog kanala u isti fajl uz novi unos ključa u tabelu ključeva (`US-08`, `UC-04` A3), definisati kako `.enc` format i player rukuju promenom parametara toka između kanala (rezolucija, bitrate, kodek, vremenske oznake — npr. segmentisani indeks ili DISCONTINUITY marker).
+* **OQ-06 (Dvotačka `:` u nazivu `YYYY:MM:DD_HH:MM_CHANNEL`):** ✅ *Rešeno:* Pošto je kopiranje na eksterne USB/FAT32 medijume zabranjeno, dvotačka je validna na Linux ext4 fajl sistemu (ostaje jedino da se na nivou LLR-a proveri ispravno escapovanje putanja/URL-ova).
+* **OQ-07 (Zavisnost prioriteta `HLR-30` vs. `HLR-40`):** `HLR-30` (*Log Out* isključivo kroz meni podešavanja) označen je kao **Obavezno**, dok je `HLR-40` (meni podešavanja sa 4 kategorije) označen kao **Proširenje**. U LLR-u razdvojiti minimalni kostur `Settings` menija sa `Log Out` kao **Obavezno**, a napredne stavke (*Video*, *Audio*, statistike memorije, zakazivanje) kao **Proširenje**.
+* **OQ-08 (Usaglašavanje oznake grupe u zaglavlju):** U zaglavljima dokumenata ujednačiti `Grupa VII` / `Grupa VIII` / `G7` pre finalne predaje.
