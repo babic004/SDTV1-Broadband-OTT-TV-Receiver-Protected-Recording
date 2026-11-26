@@ -1,9 +1,9 @@
 # Grupa VIII — O03 — Broadband OTT TV prijemnik: Zaštićeno snimanje
 
 **Dokument:** Korisničke priče (*User Stories*)  
-**Oznaka projekta:** O03 | **Grupa:** G7 (Grupa VII)  
+**Oznaka projekta:** O03 | **Grupa:** G7 (Grupa VIII)  
 **Članovi tima:** Obradović Duško (RA 40/2023), Stevanović Siniša (RA 58/2023), Babić Nikola (RA 94/2023)  
-**Datum:** 26.11.2026. | **Verzija:** 2.1
+**Datum:** 26.11.2026. | **Verzija:** 2.2
 
 ---
 
@@ -43,13 +43,13 @@ Krajnji korisnik (pretplatnik / TV gledalac) koji koristi prijemnik povezan na e
 ### 2.2 Zaštićeno snimanje i pristup sadržaju (Specifični zadatak O03)
 
 * **US-08 — Pokretanje zaštićenog snimanja:**  
-  Kao prijavljeni gledalac, želim da pokrenem snimanje emisije koju trenutno gledam uživo, odredim naziv i mesto čuvanja snimka, kako bih sačuvao program isključivo u zaštićenom obliku bez prekidanja gledanja.
+  Kao prijavljeni gledalac, želim da jednim potezom odmah pokrenem snimanje programa uživo bez prekidanja gledanja i bez prekida snimanja kada promenim kanal, kako bih odmah bezbedno sačuvao program u zaštićenom obliku čak i u slučaju naglog prekida napajanja.
 
 * **US-09 — Pauziranje i nastavljanje snimanja:**  
   Kao gledalac koji snima program, želim da privremeno pauziram i nastavim snimanje, kako bih preskočio neželjene delove programa bez pravljenja više odvojenih snimaka.
 
-* **US-10 — Zaustavljanje snimanja:**  
-  Kao gledalac koji snima program, želim da u svakom trenutku zaustavim snimanje i dobijem potvrdu, kako bih bio siguran da je moj snimak uspešno sačuvan.
+* **US-10 — Zaustavljanje i čuvanje snimka:**  
+  Kao gledalac koji snima program, želim da u svakom trenutku zaustavim snimanje, po želji izmenim naziv i mesto čuvanja snimka i dobijem potvrdu, kako bih uredno sačuvao i organizovao svoj snimak.
 
 * **US-11 — Lista snimaka i izbor akcije:**  
   Kao prijavljeni gledalac, želim da vidim listu isključivo svojih snimaka sa osnovnim podacima i dostupnim radnjama nad svakim snimkom, kako bih lako pronašao i upravljao sopstvenim snimcima.
@@ -80,7 +80,7 @@ Krajnji korisnik (pretplatnik / TV gledalac) koji koristi prijemnik povezan na e
   Kao prijavljeni gledalac, želim da odsečem suvišan deo sa početka ili kraja snimka, kako bih sačuvao samo željenu emisiju.
 
 * **US-19 — Meni sa podešavanjima:**  
-  Kao prijavljeni gledalac, želim da na jednom mestu prilagodim prikaz slike, zvuka i opcije snimanja, kao i da vidim zauzeće prostora, kako bih uređaj prilagodio svojim potrebama.
+  Kao prijavljeni gledalac, želim da na jednom mestu prilagodim prikaz slike, zvuka i opcije snimanja, vidim zauzeće prostora i pristupim odjavi, kako bih uređaj prilagodio svojim potrebama.
 
 * **US-20 — Zakazano snimanje:**  
   Kao prijavljeni gledalac, želim da unapred zakažem snimanje željenog kanala u određenom terminu, dobijem obaveštenje pred početak i imam pregled zakazanih termina, kako ne bih propustio željenu emisiju.

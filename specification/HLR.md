@@ -3,7 +3,7 @@
 **Dokument:** Zahtevi visokog nivoa (*High-Level Requirements — HLR*)  
 **Oznaka projekta:** O03 | **Grupa:** G7 (Grupa VIII)  
 **Članovi tima:** Obradović Duško (RA 40/2023), Stevanović Siniša (RA 58/2023), Babić Nikola (RA 94/2023)  
-**Datum:** 26.11.2026. | **Verzija:** 1.0
+**Datum:** 26.11.2026. | **Verzija:** 1.1
 
 ---
 
@@ -22,15 +22,15 @@ Svaki zahtev sadrži prioritet (**Obavezno** / **Proširenje**), sledljivost ka 
 
 | ID | Opis zahteva visokog nivoa | Prioritet | Sledljivost | Način verifikacije |
 | :--- | :--- | :--- | :--- | :--- |
-| **HLR-01** | Sistem mora omogućiti jednokratnu autentifikaciju korisnika kredencijalima, trajno čuvanje sesije za automatsku prijavu pri ponovnom pokretanju i bezbednu odjavu isključivo kroz meni podešavanja. | Obavezno | `US-01`, `US-15` / `UC-01`, `UC-08` | Sistemski test prijave, ponovnog pokretanja i odjave |
-| **HLR-02** | Sistem mora obezbediti dešifrovanje Live TV programa i sopstvenih snimaka korisničkim ključem, tiho obnavljanje ključa pri promeni na serveru nakon prekida mreže i potpunu blokadu reprodukcije kada ključ nedostaje. | Obavezno | `US-01`, `US-12`–`US-14` / `UC-01`, `UC-06` | Acceptance demo (*Valid / Wrong / Missing Key* scenariji) |
+| **HLR-01** | Sistem mora omogućiti jednokratnu autentifikaciju korisnika kredencijalima, trajno čuvanje sesije za automatsku prijavu pri ponovnom pokretanju i bezbednu odjavu isključivo kroz zasebnu kategoriju *Log Out* u meniju podešavanja. | Obavezno | `US-01`, `US-14` / `UC-01`, `UC-08` | Sistemski test prijave, ponovnog pokretanja i odjave |
+| **HLR-02** | Sistem mora obezbediti dešifrovanje Live TV programa i sopstvenih snimaka korisničkim ključem, tiho obnavljanje ključa pri promeni na serveru nakon prekida mreže i potpunu blokadu reprodukcije kada ključ nedostaje. | Obavezno | `US-01`, `US-12`, `US-13` / `UC-01`, `UC-06` | Acceptance demo (*Valid / Wrong / Missing Key* scenariji) |
 | **HLR-03** | Sistem mora omogućiti promenu Live TV kanala cikličnim sekvencijalnim listanjem (uz zaštitu od prekomernih zahteva pri brzom listanju), direktnim unosom broja kanala i izborom iz centrirane liste servisa. | Obavezno | `US-02`–`US-04` / `UC-02` | Funkcionalni i sistemski test promene kanala |
 | **HLR-04** | Sistem mora prikazivati informacije o trenutnoj i sledećoj emisiji (Info Banner) pri promeni kanala i na zahtev, kao i hronološki EPG vodič sa mogućnošću prelaska na izabrani kanal. | Obavezno | `US-05`, `US-07` / `UC-02` | Sistemski test EPG prikaza i scenarija nedostupnosti EPG-a |
 | **HLR-05** | Sistem mora omogućiti korak-po-korak regulaciju jačine zvuka sa kratkotrajnim vizuelnim indikatorom i trenutno utišavanje/uključivanje zvuka (Mute). | Obavezno | `US-06` / `UC-03` | Funkcionalni test audio kontrole i graničnih stanja |
-| **HLR-06** | Sistem mora omogućiti ručno snimanje isključivo enkriptovanog Live TV toka bez pauziranja gledanja, uz pauziranje/nastavljanje snimanja, zaštitu od prekida pri promeni kanala i nadzor slobodnog prostora na disku. | Obavezno | `US-08`–`US-10` / `UC-04` | Sistemski test snimanja, pauze, promene kanala i praga prostora |
-| **HLR-07** | Sistem mora omogućiti pregled liste snimaka izolovane po prijavljenom korisniku, reprodukciju sopstvenih snimaka sa pauzom i premotavanjem, kao i trajno brisanje uz potvrdu. | Obavezno | `US-11`, `US-12`, `US-16`, `US-17` / `UC-06`, `UC-07` | Sistemski test izolacije korisnika, reprodukcije i brisanja |
-| **HLR-08** | Sistem treba da omogući dodatno upravljanje snimcima — kopiranje enkriptovanog snimka na drugu lokaciju i skraćivanje početka ili kraja snimka uz ažuriranje metapodataka. | Proširenje | `US-18`, `US-19` / `UC-07` | Funkcionalni test kopiranja, sečenja i integriteta snimka |
-| **HLR-09** | Sistem treba da obezbedi meni podešavanja (Video, Audio, Recordings sa prikazom slobodne i zauzete memorije) i ručno zakazivanje snimanja sa proverom preklapanja, upozorenjem pred početak i evidencijom propuštenih termina. | Proširenje | `US-20`, `US-21` / `UC-05`, `UC-08` | Sistemski test podešavanja i životnog ciklusa zakazanog termina |
+| **HLR-06** | Sistem mora omogućiti trenutno pokretanje ručnog snimanja isključivo enkriptovanog Live TV toka bez pauziranja gledanja (uz trenutni upis na podrazumevanu lokaciju sa podrazumevanim nazivom radi očuvanja snimka pri naglom prekidu napajanja), pauziranje/nastavljanje snimanja, nastavak snimanja novog kanala pri promeni kanala, izbor naziva i lokacije pri zaustavljanju i nadzor slobodnog prostora na disku. | Obavezno | `US-08`–`US-10` / `UC-04` | Sistemski test snimanja, pauze, promene kanala, prekida rada i praga prostora |
+| **HLR-07** | Sistem mora omogućiti pregled liste snimaka izolovane po prijavljenom korisniku, reprodukciju sopstvenih snimaka sa pauzom i premotavanjem, kao i trajno brisanje uz potvrdu. | Obavezno | `US-11`, `US-12`, `US-15`, `US-16` / `UC-06`, `UC-07` | Sistemski test izolacije korisnika, reprodukcije i brisanja |
+| **HLR-08** | Sistem treba da omogući dodatno upravljanje snimcima — kopiranje enkriptovanog snimka na drugu lokaciju i skraćivanje početka ili kraja snimka uz ažuriranje metapodataka. | Proširenje | `US-17`, `US-18` / `UC-07` | Funkcionalni test kopiranja, sečenja i integriteta snimka |
+| **HLR-09** | Sistem treba da obezbedi meni podešavanja sa četiri kategorije (*Video*, *Audio*, *Recordings* sa prikazom slobodne i zauzete memorije, i *Log Out*) i ručno zakazivanje snimanja sa proverom preklapanja, upozorenjem pred početak i evidencijom propuštenih termina. | Proširenje | `US-19`, `US-20` / `UC-05`, `UC-08` | Sistemski test podešavanja i životnog ciklusa zakazanog termina |
 
 ---
 

@@ -3,7 +3,7 @@
 **Dokument:** Slučajevi korišćenja (*Use Cases*)  
 **Oznaka projekta:** O03 | **Grupa:** G7 (Grupa VIII)  
 **Članovi tima:** Obradović Duško (RA 40/2023), Stevanović Siniša (RA 58/2023), Babić Nikola (RA 94/2023)  
-**Datum:** 26.11.2026. | **Verzija:** 1.0
+**Datum:** 26.11.2026. | **Verzija:** 1.1
 
 ---
 
@@ -20,7 +20,7 @@
 ## 2. Slučajevi korišćenja
 
 ### UC-01: Prijava korisnika i pokretanje Live TV programa
-**Povezane priče:** `US-01`, `US-13`, `US-14`
+**Povezane priče:** `US-01`, `US-13`
 
 * **Akter:** TV gledalac
 * **Preduslov:** Aplikacija je pokrenuta na uređaju.
@@ -33,8 +33,8 @@
 * **Alternativni tokovi:**
   * **A1 — Pogrešni kredencijali:** Prikazuje se *"Pogrešni podaci, pokušajte ponovo"* i ekran za prijavu ostaje aktivan.
   * **A2 — Nevažeći sačuvani token:** Prikazuje se *"Neispravni login podaci"*; ponovna prijava obavlja se nakon odjave.
-  * **A3 — Promena ključa na serveru nakon prekida veze (`US-13`):** Po povratku interneta sistem detektuje da stari ključ ne važi, tiho šalje token serveru, preuzima novi ključ u RAM i nastavlja reprodukciju bez prekida.
-  * **A4 — Pokretanje bez interneta ili nedostupan server (`US-14`):** Na Live TV prikazu stoji *"No Signal"*; lista snimaka ostaje dostupna, ali je reprodukcija blokirana jer ključ nije u RAM-u.
+  * **A3 — Promena ključa na serveru nakon prekida veze:** Po povratku interneta sistem detektuje da stari ključ ne važi, tiho šalje token serveru, preuzima novi ključ u RAM i nastavlja reprodukciju bez prekida.
+  * **A4 — Pokretanje bez interneta ili nedostupan server (`US-13`):** Na Live TV prikazu stoji *"No Signal"*; lista snimaka ostaje dostupna, ali je reprodukcija blokirana jer ključ nije u RAM-u.
 * **Postuslov:** Korisnik je prijavljen i prati dešifrovan Live TV program (ili vidi statusnu poruku).
 
 ---
@@ -82,21 +82,23 @@
 * **Akter:** Prijavljeni gledalac
 * **Preduslov:** Korisnik prati Live TV kanal i slobodan prostor na disku je najmanje 500 MB.
 * **Osnovni tok:**
-  1. Gledalac pritiska `R` (ili bira *Počni snimanje* u podešavanjima); Live TV se ne pauzira, a otvara se dijalog sa predloženim nazivom (`Kanal_YYYYMMDD_HHMMSS`) i lokacijom čuvanja.
-  2. Gledalac potvrđuje na `ENTER`; sistem upisuje isključivo enkriptovani tok na disk i prikazuje indikator `● REC`.
+  1. Gledalac pritiska `R` (ili bira *Počni snimanje* u podešavanjima); Live TV se ne pauzira i snimanje **odmah započinje** bez čekanja na potvrdu (`ENTER`).
+  2. Sistem odmah na početku kreira enkriptovanu datoteku na podrazumevanoj lokaciji sa podrazumevanim nazivom `YYYY:MM:DD_HH:MM_CHANNEL`, započinje upis enkriptovanog toka i prikazuje indikator `● REC`.
   3. Po potrebi, gledalac pritiskom na `SPACE` pauzira snimanje (`⏸ PAUZA`; live program ide dalje, dok se pauzirani segmenti ne čuvaju) i ponovnim `SPACE` nastavlja upis u isti fajl.
-  4. Ponovnim pritiskom na `R` gledalac zaustavlja snimanje; sistem bezbedno zatvara datoteku sa metapodacima i prikazuje potvrdu o čuvanju.
+  4. Ponovnim pritiskom na `R` gledalac prekida/završava snimanje; sistem zaustavlja upis i otvara dijalog u kojem korisnik može da izmeni naziv datoteke (unapred popunjen podrazumevanim imenom `YYYY:MM:DD_HH:MM_CHANNEL`) i izabere lokaciju za čuvanje (unapred popunjenu podrazumevanom lokacijom).
+  5. Gledalac potvrđuje unos (`ENTER`); sistem bezbedno finalizuje i čuva snimak sa metapodacima pod izabranim nazivom na izabranoj lokaciji i prikazuje potvrdu o čuvanju.
 * **Alternativni tokovi:**
-  * **A1 — Otkazivanje (`ESC`) u dijalogu:** Dijalog se zatvara bez pokretanja snimanja.
-  * **A2 — Nedovoljno prostora (< 500 MB):** Pre pokretanja snimanje se odbija; ako prostor padne ispod 500 MB tokom snimanja, snimanje se automatski zaustavlja i dotadašnji snimak se bezbedno čuva.
-  * **A3 — Promena kanala tokom snimanja:** Prikazuje se upozorenje *"Snimanje je u toku. Prekinuti snimanje?"*; `ENTER` čuva snimak i menja kanal, dok `ESC` nastavlja snimanje na trenutnom kanalu.
-  * **A4 — Pokušaj snimanja tokom reprodukcije snimka:** Zahtev se ignoriše (snimanje je dozvoljeno isključivo nad Live TV kanalom).
-* **Postuslov:** Enkriptovani snimak je sačuvan sa metapodacima i dostupan u listi snimaka vlasnika.
+  * **A1 — Zatvaranje dijaloga (`ESC`) pri završetku snimanja:** Dijalog se zatvara bez izmena, a snimak ostaje sačuvan na podrazumevanoj lokaciji pod podrazumevanim nazivom `YYYY:MM:DD_HH:MM_CHANNEL`.
+  * **A2 — Nestanak struje / nagli prekid rada tokom snimanja:** Pošto se datoteka od samog početka upisuje na podrazumevanu lokaciju sa podrazumevanim nazivom `YYYY:MM:DD_HH:MM_CHANNEL`, do tog trenutka snimljeni sadržaj ostaje sačuvan na disku.
+  * **A3 — Promena kanala tokom snimanja:** Snimanje se ne prekida, već se u isti snimak nastavlja snimanje novog (promenjenog) kanala na koji je gledalac prebacio.
+  * **A4 — Nedovoljno prostora (< 500 MB):** Pre pokretanja snimanje se odbija; ako prostor padne ispod 500 MB tokom snimanja, snimanje se automatski zaustavlja, dotadašnji snimak ostaje sačuvan pod podrazumevanim nazivom i lokacijom i prikazuje se obaveštenje.
+  * **A5 — Pokušaj snimanja tokom reprodukcije snimka:** Zahtev se ignoriše (snimanje je dozvoljeno isključivo nad Live TV kanalom).
+* **Postuslov:** Enkriptovani snimak je sačuvan sa metapodacima na izabranoj (ili podrazumevanoj) lokaciji i dostupan u listi snimaka vlasnika.
 
 ---
 
 ### UC-05: Zakazano snimanje
-**Povezane priče:** `US-21`
+**Povezane priče:** `US-20`
 
 * **Akter:** Prijavljeni gledalac, Sistem (tajmer)
 * **Preduslov:** Korisnik je prijavljen i otvorio je *Settings → Recordings → Zakaži snimanje*.
@@ -115,7 +117,7 @@
 ---
 
 ### UC-06: Pregled liste i reprodukcija snimka
-**Povezane priče:** `US-11`, `US-12`, `US-14`, `US-17`
+**Povezane priče:** `US-11`, `US-12`, `US-13`, `US-16`
 
 * **Akter:** Prijavljeni gledalac
 * **Preduslov:** Korisnik je prijavljen (ili pokrenuo uređaj sa sačuvanim tokenom).
@@ -126,14 +128,14 @@
   4. Tokom reprodukcije dostupni su pauza (`SPACE`), skokovi `←` (-5 s) / `→` (+5 s) sa pregledom po jednog kadra na 250 ms pri držanju tastera, i povratak na listu (`ESC`).
 * **Alternativni tokovi:**
   * **A1 — Prazna lista:** Prikazuje se *"Nema snimljenih sadržaja"*.
-  * **A2 — Nedostajući ključ (`US-14`):** Prikazuje se *"Ključ nedostaje! Reprodukcija nije moguća."* i reprodukcija se ne pokreće.
+  * **A2 — Nedostajući ključ (`US-13`):** Prikazuje se *"Ključ nedostaje! Reprodukcija nije moguća."* i reprodukcija se ne pokreće.
   * **A3 — Skok izvan granica snimka:** Pozicija se postavlja na početak (`00:00:00`) ili na kraj snimka.
 * **Postuslov:** Snimak je reprodukovan ili je korisnik vraćen u listu snimaka.
 
 ---
 
 ### UC-07: Upravljanje snimcima (Copy, Cut, Delete)
-**Povezane priče:** `US-11`, `US-16`, `US-18`, `US-19`
+**Povezane priče:** `US-11`, `US-15`, `US-17`, `US-18`
 
 * **Akter:** Prijavljeni gledalac
 * **Preduslov:** Otvoren je padajući meni nad sopstvenim snimkom u listi snimaka.
@@ -150,17 +152,18 @@
 ---
 
 ### UC-08: Podešavanja sistema i odjava korisnika
-**Povezane priče:** `US-15`, `US-20`
+**Povezane priče:** `US-14`, `US-19`
 
 * **Akter:** Prijavljeni gledalac
 * **Preduslov:** Korisnik je prijavljen u aplikaciji.
 * **Osnovni tok:**
-  1. Gledalac pritiskom na `S` otvara meni podešavanja sa tri kategorije:
+  1. Gledalac pritiskom na `S` otvara meni podešavanja sa **četiri kategorije**:
      * **Video:** osvetljenje, kontrast, veličina OSD fonta, rezolucija prozora aplikacije (ne menja kvalitet OTT streama).
      * **Audio:** profil (*Mono* / *Stereo*), jačina zvuka (%), fiksni izlaz (*Speaker*).
-     * **Recordings:** *Počni snimanje*, *Zakaži snimanje*, *Zakazana snimanja*, *Prikaži listu snimljenih videa*, *Slobodna memorija* (MB + procena minuta snimanja), *Zauzeta memorija* (ukupno i po korisnicima), *Podrazumevana lokacija čuvanja* i **Log Out**.
+     * **Recordings:** *Počni snimanje*, *Zakaži snimanje*, *Zakazana snimanja*, *Prikaži listu snimljenih videa*, *Slobodna memorija* (MB + procena minuta snimanja), *Zauzeta memorija* (ukupno i po korisnicima), *Podrazumevana lokacija čuvanja*.
+     * **Log Out:** zasebna kategorija za odjavu korisnika sa sistema.
   2. Gledalac podešava željene opcije i vraća se po jedan nivo unazad pomoću `ESC`.
-  3. Izborom **Log Out** sistem briše sačuvani token sa diska i ključ iz RAM-a, prekida reprodukciju i vraća korisnika na ekran za prijavu (`UC-01`).
+  3. Izborom kategorije **Log Out** (`ENTER`) sistem briše sačuvani token sa diska i ključ iz RAM-a, prekida reprodukciju i vraća korisnika na ekran za prijavu (`UC-01`).
 * **Alternativni tokovi:**
-  * **A1 — Odjava tokom aktivnog snimanja:** Prikazuje se potvrda; `ENTER` bezbedno zaustavlja i čuva snimak pre odjave, a `ESC` vraća korisnika u meni bez odjave.
+  * **A1 — Odjava tokom aktivnog snimanja:** Prikazuje se potvrda; `ENTER` bezbedno zaustavlja i čuva snimak (sa podrazumevanim nazivom i lokacijom) pre odjave, a `ESC` vraća korisnika u meni bez odjave.
 * **Postuslov:** Podešavanja su sačuvana ili je korisnik bezbedno odjavljen.
