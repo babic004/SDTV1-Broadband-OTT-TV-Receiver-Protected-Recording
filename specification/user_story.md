@@ -3,7 +3,7 @@
 **Dokument:** Korisničke priče (*User Stories*)  
 **Oznaka projekta:** O03 | **Grupa:** G7 (Grupa VII)  
 **Članovi tima:** Obradović Duško (RA 40/2023), Stevanović Siniša (RA 58/2023), Babić Nikola (RA 94/2023)  
-**Datum:** 26.11.2026. | **Verzija:** 2.0
+**Datum:** 26.11.2026. | **Verzija:** 2.1
 
 ---
 
@@ -57,33 +57,30 @@ Krajnji korisnik (pretplatnik / TV gledalac) koji koristi prijemnik povezan na e
 * **US-12 — Reprodukcija snimka (važeći pristup):**  
   Kao vlasnik zaštićenog snimka, želim da odmah pustim izabrani snimak bez ponovnog dokazivanja prava pristupa, kako bih komforno gledao sačuvani sadržaj.
 
-* **US-13 — Neprekidno gledanje pri promeni zaštite (pogrešan ključ):**  
-  Kao prijavljeni gledalac, želim da uređaj nakon privremenog prekida interneta samostalno obnovi moje pravo pristupa ako se zaštita programa promenila, kako bih nastavio gledanje bez prekida.
-
-* **US-14 — Zaštita snimaka bez provere pristupa (nedostajući ključ):**  
+* **US-13 — Zaštita snimaka bez provere pristupa (nedostajući ključ):**  
   Kao gledalac koji pokrene uređaj bez internet veze, želim da mogu da pregledam spisak svojih snimaka, ali da njihovo gledanje bude onemogućeno dok uređaj ne potvrdi moje pravo pristupa, kako bi sadržaj ostao zaštićen.
 
 ---
 
 ### 2.3 Upravljanje snimcima, podešavanja i odjava
 
-* **US-15 — Odjava korisnika:**  
+* **US-14 — Odjava korisnika:**  
   Kao prijavljeni gledalac, želim da se bezbedno odjavim isključivo kroz meni sa podešavanjima, kako bih sprečio slučajnu odjavu i onemogućio drugima pristup mom programu i snimcima.
 
-* **US-16 — Brisanje snimka:**  
+* **US-15 — Brisanje snimka:**  
   Kao prijavljeni gledalac, želim da uz potvrdu obrišem sopstvene snimke koji mi više nisu potrebni, kako bih oslobodio prostor za nove snimke.
 
-* **US-17 — Premotavanje snimka:**  
+* **US-16 — Premotavanje snimka:**  
   Kao gledalac koji gleda snimak, želim da brzo skačem unapred ili unazad kroz snimak uz vizuelni pregled kadrova, kako bih lako pronašao željenu scenu.
 
-* **US-18 — Kopiranje snimka:**  
+* **US-17 — Kopiranje snimka:**  
   Kao prijavljeni gledalac, želim da kopiram izabrani zaštićeni snimak na drugu lokaciju ili prenosivi medijum, kako bih napravio rezervnu kopiju.
 
-* **US-19 — Skraćivanje snimka:**  
+* **US-18 — Skraćivanje snimka:**  
   Kao prijavljeni gledalac, želim da odsečem suvišan deo sa početka ili kraja snimka, kako bih sačuvao samo željenu emisiju.
 
-* **US-20 — Meni sa podešavanjima:**  
+* **US-19 — Meni sa podešavanjima:**  
   Kao prijavljeni gledalac, želim da na jednom mestu prilagodim prikaz slike, zvuka i opcije snimanja, kao i da vidim zauzeće prostora, kako bih uređaj prilagodio svojim potrebama.
 
-* **US-21 — Zakazano snimanje:**  
+* **US-20 — Zakazano snimanje:**  
   Kao prijavljeni gledalac, želim da unapred zakažem snimanje željenog kanala u određenom terminu, dobijem obaveštenje pred početak i imam pregled zakazanih termina, kako ne bih propustio željenu emisiju.
