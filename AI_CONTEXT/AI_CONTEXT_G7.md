@@ -1,6 +1,6 @@
 # AI_CONTEXT.md — Handoff Dokument za Projekat O03 (Broadband OTT TV prijemnik)
 
-**Verzija konteksta:** 2.2 | **Datum ažuriranja:** 30.11.2026.
+**Verzija konteksta:** 2.3 | **Datum ažuriranja:** 30.11.2026.
 
 ---
 
@@ -146,9 +146,9 @@ Radi izbegavanja preklapanja između dokumenata specifikacije, uspostavljena je 
   * `specification/user_story.md` *(Verzija 2.3 — Finalna)* — Profil korisnika i 20 čistih korisničkih priča (`US-01`–`US-20`) bez tehničkih detalja.
   * `specification/use_case.md` *(Verzija 1.2 — Finalna)* — Akteri, granice sistema i 8 slučajeva korišćenja (`UC-01`–`UC-08`).
   * `specification/HLR.md` *(Verzija 3.0 — Ažurirano 30.11.2026.)* — 11 zahteva visokog nivoa (`HLR-01`–`HLR-11`) iz ugla korisnika, u 3 kategorije, bez `Main flow`-a i tehničkih detalja, uz pokrivenost svih `US-01`–`US-20` i `UC-01`–`UC-08`.
-  * `specification/FR.md` *(Verzija 2.0 — Ažurirano 30.11.2026.)* — 47 atomskih funkcionalnih zahteva (`REQ-01`–`REQ-47`) očišćenih od tehničkih detalja i NFR-ova, mapiranih na `HLR-01`–`HLR-11`, `US-XX` i `UC-XX` (bivši `REQ-48` o neblokirajućoj asinhronosti prebačen je u `NFR-01` i `TR-SW-25`, dok je otkazivanje zappinga zadržano u `REQ-09` i `REQ-12`).
-  * `specification/NFR.md` *(Verzija 1.0 — Kreirano 30.11.2026.)* — 15 merljivih nefunkcionalnih zahteva (`NFR-01`–`NFR-15`) u 8 kategorija, izdvojenih iz `FR.md` i `TR-SW.md`, mapiranih na `HLR-XX` i `REQ-XX`.
-  * `specification/TR-SW.md` *(Verzija 2.0 — Ažurirano 30.11.2026.)* — Arhitektonski postulati, slojevi, putanje signala, interfejsi, dizajn šabloni (Sekcije 2–7) + 28 tehničkih softverskih zahteva po domenima (`TR-SW-01`–`TR-SW-28`) mapiranih na `REQ-XX` i `NFR-XX` (Sekcija 8 zamenjena zahtevima umesto NFR tabele).
+  * `specification/FR.md` *(Verzija 2.1 — Ažurirano 30.11.2026.)* — 47 atomskih funkcionalnih zahteva (`REQ-01`–`REQ-47`) u tabelarnom formatu (`ID | Req Statement | Rationale | Priority | Parent`), očišćenih od tehničkih detalja (uključujući zamenu termina „tabela ključeva“ opštim izrazom „podaci o zaštiti snimka“ i uklanjanje tehničkog poravnanja kadra iz `REQ-38`), mapiranih na `HLR-01`–`HLR-11`, `US-XX` i `UC-XX`.
+  * `specification/NFR.md` *(Verzija 1.1 — Ažurirano 30.11.2026.)* — 15 merljivih nefunkcionalnih zahteva (`NFR-01`–`NFR-15`) u 8 kategorija, uključujući numeričku gornju granicu odzivnosti UI-ja ($\le 100\text{ ms}$) u `NFR-01`, mapiranih na `HLR-XX` i `REQ-XX`.
+  * `specification/TR-SW.md` *(Verzija 2.1 — Ažurirano 30.11.2026.)* — Arhitektonski postulati, slojevi, putanje signala, interfejsi, dizajn šabloni (Sekcije 2–7) + 28 imenovanih tehničkih softverskih zahteva po domenima (`ID | Naziv | Tehnički zahtev | Sledljivost`, `TR-SW-01`–`TR-SW-28`), uključujući `chmod 600` zaštitu lokalnog fajla tokena u `TR-SW-01`. Svi međudokumentski linkovi u specifikaciji koriste relativne putanje, a zaglavlja su ujednačena na `Grupa 7`.
   * `specification/traceability-matrix.md`, `specification/assumptions.md`, `open-questions.md` — trenutno prazni (ostavljeno za naredni korak po dogovoru sa timom).
   * `AI_CONTEXT/instrukcije_za_izradu_projekata.md` *(Referentni vodič)* — Zvanične smernice predmeta.
   * `AI_CONTEXT/all-lectures.pdf` *(Referentni materijal)* — Predavanja 1–7.
@@ -195,4 +195,4 @@ FAZA 1: User Stories (US-01..20) & Use Cases (UC-01..08) [DONE] ===> FAZA 7b: Ac
 * **OQ-05 (Promena kanala tokom snimanja i heterogeni tokovi):** ✅ *Rešeno u `TR-SW.md` v2.0 (Sekcija 3.1 i `TR-SW-13`):* Svi lokalni testni kanali pripremaju se preko `FFmpeg`-a sa ujednačenim A/V parametrima (H.264/AVC zatvoreni GOP, AAC-LC 48 kHz, ista rezolucija i framerate) kako bi promena kanala u isti snimak ostala konzistentna bez prekida dekodera.
 * **OQ-06 (Dvotačka `:` u nazivu `YYYY:MM:DD_HH:MM_CHANNEL`):** ✅ *Rešeno:* Validna na Linux `ext4` fajl sistemu (uz ispravno escapovanje putanja/URL-ova).
 * **OQ-07 (Zavisnost prioriteta `HLR-30` vs. `HLR-40` iz starog HLR-a):** ✅ *Rešeno u `HLR.md` v3.0 i `FR.md` v2.0:* Odjava kroz podešavanja spada pod obavezni `HLR-01` i `REQ-35` (minimalni okvir `Settings` sa `Log Out`), dok su puna podešavanja (`Video`, `Audio`, `Recordings` statistika i zakazivanje) pod `HLR-06` i `REQ-39`–`REQ-47` (*Proširenje*).
-* **OQ-08 (Usaglašavanje oznake grupe u zaglavlju):** U zaglavljima dokumenata stoji `Grupa VIII — O03` i `Grupa: G7 (Grupa VIII)` — ujednačiti sa zvaničnim rasporedom grupe pre finalne predaje.
+* **OQ-08 (Usaglašavanje oznake grupe u zaglavlju):** ✅ *Rešeno:* Svi dokumenti u `specification/` ujednačeni su na oznaku `Grupa 7` (`G7 (Grupa 7)`).

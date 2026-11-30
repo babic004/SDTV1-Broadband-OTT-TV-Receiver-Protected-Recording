@@ -1,7 +1,7 @@
-# Grupa VIII — O03 — Broadband OTT TV prijemnik: Zaštićeno snimanje
+# Grupa 7 — O03 — Broadband OTT TV prijemnik: Zaštićeno snimanje
 
 **Dokument:** Slučajevi korišćenja (*Use Cases*)  
-**Oznaka projekta:** O03 | **Grupa:** G7 (Grupa VIII)  
+**Oznaka projekta:** O03 | **Grupa:** G7 (Grupa 7)  
 **Članovi tima:** Obradović Duško (RA 40/2023), Stevanović Siniša (RA 58/2023), Babić Nikola (RA 94/2023)  
 **Datum:** 26.11.2026. | **Verzija:** 1.2
 
