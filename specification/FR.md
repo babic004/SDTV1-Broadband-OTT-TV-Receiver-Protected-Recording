@@ -1,333 +1,106 @@
-# Grupa VIII — O03 — Broadband OTT TV prijemnik: Zaštićeno snimanje
+# Grupa 7 — O03 — Broadband OTT TV prijemnik: Zaštićeno snimanje
 
-**Dokument:** Detaljni funkcionalni zahtevi (*Low-Level Requirements — LLR*)  
-**Oznaka projekta:** O03 | **Grupa:** G7 (Grupa VIII)  
+**Dokument:** Detaljni funkcionalni zahtevi (*Functional Requirements — FR / LLR*)  
+**Oznaka projekta:** O03 | **Grupa:** G7 (Grupa 7)  
 **Članovi tima:** Obradović Duško (RA 40/2023), Stevanović Siniša (RA 58/2023), Babić Nikola (RA 94/2023)  
-**Datum:** 26.11.2026. | **Verzija:** 1.0
+**Datum:** 30.11.2026. | **Verzija:** 2.2
 
 ---
 
-## 1. Svrha dokumenta i pravila sledljivosti
+## 1. Svrha dokumenta, opseg i pravila sledljivosti
 
-Ovaj dokument definiše atomske, merljive funkcionalne zahteve (`REQ-01`–`REQ-48`) za Fazu 3 V-modela projekta **O03**, razdvojene na:
-* **Obavezno** — minimalni skup zahteva neophodan za ispunjenje postavke zadatka i odbranu;
+Ovaj dokument definiše atomske, merljive funkcionalne zahteve (`REQ-01`–`REQ-47`) za Fazu 3 V-modela projekta **O03**, razdvojene na:
+* **Obavezno** — minimalni skup funkcionalnih zahteva neophodan za ispunjenje postavke zadatka i odbranu;
 * **Proširenje** — dodatne funkcionalnosti sistema.
 
-Svaki zahtev sadrži:
-1. jedinstvenu oznaku (`REQ-XX`) i prioritet;
-2. sledljivost ka `HLR-XX`, `US-XX` i `UC-XX`;
-3. konkretnu operaciju, očekivani ishod, merljive kriterijume i ponašanje u greškama / rubnim slučajevima;
-4. tip provere i referencu na test slučaj (`TC-XX`) koji će biti razrađen u Planu provere (*Test Specification*).
+U ovoj verziji dokumenta uklonjeni su tehnički i implementacioni detalji (protokoli, endpointi, formati datoteka, kriptografski algoritmi, interna struktura tabela ključeva, poravnanje video kadrova, arhitekturni slojevi i sistemski pozivi) — oni su razrađeni u dokumentu [TR-SW.md](./TR-SW.md). Opšti nefunkcionalni zahtevi (odzivnost bez blokiranja, bezbednosna ograničenja, pouzdanost, A/V kvalitet, offline dostupnost i resursi) izdvojeni su u dokument [NFR.md](./NFR.md).
+
+Zahtevi su predstavljeni tabelarno sa sledećim kolonama:
+1. **ID** — jedinstvena oznaka funkcionalnog zahteva (`REQ-01`–`REQ-47`);
+2. **Name** — kratak, jasan naziv funkcionalnog zahteva;
+3. **Req Statement** — konkretan iskaz funkcionalnog ponašanja, merljivih uslova, poruka i rubnih slučajeva;
+4. **Rationale** — obrazloženje svrhe zahteva (korisnička vrednost, bezbednosni ili operativni razlog);
+5. **Priority** — oznaka prioriteta (`Obavezno` ili `Proširenje`);
+6. **Parent** — sledljivost ka zahtevima visokog nivoa (`HLR-01`–`HLR-11`), korisničkim pričama (`US-XX`) i slučajevima korišćenja (`UC-XX`).
 
 ---
 
 ## 2. Autentifikacija, sesija i Live TV prijem (`REQ-01`–`REQ-07`)
 
-### REQ-01 — Prva prijava korisnika i dobijanje determinističkog tokena
-* **Prioritet:** Obavezno | **Sledljivost:** `HLR-01`, `HLR-47`, `US-01`, `UC-01`
-* **Opis zahteva:** Kada na lokalnom disku ne postoji sačuvani token, aplikacija pri pokretanju prikazuje OSD ekran za prijavu sa poljima za korisničko ime i lozinku. Pritiskom na `ENTER` Web UI šalje asinhroni zahtev `POST /api/auth/login` lokalnom C/C++ middleware-u, koji autentifikuje korisnika na OTT MW REST serveru. Pri uspehu (HTTP `200`) server vraća deterministički token koji middleware trajno upisuje na lokalni disk, a ekran za prijavu se zatvara.
-* **Rubni slučajevi i greške:**
-  * Prazno korisničko ime ili lozinka → prijava se odbija lokalno uz poruku *"Unesite korisničko ime i lozinku"*, bez slanja zahteva serveru.
-  * Pogrešni kredencijali (HTTP `401`) → prikazuje se *"Pogrešni podaci, pokušajte ponovo"*, ekran za prijavu ostaje aktivan.
-  * Server nedostupan / istek vremena odgovora ($> 5\text{ s}$) → prikazuje se poruka **"No Signal"**.
-* **Način provere:** Integracioni + test prihvatanja (`TC-01`: uspešna prijava, ponovljivost istog determinističkog tokena, pogrešni i prazni podaci).
-
-### REQ-02 — Automatska prijava pri ponovnom pokretanju
-* **Prioritet:** Obavezno | **Sledljivost:** `HLR-02`, `US-01`, `UC-01`
-* **Opis zahteva:** Pri pokretanju prijemnika middleware proverava postojanje sačuvanog tokena na disku. Ako token postoji, aplikacija preskače ekran za prijavu, šalje token OTT MW serveru radi validacije sesije i preuzima listu servisa i EPG podatke.
-* **Rubni slučajevi i greške:**
-  * Server odbije sačuvani token (HTTP `401`/`403`) → prikazuje se poruka *"Neispravni login podaci"*, Live TV se ne pokreće; ponovna prijava moguća je nakon odjave kroz *Settings → Log Out*.
-  * Pokretanje bez internet veze uz postojeći token → Live TV prikazuje **"No Signal"**, ali korisnik ostaje lokalno prepoznat i može otvoriti listu i reprodukovati svoje snimke (`REQ-26`, `REQ-28`).
-* **Način provere:** Sistemski test (`TC-02`: restart aplikacije sa važećim tokenom, nevažećim tokenom i bez mreže).
-
-### REQ-03 — Pokretanje početnog Live TV kanala i dešifrovanje toka
-* **Prioritet:** Obavezno | **Sledljivost:** `HLR-02`, `HLR-03`, `HLR-48`, `US-01`, `UC-01`
-* **Opis zahteva:** Nakon uspešne validacije sesije i dobavljanja liste servisa, middleware automatski pokreće poslednji gledani kanal (iz perzistentne konfiguracije) ili prvi kanal u listi ako istorija ne postoji. Za enkriptovani MPEG-DASH kanal middleware pomoću tokena pribavlja tekući 16-bajtni XOR ključ za taj kanal, dešifruje `.m4s` segmente preko sistemske funkcije za dekriptovanje i prosleđuje ih preko lokalnog HTTP medijskog endpointa ka `<video>` / `dash.js` (MSE) plejeru u Web UI-ju.
-* **Rubni slučajevi i greške:**
-  * Prazna lista kanala ili nedostupan medijski server → prikazuje se **"No Signal"**.
-  * Poslednji gledani kanal više ne postoji u listi → automatski se pokreće prvi dostupan kanal.
-* **Način provere:** Integracioni + test prihvatanja (`TC-03`: pokretanje enkriptovanog lokalnog MPEG-DASH kanala i provera zvuka/slike preko HDMI).
-
-### REQ-04 — Periodična rotacija ključa po kanalu i tiha obnova nakon prekida mreže
-* **Prioritet:** Obavezno | **Sledljivost:** `HLR-03`, `HLR-47`, `US-01`, `UC-01`
-* **Opis zahteva:** Svaki zaštićeni kanal ima sopstveni ključ koji se periodično menja na serveru i identifikuje celobrojnom oznakom `key_id` (isporučenom u HTTP zaglavlju `X-Key-Id` segmenta). Čim middleware detektuje novu vrednost `key_id` (ili nagoveštaj `X-Next-Key-Id`), asinhrono šalje zahtev OTT MW serveru sa sačuvanim tokenom, preuzima novi ključ za aktivni kanal i nastavlja dešifrovanje bez prekida reprodukcije.
-* **Rubni slučajevi i greške:**
-  * Prekid interneta tokom rotacije ključa: po povratku mreže middleware prepoznaje novi `key_id` na dolaznom segmentu, **tiho** pribavlja novi ključ tokenom i nastavlja reprodukciju bez ručne intervencije i bez pucanja plejera.
-  * Neuspešno dobavljanje ključa (HTTP `401`/`5xx`/timeout) → zaustavlja se prosleđivanje neispravnih segmenata i WebSocket-om se šalje status greške / **"No Signal"**.
-* **Način provere:** Sistemski + acceptance demo test (`TC-04`: simulacija rotacije ključa i privremenog prekida mreže — potvrda da stream nastavlja bez pucanja).
-
-### REQ-05 — Podrška za javne (neenkriptovane) MPEG-DASH tokove
-* **Prioritet:** Obavezno | **Sledljivost:** `HLR-48`, `US-01`, `UC-01`
-* **Opis zahteva:** Pored lokalnih enkriptovanih kanala, prijemnik mora podržavati i javno dostupne neenkriptovane MPEG-DASH (`.mpd` + fMP4/CMAF) strimove u listi servisa. Kada servis nosi oznaku `encrypted: false` (ili `key_id == 0`), middleware prosleđuje segmente u *pass-through* režimu bez pozivanja XOR dekripcije.
-* **Rubni slučajevi i greške:**
-  * Javni stream nedostupan (HTTP `404`/timeout) → prikazuje se **"No Signal"** bez rušenja aplikacije.
-* **Način provere:** Integracioni test (`TC-05`: izbor javnog MPEG-DASH kanala i provera reprodukcije).
-
-### REQ-06 — Obrada prekida mreže tokom gledanja Live TV-a
-* **Prioritet:** Obavezno | **Sledljivost:** `HLR-47`, `HLR-48`, `UC-01`
-* **Opis zahteva:** Ako tokom gledanja Live TV-a dođe do gubitka mreže ili prestanka isporuke segmenata u trajanju dužem od $5\text{ s}$, middleware emituje WebSocket događaj `SIGNAL_LOST`, a Web UI prikazuje poruku **"No Signal"**. Po ponovnom uspostavljanju mreže sistem automatski nastavlja reprodukciju (uz tihu obnovu ključa po `REQ-04`) i uklanja poruku.
-* **Način provere:** Sistemski test (`TC-06`: isključivanje i ponovno uključivanje mreže tokom gledanja).
-
-### REQ-07 — Čuvanje poslednjeg gledanog kanala
-* **Prioritet:** Obavezno | **Sledljivost:** `HLR-03`, `HLR-49`, `UC-01`
-* **Opis zahteva:** Pri svakom uspešnom prebacivanju na Live TV kanal middleware zapisuje identifikator aktivnog kanala u lokalni konfiguracioni fajl, kako bi pri sledećem pokretanju automatski startovao taj kanal (`REQ-03`).
-* **Način provere:** Jedinični + sistemski test (`TC-07`: promena kanala, restart aplikacije i provera pokrenutog kanala).
+| ID | Name | Req Statement | Rationale | Priority | Parent |
+| :--- | :--- | :--- | :--- | :--- | :--- |
+| **REQ-01** | Prva prijava korisnika i pamćenje sesije | Kada na uređaju ne postoji sačuvana sesija, sistem pri pokretanju prikazuje ekran za prijavu sa poljima za korisničko ime i lozinku. Pritiskom na `ENTER` proverava unete podatke kod spoljnog TV servisa i pri uspehu trajno čuva potvrdu sesije na uređaju, zatvara ekran za prijavu i pokreće Live TV.<br>**Rubni slučajevi:** Prazno polje → lokalno odbijanje (*"Unesite korisničko ime i lozinku"*); pogrešni podaci → poruka *"Pogrešni podaci, pokušajte ponovo"* uz ostanak na ekranu; nedostupan servis ($> 5\text{ s}$) → **"No Signal"**. | Omogućava jednokratnu autentifikaciju pretplatnika bez ponovnog unosa podataka pri budućim pokretanjima i jasno informiše korisnika pri greškama unosa ili mreže. | Obavezno | `HLR-01`, `HLR-07`, `HLR-08` (`US-01`, `UC-01`) |
+| **REQ-02** | Automatska prijava pri ponovnom pokretanju | Pri svakom pokretanju prijemnika sistem proverava postojanje sačuvane sesije na uređaju. Ako sačuvana sesija postoji, ekran za prijavu se preskače, sistem potvrđuje sesiju sa spoljnim TV servisom i preuzima listu kanala i programske informacije.<br>**Rubni slučajevi:** Odbijena sačuvana sesija → poruka *"Neispravni login podaci"* i blokiran Live TV do odjave (`REQ-35`); pokretanje bez interneta uz sačuvanu sesiju → Live TV prikazuje **"No Signal"**, ali korisnik ostaje lokalno prepoznat za pregled i reprodukciju sopstvenih snimaka (`REQ-28`, `REQ-30`). | Obezbeđuje komforno automatsko prepoznavanje korisnika kao na klasičnom TV prijemniku i omogućava offline pristup sopstvenim snimcima. | Obavezno | `HLR-01`, `HLR-08` (`US-01`, `UC-01`) |
+| **REQ-03** | Pokretanje početnog Live TV kanala i dešifrovanje programa | Nakon uspešne potvrde sesije i preuzimanja liste kanala, sistem automatski pokreće poslednji gledani kanal (ili prvi u listi ako istorija ne postoji). Za zaštićeni kanal na osnovu sesije pribavlja trenutno važeći ključ tog kanala, dešifruje program u hodu i prikazuje sliku i zvuk.<br>**Rubni slučajevi:** Prazna lista ili nedostupan izvor → **"No Signal"**; nepostojeći poslednji kanal → pokretanje prvog dostupnog kanala. | Obezbeđuje trenutan nastavak gledanja programa po pokretanju uređaja uz zaštitu prenosa sadržaja. | Obavezno | `HLR-02`, `HLR-08`, `HLR-11` (`US-01`, `UC-01`) |
+| **REQ-04** | Praćenje periodične promene ključa kanala i tiha obnova | Za svaki zaštićeni Live TV kanal koji periodično menja svoj ključ na spoljnom servisu, sistem automatski prepoznaje promenu, tiho pribavlja novi važeći ključ koristeći sačuvanu sesiju i nastavlja dešifrovanje bez prekida gledanja.<br>**Rubni slučajevi:** Privremeni prekid interneta tokom promene ključa → po povratku mreže sistem tiho preuzima novi ključ i nastavlja prikaz bez ručne intervencije; neuspešno preuzimanje ključa → reprodukcija staje uz poruku **"No Signal"** / grešku. | Sprečava prekid slike i zvuka tokom rotacije ključeva i oporavka od kratkotrajnog prekida mreže. | Obavezno | `HLR-02`, `HLR-08`, `HLR-11` (`US-01`, `UC-01`) |
+| **REQ-05** | Podrška za javne (neenkriptovane) kanale | Pored zaštićenih kanala, prijemnik podržava i javno dostupne neenkriptovane kanale iz liste servisa i reprodukuje ih direktno bez pribavljanja ključa i dešifrovanja.<br>**Rubni slučajevi:** Javni kanal nedostupan → prikazuje se **"No Signal"** bez zatvaranja ili rušenja aplikacije. | Omogućava praćenje javnih internet TV tokova pored lokalnih zaštićenih kanala. | Obavezno | `HLR-02`, `HLR-08` (`US-01`, `UC-01`) |
+| **REQ-06** | Obrada prekida mreže tokom gledanja Live TV-a | Ako tokom gledanja Live TV programa dođe do gubitka internet veze ili prekida prijema dužeg od $5\text{ s}$, sistem prikazuje poruku **"No Signal"**. Po ponovnom uspostavljanju veze automatski nastavlja reprodukciju aktivnog kanala (uz obnovu ključa po `REQ-04`) i uklanja poruku. | Jasno signalizira korisniku prekid signala i omogućava automatski oporavak bez ponovnog pokretanja prijemnika. | Obavezno | `HLR-02`, `HLR-08` (`US-01`, `UC-01`) |
+| **REQ-07** | Pamćenje poslednjeg gledanog kanala | Pri svakom uspešnom prebacivanju na Live TV kanal sistem trajno beleži koji je kanal poslednji gledan radi automatskog pokretanja tog kanala pri sledećem startu (`REQ-03`). | Čuva kontinuitet korisničkog iskustva između gašenja i ponovnog pokretanja prijemnika. | Obavezno | `HLR-02`, `HLR-08` (`US-01`, `UC-01`) |
 
 ---
 
-## 3. Zapper, lista servisa, Info Banner, zvuk i EPG (`REQ-08`–`REQ-19`)
+## 3. Zapper, lista kanala, Info Banner, zvuk i EPG (`REQ-08`–`REQ-19`)
 
-### REQ-08 — Sekvencijalna ciklična promena kanala (Channel Up/Down)
-* **Prioritet:** Obavezno | **Sledljivost:** `HLR-04`, `HLR-46`, `US-02`, `UC-02`
-* **Opis zahteva:** Tokom Live TV prikaza taster `↑` bira sledeći kanal u listi, a taster `↓` prethodni. Na krajevima liste primenjuje se ciklični prelaz (*wrap-around*): sa poslednjeg kanala `↑` prelazi na prvi, a sa prvog `↓` prelazi na poslednji. Pri promeni kanala zaustavlja se prethodni tok, preuzima ključ za novi kanal i pokreće novi tok.
-* **Rubni slučajevi i greške:**
-  * Lista ima samo 1 kanal → pritisak `↑`/`↓` ne pokreće nepotrebno ponovno učitavanje, već samo prikazuje Info Banner.
-* **Način provere:** Funkcionalni test (`TC-08`: ciklično listanje napred i nazad preko granica liste).
-
-### REQ-09 — Debounce mehanizam i otkazivanje pri brzom listanju (Rapid Zapping)
-* **Prioritet:** Obavezno | **Sledljivost:** `HLR-05`, `HLR-51`, `US-02`, `UC-02`
-* **Opis zahteva:** Pri uzastopnim brzim pritiscima `↑` ili `↓`, Web UI/middleware ažurira ciljni kanal i OSD broj/naziv odmah, ali **ne pokreće mrežno učitavanje streama** sve dok ne prođe tačno **$500\text{ ms}$** bez novog pritiska. Ako novi zapping zahtev stigne dok je prethodni asinhroni zapping još u toku, prethodni zahtev se otkazuje (*abort/cancel*), a izvršava se isključivo poslednji.
-* **Način provere:** Integracioni test (`TC-09`: 5 brzih pritisaka u razmaku od $150\text{ ms}$ — provera u logu/DevTools-u da je poslat samo 1 zahtev za učitavanje konačnog kanala nakon $500\text{ ms}$).
-
-### REQ-10 — Direktan numerički unos broja kanala (Numeric Zapping)
-* **Prioritet:** Obavezno | **Sledljivost:** `HLR-06`, `HLR-07`, `US-03`, `UC-02`
-* **Opis zahteva:** Pritiskom numeričkih tastera `0–9` na Live TV ekranu, u gornjem delu OSD-a ispisuju se unete cifre. Nakon isteka **$2000\text{ ms}$** od poslednje unete cifre ili momentalno pritiskom na `ENTER`, sistem traži kanal sa tim rednim brojem i pokreće ga.
-* **Rubni slučajevi i greške:**
-  * Unet nepostojeći broj kanala → prikazuje se poruka **"Kanal ne postoji"** (vidljiva $2\text{ s}$), a sistem ostaje na trenutnom kanalu.
-  * Pritisak `ESC` tokom unosa cifara → unos se poništava bez promene kanala.
-* **Način provere:** Funkcionalni test (`TC-10`: unos postojećeg broja sa timeout-om i sa `ENTER`, unos nepostojećeg broja).
-
-### REQ-11 — Prikaz centrirane liste kanala (Channel List)
-* **Prioritet:** Obavezno | **Sledljivost:** `HLR-08`, `US-04`, `UC-02`
-* **Opis zahteva:** Pritisak tastera `L` tokom Live TV-a otvara vertikalni OSD sloj sa listom svih dostupnih kanala, pri čemu je fokus na trenutno aktivnom kanalu. Kada lista ima $\ge 7$ kanala, istovremeno se prikazuje tačno **7 stavki** tako da je fokusirani kanal uvek centriran (3 kanala iznad i 3 kanala ispod).
-* **Rubni slučajevi i greške:**
-  * Lista ima $< 7$ kanala → prikazuju se svi kanali bez skrolovanja i bez centriranja.
-* **Način provere:** Test prihvatanja (`TC-11`: provera za listu sa $\ge 7$ kanala i sa $< 7$ kanala).
-
-### REQ-12 — Ciklično kretanje i izbor kanala iz liste
-* **Prioritet:** Obavezno | **Sledljivost:** `HLR-09`, `US-04`, `UC-02`
-* **Opis zahteva:** Unutar otvorene liste kanala tasteri `↑`/`↓` pomeraju fokus ciklično (*wrap-around* na vrhu i dnu liste). Pritisak `ENTER` zatvara listu i prebacuje na fokusirani kanal (uz otkazivanje eventualnog prethodnog zappinga). Pritisak `ESC` ili ponovni `L` zatvara listu bez promene kanala.
-* **Način provere:** Funkcionalni test (`TC-12`: wrap-around na oba kraja, potvrda sa `ENTER`, zatvaranje sa `ESC`/`L`).
-
-### REQ-13 — Automatski i ručni prikaz Info Bannera
-* **Prioritet:** Obavezno | **Sledljivost:** `HLR-10`, `US-05`, `UC-02`
-* **Opis zahteva:** Info Banner se automatski prikazuje pri svakoj promeni kanala i pokretanju Live TV-a, kao i ručno pritiskom na taster `I`. Banner se automatski sakriva nakon tačno **$5000\text{ ms}$** ili odmah pritiskom na `ESC` ili `I`.
-* **Način provere:** Funkcionalni test (`TC-13`: merenje automatskog skrivanja na $5\text{ s}$ i ručnog otvaranja/zatvaranja).
-
-### REQ-14 — Sadržaj Info Bannera i obrada nedostupnog EPG-a
-* **Prioritet:** Obavezno | **Sledljivost:** `HLR-11`, `US-05`, `UC-02`
-* **Opis zahteva:** Info Banner prikazuje: redni broj i naziv kanala, naziv trenutne emisije sa satnicom (npr. `14:00 – 15:30`), progress bar odgledanog procenta trenutne emisije ($0\text{–}100\%$) i naziv sledeće emisije sa vremenom početka.
-* **Rubni slučajevi i greške:**
-  * EPG podaci nisu dostupni za aktivni kanal → prikazuju se redni broj i naziv kanala uz poruku **"Programske informacije nisu dostupne"**, dok polja emisija i progress bar ostaju prazna/skrivena.
-* **Način provere:** Integracioni test (`TC-14`: provera sa validnim EPG JSON-om i sa nedostupnim EPG-om).
-
-### REQ-15 — Regulacija jačine zvuka u koracima od 5%
-* **Prioritet:** Obavezno | **Sledljivost:** `HLR-12`, `US-06`, `UC-03`
-* **Opis zahteva:** Globalni tasteri `+` i `-` povećavaju, odnosno smanjuju jačinu zvuka za tačno **$5\%$** u opsegu $[0\%, 100\%]$. Pri svakoj promeni u donjem delu ekrana prikazuje se horizontalna OSD traka jačine zvuka koja ostaje vidljiva **$2000\text{ ms}$** od poslednjeg pritiska, a zatim se automatski sakriva.
-* **Rubni slučajevi i greške:**
-  * Na $100\%$ pritisak `+` (ili na $0\%$ pritisak `-`) ne menja vrednost i kratko vizuelno trepne granični indikator trake.
-* **Način provere:** Funkcionalni test (`TC-15`: koraci po $5\%$, granice $0\%$ i $100\%$, trajanje prikaza $2\text{ s}$).
-
-### REQ-16 — Utišavanje i automatski izlaz iz Mute režima
-* **Prioritet:** Obavezno | **Sledljivost:** `HLR-13`, `US-06`, `UC-03`
-* **Opis zahteva:** Pritisak globalnog tastera `M` aktivira Mute: audio izlaz se gasi, a OSD traka prikazuje ikonicu 🔇 i natpis `"Mute"`. Ponovni pritisak na `M` vraća jačinu zvuka na vrednost pre utišavanja. Ako je sistem u Mute režimu i korisnik pritisne `+` ili `-`, Mute se **automatski deaktivira**, a jačina se menja za $\pm 5\%$ počevši od **prethodne zapamćene vrednosti** (ne od $0\%$).
-* **Način provere:** Funkcionalni test (`TC-16`: Mute/Unmute i pritisak `+`/`-` iz Mute stanja pri npr. $40\%$).
-
-### REQ-17 — Prikaz EPG programskog vodiča
-* **Prioritet:** Obavezno | **Sledljivost:** `HLR-14`, `HLR-47`, `US-07`, `UC-02`
-* **Opis zahteva:** Pritisak tastera `G` na Live TV ekranu otvara OSD EPG prikaz koji asinhrono dobavlja hronološku listu emisija (vreme početka, vreme kraja, naziv) od OTT MW REST servera za kanale iz liste servisa.
-* **Rubni slučajevi i greške:**
-  * EPG server nedostupan ili prazna šema → prikazuje se poruka **"Programska šema nije dostupna"**.
-* **Način provere:** Integracioni test (`TC-17`: prikaz EPG podataka i provera greške pri nedostupnosti).
-
-### REQ-18 — Navigacija kroz EPG i promena kanala iz EPG prikaza
-* **Prioritet:** Obavezno | **Sledljivost:** `HLR-15`, `US-07`, `UC-02`
-* **Opis zahteva:** U otvorenom EPG prikazu strelice `↑`/`↓` pomeraju fokus kroz kanale/emisije, a `←`/`→` kroz raspored emisija/kanale. Pritisak `ENTER` zatvara EPG i pokreće reprodukciju izabranog kanala; pritisak `ESC` ili `G` zatvara EPG bez promene kanala.
-* **Način provere:** Test prihvatanja (`TC-18`: navigacija i prebacivanje na drugi kanal iz EPG-a).
-
-### REQ-19 — Globalno mapiranje tastature i hijerarhijski korak nazad (`ESC`)
-* **Prioritet:** Obavezno | **Sledljivost:** `HLR-46`, `UC-01`–`UC-08`
-* **Opis zahteva:** Web UI presreće `KeyboardEvent` događaje za sve definisane tastere (`↑/↓`, `←/→`, `0–9`, `ENTER`, `ESC`, `L`, `I`, `G`, `S`, `+/-`, `M`, `R`, `P`, `SPACE`, `a-z`) u skladu sa aktivnim kontekstom (Live TV, Meni, Dijalog, Reprodukcija snimka). Taster `ESC` uvek vraća **tačno jedan nivo unazad** u hijerarhiji bez zatvaranja aplikacije. Kada je fokus na tekstualnom polju dijaloga, slova i cifre služe za unos teksta, a ne kao globalne prečice.
-* **Način provere:** Test prihvatanja (`TC-19`: provera svih tastera u svim kontekstima i provera da unos teksta u dijalogu ne okida `R`/`S`/`L`/`M`).
+| ID | Name | Req Statement | Rationale | Priority | Parent |
+| :--- | :--- | :--- | :--- | :--- | :--- |
+| **REQ-08** | Sekvencijalna ciklična promena kanala (Channel Up/Down) | Tokom gledanja Live TV-a pritisak `↑` bira sledeći kanal, a `↓` prethodni, uz ciklični prelaz (*wrap-around*) na krajevima liste (sa poslednjeg na prvi i obrnuto). Pri prelasku sistem zaustavlja prethodni kanal, preuzima ključ novog i pokreće prikaz.<br>**Rubni slučajevi:** Lista sa samo 1 kanalom → pritisak `↑`/`↓` ne učitava kanal ponovo, već samo prikazuje Info Banner. | Omogućava osnovno i neprekidno listanje dostupnih TV kanala kao na daljinskom upravljaču. | Obavezno | `HLR-02`, `HLR-07` (`US-02`, `UC-02`) |
+| **REQ-09** | Odloženo učitavanje i otkazivanje pri brzom listanju kanala | Pri uzastopnim brzim pritiscima `↑` ili `↓`, sistem odmah ažurira broj i naziv ciljnog kanala na ekranu, ali odlaže učitavanje kanala dok ne prođe **$500\text{ ms}$** bez novog pritiska. Ako novi zahtev stigne dok je prethodno učitavanje još u toku, prethodni zahtev se otkazuje i izvršava se isključivo poslednji izbor. | Sprečava nepotrebna mrežna opterećenja i zamrzavanje tokom brzog listanja kanala. | Obavezno | `HLR-02`, `HLR-09` (`US-02`, `UC-02`) |
+| **REQ-10** | Direktan numerički unos broja kanala | Pritiskom numeričkih tastera `0–9` tokom Live TV-a u gornjem delu ekrana prikazuju se unete cifre. Nakon isteka **$2000\text{ ms}$** od poslednje cifre ili odmah na `ENTER`, sistem prebacuje na kanal sa tim rednim brojem.<br>**Rubni slučajevi:** Nepostojeći broj kanala → poruka **"Kanal ne postoji"** ($2\text{ s}$) i ostanak na trenutnom kanalu; `ESC` tokom unosa → poništavanje unosa bez promene kanala. | Omogućava brz direktan skok na poznati broj kanala bez sekvencijalnog listanja. | Obavezno | `HLR-02`, `HLR-07` (`US-03`, `UC-02`) |
+| **REQ-11** | Prikaz centrirane liste kanala | Pritisak tastera `L` tokom Live TV-a otvara vertikalnu listu dostupnih kanala sa fokusom na aktivnom kanalu. Kada lista ima $\ge 7$ kanala, istovremeno se prikazuje **7 stavki** sa fokusiranim kanalom uvek u sredini (3 iznad i 3 ispod).<br>**Rubni slučajevi:** Lista ima $< 7$ kanala → prikazuju se svi kanali bez skrolovanja i bez centriranja. | Daje korisniku pregledan uvid u ponudu kanala sa jasnom vizuelnom orijentacijom oko trenutnog kanala. | Obavezno | `HLR-02`, `HLR-07` (`US-04`, `UC-02`) |
+| **REQ-12** | Ciklično kretanje i izbor kanala iz liste | U otvorenoj listi kanala `↑`/`↓` pomeraju fokus ciklično (*wrap-around*). Pritisak `ENTER` zatvara listu i prebacuje na fokusirani kanal (uz otkazivanje eventualnog prethodnog neizvršenog prebacivanja). Pritisak `ESC` ili `L` zatvara listu bez promene kanala. | Omogućava udobnu navigaciju, izbor ili odustajanje unutar liste kanala. | Obavezno | `HLR-02`, `HLR-07`, `HLR-09` (`US-04`, `UC-02`) |
+| **REQ-13** | Automatski i ručni prikaz Info Bannera | Info Banner se automatski prikazuje pri svakoj promeni kanala i pokretanju Live TV-a, kao i ručno na taster `I`. Banner se automatski sakriva nakon **$5000\text{ ms}$** ili odmah pritiskom na `ESC` ili `I`. | Pruža trenutne informacije o emisiji bez trajnog zaklanjanja TV slike. | Obavezno | `HLR-02`, `HLR-07` (`US-05`, `UC-02`) |
+| **REQ-14** | Sadržaj Info Bannera i obrada nedostupnih programskih informacija | Info Banner prikazuje redni broj i naziv kanala, naziv trenutne emisije sa satnicom (npr. `14:00 – 15:30`), indikator napretka trenutne emisije ($0\text{–}100\%$) i naziv sledeće emisije sa vremenom početka.<br>**Rubni slučajevi:** Nedostupni programski podaci → prikazuje se broj i naziv kanala uz poruku **"Programske informacije nisu dostupne"**, bez polja emisija i napretka. | Informiše gledaoca o trenutnom i narednom programu čak i kada programski podaci privremeno nedostaju. | Obavezno | `HLR-02`, `HLR-08` (`US-05`, `UC-02`) |
+| **REQ-15** | Regulacija jačine zvuka u koracima od 5% | Globalni tasteri `+` i `-` povećavaju, odnosno smanjuju jačinu zvuka za **$5\%$** u opsegu $[0\%, 100\%]$. Pri svakoj promeni u donjem delu ekrana prikazuje se horizontalna traka jačine zvuka koja se automatski sakriva nakon **$2000\text{ ms}$** od poslednjeg pritiska.<br>**Rubni slučajevi:** Na $100\%$ (`+`) ili $0\%$ (`-`) vrednost ostaje nepromenjena uz kratku vizuelnu signalizaciju granice. | Omogućava precizno i predvidivo prilagođavanje glasnoće u svakom trenutku. | Obavezno | `HLR-02`, `HLR-07` (`US-06`, `UC-03`) |
+| **REQ-16** | Utišavanje i automatski izlaz iz Mute režima | Globalni taster `M` uključuje utišavanje (*Mute* — gasi zvuk i prikazuje indikator `Mute`), a ponovni `M` vraća prethodnu jačinu. Pritisak `+` ili `-` tokom Mute režima **automatski izlazi iz Mute stanja** i menja jačinu za $\pm 5\%$ počevši od **prethodne zapamćene vrednosti** (ne od $0\%$). | Obezbeđuje trenutno utišavanje zvuka i prirodan nastavak regulacije bez neprijatnog skoka sa nule. | Obavezno | `HLR-02`, `HLR-07` (`US-06`, `UC-03`) |
+| **REQ-17** | Prikaz elektronskog programskog vodiča (EPG) | Pritisak tastera `G` tokom Live TV-a otvara programski vodič (EPG) sa hronološkim rasporedom emisija (početak, kraj, naziv) preuzetim od spoljnog TV servisa za dostupne kanale.<br>**Rubni slučajevi:** Podaci nedostupni ili prazni → poruka **"Programska šema nije dostupna"**. | Omogućava korisniku pregled dnevnog rasporeda emisija radi planiranja gledanja. | Obavezno | `HLR-02`, `HLR-07`, `HLR-08` (`US-07`, `UC-02`) |
+| **REQ-18** | Navigacija kroz EPG i promena kanala iz vodiča | U otvorenom EPG prikazu strelice `↑`/`↓` i `←`/`→` pomeraju fokus kroz kanale i emisije. Pritisak `ENTER` zatvara EPG i prebacuje na izabrani kanal; pritisak `ESC` ili `G` zatvara EPG bez promene kanala. | Omogućava interaktivno kretanje kroz programsku šemu i direktan prelazak na željeni kanal. | Obavezno | `HLR-02`, `HLR-07` (`US-07`, `UC-02`) |
+| **REQ-19** | Globalno upravljanje tastaturom i korak nazad (`ESC`) | Sistem prihvata komande preko tastature (`↑/↓`, `←/→`, `0–9`, `ENTER`, `ESC`, `L`, `I`, `G`, `S`, `+/-`, `M`, `R`, `P`, `SPACE`, `a–z`) u skladu sa aktivnim ekranom. Taster `ESC` uvek vraća **tačno jedan nivo unazad** bez zatvaranja aplikacije. Kada je fokus na polju za unos teksta, slova i cifre služe isključivo za unos teksta i ne pokreću globalne prečice. | Garantuje dosledno upravljanje tastaturom u ulozi daljinskog upravljača i sprečava neželjene radnje tokom unosa naziva ili putanja. | Obavezno | `HLR-07` (`US-01`–`US-20`, `UC-01`–`UC-08`) |
 
 ---
 
-## 4. Zaštićeno snimanje i sistemske tabele ključeva (`REQ-20`–`REQ-27`)
+## 4. Zaštićeno snimanje i zaštita sadržaja (`REQ-20`–`REQ-27`)
 
-### REQ-20 — Trenutno pokretanje enkriptovanog snimanja Live TV toka
-* **Prioritet:** Obavezno | **Sledljivost:** `HLR-16`, `HLR-52`, `US-08`, `UC-04`
-* **Opis zahteva:** Pritiskom na taster `R` (ili izborom *Počni snimanje* u podešavanjima) tokom praćenja Live TV-a, snimanje **odmah započinje bez dijaloga i bez čekanja na `ENTER`**, dok Live TV nastavlja da se reprodukuje bez pauze. Middleware paralelno upisuje primljene **enkriptovane** MPEG-DASH segmente (nikada dešifrovani video) na disk, a Web UI prikazuje trepćući crveni indikator **`● REC`**.
-* **Rubni slučajevi i greške:**
-  * Pritisak `R` tokom reprodukcije već snimljenog videa → zahtev se ignoriše (snimanje je dozvoljeno isključivo nad Live TV kanalom).
-  * Pritisak `R` kada je Live TV u stanju `"No Signal"` → snimanje se ne pokreće i prikazuje se poruka *"Snimanje nije moguće bez signala"*.
-* **Način provere:** Sistemski test (`TC-20`: pokretanje na `R`, provera da video ne staje i da `ffprobe` ne može da očita enkriptovani `.enc` fajl direktno).
-
-### REQ-21 — Podrazumevani naziv, sistemska JSON tabela ključeva i otpornost na prekid napajanja
-* **Prioritet:** Obavezno | **Sledljivost:** `HLR-17`, `HLR-49`, `HLR-52`, `US-08`, `UC-04`
-* **Opis zahteva:** Odmah pri pokretanju snimanja middleware kreira:
-  1. datoteku snimka na podrazumevanoj internoj lokaciji (inicijalno `./recordings/`) sa podrazumevanim nazivom **`YYYY:MM:DD_HH:MM_CHANNEL`** (vreme početka i naziv početnog kanala);
-  2. pripadajući **JSON fajl tabele ključeva** u zaštićenom direktorijumu simulirane sistemske memorije (npr. `./sys_mem/keys/<recording_id>.keys.json`) sa početnim unosom (`segment_start`, `segment_end`, `channel_id`, `key_id`, `key_hex`);
-  3. zapis metapodataka (vlasnik/korisničko ime, kanal, naziv emisije iz EPG-a ili `"Nepoznato"`, vreme početka).
-  Svaki snimljeni segment i svaka promena u JSON tabeli ključeva upisuju se i sinhronizuju (`fsync`/flush) na disk inkrementalno. U slučaju naglog prekida napajanja ili gašenja procesa, dotadašnji snimak i njegova tabela ključeva ostaju sačuvani i čitljivi za reprodukciju.
-* **Način provere:** Jedinični + sistemski test (`TC-21`: prisilno gašenje procesa `SIGKILL` usred snimanja, ponovno pokretanje i potvrda da je snimak vidljiv u listi i reproduktibilan do tačke prekida).
-
-### REQ-22 — Periodično ažuriranje JSON tabele ključeva tokom snimanja
-* **Prioritet:** Obavezno | **Sledljivost:** `HLR-16`, `HLR-52`, `US-08`, `UC-04`
-* **Opis zahteva:** Kada tokom aktivnog snimanja dođe do periodične rotacije ključa na kanalu (`REQ-04`), middleware zaključuje `segment_end` prethodnog unosa u JSON tabeli ključeva i odmah dodaje novi unos sa novim `key_id`, novim 16-bajtnim ključem i početnim indeksom segmenta.
-* **Način provere:** Jedinični + integracioni test (`TC-22`: snimanje preko najmanje 2 rotacije ključa, inspekcija JSON tabele i uspešna reprodukcija celog snimka preko granice rotacije).
-
-### REQ-23 — Kontinuitet snimanja i tabele ključeva pri promeni kanala
-* **Prioritet:** Obavezno | **Sledljivost:** `HLR-18`, `US-08`, `UC-04`
-* **Opis zahteva:** Ako korisnik tokom aktivnog snimanja promeni Live TV kanal (bilo kojim putem iz `REQ-08`–`REQ-18`), snimanje se **ne prekida**. Middleware nastavlja upis enkriptovanih segmenata novog kanala u istu datoteku snimka (sa jedinstvenim kodek/rezolucionim parametrima lokalnih kanala) i u pripadajuću JSON tabelu ključeva dodaje novi unos sa `channel_id`, `key_id` i ključem novog kanala.
-* **Način provere:** Sistemski test (`TC-23`: početak snimanja na Kanalu 1, prebacivanje na Kanal 2, završetak i verifikacija da snimak reprodukuje oba dela bez greške).
-
-### REQ-24 — Nadzor slobodnog prostora na disku (prag 500 MB)
-* **Prioritet:** Obavezno | **Sledljivost:** `HLR-19`, `US-08`, `UC-04`
-* **Opis zahteva:** Pre pokretanja snimanja middleware proverava raspoloživi prostor na internom disku (`statvfs`). Ako je slobodan prostor **$< 500\text{ MB}$**, snimanje se odbija uz poruku **"Nedovoljno prostora za snimanje"**. Tokom aktivnog snimanja prostor se proverava na svakom upisanom segmentu (ili svakih $2\text{ s}$); ako padne ispod **$500\text{ MB}$**, snimanje se automatski zaustavlja, datoteka i JSON tabela ključeva se bezbedno zatvaraju pod podrazumevanim nazivom i lokacijom, a prikazuje se poruka **"Snimanje prekinuto: nedovoljno prostora. Snimak je sačuvan do ovog trenutka."**.
-* **Način provere:** Jedinični + sistemski test (`TC-24`: test sa simuliranim/ograničenim prostorom ispod $500\text{ MB}$ pre i tokom snimanja).
-
-### REQ-25 — Pauziranje i nastavljanje snimanja (`SPACE`)
-* **Prioritet:** Obavezno | **Sledljivost:** `HLR-20`, `HLR-21`, `US-09`, `UC-04`
-* **Opis zahteva:** Tokom aktivnog snimanja pritisak tastera `SPACE` pauzira upis segmenata na disk i menja indikator iz `● REC` u **`⏸ PAUZA`**, dok Live TV nastavlja normalno (segmenti emitovani tokom pauze ne baferuju se i trajno se preskaču). Ponovni pritisak na `SPACE` vraća indikator na `● REC`, proverava da li se ključ aktivnog kanala promenio tokom pauze (i po potrebi dodaje novi unos u JSON tabelu ključeva) i nastavlja upis u istu datoteku snimka.
-* **Način provere:** Sistemski test (`TC-25`: snimanje 10 s → pauza 10 s uz rotaciju ključa → nastavak 10 s → provera da snimak traje ~20 s i reprodukuje se bez greške).
-
-### REQ-26 — Zaustavljanje snimanja i dijalog za izmenu naziva i interne lokacije
-* **Prioritet:** Obavezno | **Sledljivost:** `HLR-22`, `HLR-23`, `US-10`, `UC-04`
-* **Opis zahteva:** Ponovnim pritiskom na taster `R` tokom aktivnog (ili pauziranog) snimanja, middleware zaustavlja upis, gasi indikator `● REC`/`⏸ PAUZA`, zaključuje poslednji unos u JSON tabeli ključeva i otvara OSD dijalog za čuvanje sa poljima:
-  1. naziv datoteke (unapred popunjen podrazumevanim `YYYY:MM:DD_HH:MM_CHANNEL`);
-  2. interna lokacija čuvanja (unapred popunjena podrazumevanom lokacijom iz podešavanja).
-  Potvrdom na `ENTER` middleware validira da je lokacija **interna** (unutar dozvoljenog direktorijuma uređaja), premešta/preimenuje datoteku snimka, ažurira metapodatke i referencu ka JSON tabeli ključeva u sistemskoj memoriji i prikazuje: **"Snimanje završeno. Snimak je sačuvan: `<naziv>`."**.
-* **Rubni slučajevi i greške:**
-  * Pritisak `ESC` u dijalogu → dijalog se zatvara, a snimak i tabela ključeva ostaju sačuvani pod podrazumevanim nazivom i lokacijom.
-  * Unos eksterne/USB putanje ili nepostojeće/neupisive putanje → dijalog prikazuje grešku (*"Dozvoljene su samo interne lokacije uređaja"* / *"Neispravna putanja"*) i čeka korekciju ili `ESC`.
-  * Prazan naziv ili naziv koji već postoji → traži se ispravka ili potvrda jedinstvenog naziva.
-* **Način provere:** Funkcionalni + test prihvatanja (`TC-26`: čuvanje sa novim imenom/internom lokacijom, otkazivanje sa `ESC`, odbijanje USB putanje).
-
-### REQ-27 — Zabrana snimanja na eksterne/prenosive medijume
-* **Prioritet:** Obavezno | **Sledljivost:** `HLR-49`, `HLR-52`, `US-10`, `US-17`, `UC-04`, `UC-07`
-* **Opis zahteva:** Platformski modul za skladište (*Storage Guard*) kanonikalizuje (`realpath`) svaku korisničku putanju zadatu pri završetku snimanja, kopiranju, zakazivanju ili u podešavanjima, i odbija svaku putanju izvan dozvoljenog internog korena skladišta uređaja (uključujući `/media`, `/mnt`, `/run/media`, symlink-ove i `..` izlaske).
-* **Način provere:** Jedinični test (`TC-27`: testovi sa validnim internim putanjama, `/media/usb`, `/tmp` i `../../` path-traversal pokušajima).
+| ID | Name | Req Statement | Rationale | Priority | Parent |
+| :--- | :--- | :--- | :--- | :--- | :--- |
+| **REQ-20** | Trenutno pokretanje enkriptovanog snimanja Live TV programa | Pritiskom na `R` (ili izborom *Počni snimanje* u podešavanjima) tokom praćenja Live TV-a, snimanje **odmah započinje bez dijaloga i bez čekanja na `ENTER`**, dok Live TV nastavlja bez pauze. Sistem zapisuje **isključivo enkriptovani sadržaj** (nikada nezaštićeni video) i prikazuje trepćući crveni indikator **`● REC`**.<br>**Rubni slučajevi:** Pritisak `R` tokom gledanja snimka → ignoriše se; pritisak `R` pri stanju `"No Signal"` → odbija se uz poruku *"Snimanje nije moguće bez signala"*. | Obezbeđuje trenutno snimanje jednim potezom bez ometanja gledanja i bez izlaganja nezaštićenog video sadržaja. | Obavezno | `HLR-03`, `HLR-07`, `HLR-10` (`US-08`, `UC-04`) |
+| **REQ-21** | Podrazumevano čuvanje, podaci o zaštiti i otpornost na prekid napajanja | Odmah pri pokretanju snimanja sistem kreira: (1) datoteku snimka na podrazumevanoj internoj lokaciji sa nazivom **`YYYY:MM:DD_HH:MM_CHANNEL`**, (2) pripadajuće **podatke o zaštiti snimka** u zaštićenoj memoriji uređaja, i (3) metapodatke (vlasnik, kanal, naziv emisije iz EPG-a ili `"Nepoznato"`, vreme početka). Zapisivanje sadržaja i podataka o zaštiti vrši se kontinualno tako da pri naglom prekidu napajanja ili gašenju dotadašnji snimak i podaci o zaštiti ostaju sačuvani i reproduktibilni. | Sprečava gubitak snimljenog sadržaja i mogućnosti dešifrovanja u slučaju iznenadnog nestanka struje. | Obavezno | `HLR-03`, `HLR-08`, `HLR-10` (`US-08`, `UC-04`) |
+| **REQ-22** | Ažuriranje podataka o zaštiti pri promeni ključa tokom snimanja | Kada se tokom aktivnog snimanja promeni ključ kanala (`REQ-04`), sistem zaključuje važenje prethodnog ključa i odmah beleži novi ključ u **podatke o zaštiti snimka** za naredni deo snimka. | Omogućava neprekidno snimanje i naknadno dešifrovanje celog snimka uprkos periodičnoj promeni ključeva na kanalu. | Obavezno | `HLR-03`, `HLR-10` (`US-08`, `UC-04`) |
+| **REQ-23** | Kontinuitet snimanja i podataka o zaštiti pri promeni kanala | Promena Live TV kanala tokom aktivnog snimanja (bilo kojim putem iz `REQ-08`–`REQ-18`) **ne prekida snimanje**. Sistem nastavlja snimanje novog kanala u istu datoteku i u pripadajuće **podatke o zaštiti snimka** dodaje podatke novog kanala i njegovog važećeg ključa za taj deo snimka. | Omogućava neometano snimanje u jednu sesiju čak i kada gledalac promeni kanal tokom snimanja. | Obavezno | `HLR-03`, `HLR-11` (`US-08`, `UC-04`) |
+| **REQ-24** | Nadzor slobodnog prostora na uređaju (prag 500 MB) | Pre pokretanja snimanja sistem proverava slobodan prostor na internom disku; ako je **$< 500\text{ MB}$**, snimanje se odbija uz poruku **"Nedovoljno prostora za snimanje"**. Tokom snimanja prostor se kontinualno prati i pri padu ispod **$500\text{ MB}$** snimanje se automatski zaustavlja, dotadašnji snimak i podaci o zaštiti čuvaju se pod podrazumevanim nazivom i lokacijom, a prikazuje se poruka **"Snimanje prekinuto: nedovoljno prostora. Snimak je sačuvan do ovog trenutka."**. | Štiti uređaj od potpunog popunjavanja interne memorije i čuva već snimljeni materijal od oštećenja. | Obavezno | `HLR-03`, `HLR-08` (`US-08`, `UC-04`) |
+| **REQ-25** | Pauziranje i nastavljanje snimanja (`SPACE`) | Tokom aktivnog snimanja pritisak `SPACE` pauzira snimanje i menja indikator u **`⏸ PAUZA`**, dok Live TV nastavlja normalno (sadržaj emitovan tokom pauze se ne snima). Ponovni `SPACE` vraća indikator `● REC`, proverava da li se ključ kanala promenio tokom pauze (po potrebi ažurira **podatke o zaštiti snimka**) i nastavlja upis u istu datoteku. | Dozvoljava gledaocu da izbegne snimanje neželjenih delova programa bez stvaranja više odvojenih snimaka. | Obavezno | `HLR-03`, `HLR-07`, `HLR-10` (`US-09`, `UC-04`) |
+| **REQ-26** | Zaustavljanje snimanja i izmena naziva i interne lokacije | Ponovnim pritiskom na `R` tokom aktivnog ili pauziranog snimanja, sistem zaustavlja upis, gasi indikator `● REC`/`⏸ PAUZA`, zaključuje **podatke o zaštiti snimka** i otvara dijalog sa poljima za naziv (unapred `YYYY:MM:DD_HH:MM_CHANNEL`) i internu lokaciju (iz podešavanja). Na `ENTER` validira internu lokaciju, čuva snimak uz očuvanje veze sa podacima o zaštiti i prikazuje **"Snimanje završeno. Snimak je sačuvan: `<naziv>`."**.<br>**Rubni slučajevi:** `ESC` → zatvara dijalog i zadržava podrazumevani naziv i lokaciju; eksterna/neispravna putanja → poruka greške (*"Dozvoljene su samo interne lokacije uređaja"* / *"Neispravna putanja"*); prazan ili postojeći naziv → zahtev za korekcijom. | Omogućava uredno organizovanje i imenovanje snimka po završetku bez rizika od gubitka snimka pri odustajanju. | Obavezno | `HLR-03`, `HLR-07`, `HLR-08` (`US-10`, `UC-04`) |
+| **REQ-27** | Zabrana upisa i kopiranja snimaka na eksterne medijume | Pri svakom zadavanju putanje za čuvanje snimka, kopiranje, zakazivanje ili podrazumevanu lokaciju, sistem prihvata isključivo putanje unutar dozvoljenog internog skladišta uređaja i odbija sve putanje ka prenosivim/eksternim medijumima (npr. USB fleš) ili izvan internog prostora. | Sprečava iznošenje zaštićenog snimljenog sadržaja van kontrolisanog uređaja. | Obavezno | `HLR-08`, `HLR-10` (`US-10`, `US-17`, `UC-04`, `UC-07`) |
 
 ---
 
 ## 5. Lista snimaka, reprodukcija (online/offline) i upravljanje (`REQ-28`–`REQ-38`)
 
-### REQ-28 — Lista snimaka izolovana po prijavljenom korisniku (online i offline)
-* **Prioritet:** Obavezno | **Sledljivost:** `HLR-24`, `HLR-28`, `US-11`, `US-13`, `UC-06`
-* **Opis zahteva:** Pritiskom na taster `P` (ili iz menija podešavanja) otvara se lista snimaka koja prikazuje **isključivo snimke čiji je vlasnik trenutno prijavljeni korisnik**, bez obzira na to da li uređaj trenutno ima internet vezu. Za svaki snimak prikazuju se: naziv datoteke, naziv kanala, naziv emisije (ili `"Nepoznato"`), datum i vreme snimanja, trajanje (`HH:MM:SS`) i status zaštite (`Enkriptovano`).
-* **Rubni slučajevi i greške:**
-  * Korisnik nema snimaka → prikazuje se poruka **"Nema snimljenih sadržaja"**.
-  * Drugi korisnik na istom uređaju ima snimke → ti snimci se ne prikazuju u listi i API odbija pristup njima (HTTP `403`).
-* **Način provere:** Integracioni + sistemski test (`TC-28`: snimanje sa 2 različita naloga i provera izolacije online i offline).
-
-### REQ-29 — Kontekstni drop-down meni akcija nad snimkom
-* **Prioritet:** Obavezno | **Sledljivost:** `HLR-25`, `US-11`, `UC-06`, `UC-07`
-* **Opis zahteva:** Fokusiranjem snimka u listi (`↑`/`↓`) i pritiskom na `ENTER` uz izabrani red otvara se padajući meni sa tačno 4 opcije: `Play`, `Copy`, `Cut`, `Delete`. Navigacija unutar menija vrši se strelicama `↑`/`↓`, izbor na `ENTER`, a zatvaranje (korak nazad na listu) tasterom `ESC`. Ne postoje zasebne globalne prečice na tastaturi za `Copy`, `Cut` ili `Delete`.
-* **Način provere:** Funkcionalni test (`TC-29`: otvaranje, navigacija, potvrda i povratak `ESC`).
-
-### REQ-30 — Reprodukcija snimka preko sistemske funkcije za dekriptovanje (Valid Key Demo, online i offline)
-* **Prioritet:** Obavezno | **Sledljivost:** `HLR-26`, `HLR-28`, `HLR-52`, `US-12`, `US-13`, `UC-06`
-* **Opis zahteva:** Izborom opcije `Play` (`ENTER`) middleware pokreće lokalnu sesiju reprodukcije snimka. Za svaki traženi segment snimka middleware poziva **sistemsku funkciju za dekriptovanje videa**, koja čita pripadajući JSON fajl tabele ključeva iz simuliranog sistemskog dela memorije, pronalazi važeći 16-bajtni ključ za indeks datog segmenta, vrši XOR dekripciju i vraća dešifrovani `.m4s` segment ka lokalnom HTTP endpointu za `<video>` / `dash.js` u Web UI-ju. Operacija mora raditi identično i kada uređaj nema internet vezu.
-* **Način provere:** Sistemski + acceptance demo test (`TC-30`: reprodukcija snimka sa više rotiranih ključeva i promenom kanala u online i offline režimu).
-
-### REQ-31 — Blokada reprodukcije pri nedostajućoj ili neispravnoj tabeli ključeva (Missing / Wrong Key Demo)
-* **Prioritet:** Obavezno | **Sledljivost:** `HLR-29`, `HLR-52`, `US-13`, `UC-06`
-* **Opis zahteva:** Pri pozivu sistemske funkcije za dekriptovanje proverava se: (a) postojanje pripadajućeg JSON fajla tabele ključeva u sistemskom delu memorije, (b) validna JSON struktura i pokrivenost traženih segmenata, i (c) ispravnost dešifrovanog segmenta (validacija fMP4/ISO BMFF box potpisa nakon XOR operacije). Ako tabela nedostaje, oštećena je ili sadrži pogrešan ključ, sistemska funkcija vraća kod greške (`ERR_KEY_MISSING` ili `ERR_KEY_INVALID`), reprodukcija se blokira, a UI prikazuje: **"Ključ nedostaje ili je neispravan! Reprodukcija nije moguća."**.
-* **Način provere:** Jedinični + acceptance demo test (`TC-31`: demo sa obrisanim fajlom tabele ključeva i demo sa izmenjenim/pogrešnim ključem u tabeli).
-
-### REQ-32 — Osnovne kontrole reprodukcije snimka (`SPACE`, `ESC`)
-* **Prioritet:** Obavezno | **Sledljivost:** `HLR-27`, `US-12`, `UC-06`
-* **Opis zahteva:** Tokom reprodukcije snimka pritisak `SPACE` pauzira, odnosno nastavlja reprodukciju sa iste pozicije. Pritisak `ESC` potpuno zaustavlja reprodukciju, oslobađa sesiju u middleware-u i vraća korisnika u listu snimaka (pozicija gledanja se ne čuva; sledeći `Play` uvek kreće od `00:00:00`).
-* **Način provere:** Funkcionalni test (`TC-32`: pauza/nastavak i povratak na listu sa ponovnim pokretanjem od `00:00:00`).
-
-### REQ-33 — Premotavanje snimka skokovima po $\pm 5\text{ s}$ i vizuelni pregled kadrova
-* **Prioritet:** Obavezno | **Sledljivost:** `HLR-34`, `HLR-35`, `HLR-53`, `US-16`, `UC-06`
-* **Opis zahteva:** Tokom reprodukcije snimka taster `←` pomera poziciju za **$-5\text{ s}$**, a `→` za **$+5\text{ s}$**. Sistem primenjuje **debounce od $250\text{ ms}$** na uzastopne pritiske ili držanje tastera. Dok korisnik drži `←` ili `→`, na svakih **$250\text{ ms}$** prikazuje se po jedan dešifrovani kadar (poravnat na I-frejm/segment koristeći odgovarajući ključ iz JSON tabele preko sistemske funkcije), a po puštanju tastera nastavlja se puna sinhronizovana reprodukcija.
-* **Rubni slučajevi i greške:**
-  * Skok unazad kada je pozicija $< 5\text{ s}$ → pozicionira se na `00:00:00`.
-  * Skok unapred preko kraja snimka → pozicionira se na kraj snimka (ili bezbedno zaustavlja reprodukciju bez zamrzavanja).
-* **Način provere:** Sistemski test (`TC-33`: pojedinačni skokovi $\pm 5\text{ s}$, držanje tastera sa proverom intervala $250\text{ ms}$, granice početka i kraja).
-
-### REQ-34 — Brisanje sopstvenog snimka i pripadajuće tabele ključeva (`Delete`)
-* **Prioritet:** Obavezno | **Sledljivost:** `HLR-32`, `HLR-33`, `US-15`, `UC-07`
-* **Opis zahteva:** Izborom `Delete` iz drop-down menija prikazuje se dijalog za potvrdu: **"Obrisati snimak `<naziv>`? [ENTER - Da / ESC - Ne]"**. Potvrdom na `ENTER` middleware trajno briše enkriptovanu datoteku snimka, njen zapis metapodataka i pripadajući JSON fajl tabele ključeva iz sistemskog dela memorije, a lista snimaka se odmah osvežava. Pritisak `ESC` zatvara dijalog bez brisanja.
-* **Način provere:** Integracioni + sistemski test (`TC-34`: potvrda brisanja i provera fajl sistema da su obrisani i snimak i `.keys.json`; provera otkazivanja na `ESC`).
-
-### REQ-35 — Minimalni okvir Settings menija i bezbedna odjava korisnika (`Log Out`)
-* **Prioritet:** Obavezno *(rešava zavisnost `HLR-30` vs. `HLR-40`)* | **Sledljivost:** `HLR-30`, `HLR-31`, `HLR-40`, `US-14`, `UC-08`
-* **Opis zahteva:** Pritisak tastera `S` otvara OSD meni podešavanja u kojem je **Log Out** zasebna **4. kategorija** (jedini način odjave sa uređaja; ne postoji posebna prečica za odjavu). Izborom kategorije `Log Out` (`ENTER`) middleware briše **isključivo sačuvani token sa diska** (JSON tabele ključeva u sistemskom delu memorije ostaju sačuvane), zaustavlja aktivnu reprodukciju i vraća aplikaciju na ekran za prijavu (`REQ-01`).
-* **Rubni slučajevi i greške:**
-  * Odjava tokom aktivnog snimanja → prikazuje se dijalog za potvrdu (*"Snimanje je u toku. Sačuvati snimak i odjaviti se?"*); `ENTER` bezbedno zaustavlja snimanje i čuva datoteku i JSON tabelu ključeva pod podrazumevanim nazivom/lokacijom pre brisanja tokena; `ESC` otkazuje odjavu i vraća u meni.
-* **Način provere:** Sistemski test (`TC-35`: odjava u mirnom stanju, provera da je token obrisan a `.keys.json` sačuvan; odjava tokom aktivnog snimanja).
-
-### REQ-36 — Kopiranje enkriptovanog snimka isključivo unutar uređaja (`Copy`)
-* **Prioritet:** Proširenje | **Sledljivost:** `HLR-36`, `HLR-37`, `US-17`, `UC-07`
-* **Opis zahteva:** Izborom `Copy` iz drop-down menija otvara se pop-up dijalog koji prikazuje trenutnu putanju i polje za unos nove **interne putanje na uređaju**. Na `ENTER` middleware proverava da je putanja interna (`REQ-27`), da postoji dovoljno prostora i dozvola za pisanje, kopira enkriptovanu datoteku snimka, kreira novi pridruženi zapis metapodataka i kopiju JSON tabele ključeva u sistemskom delu memorije, te prikazuje potvrdu uspeha.
-* **Rubni slučajevi i greške:**
-  * Pokušaj kopiranja na USB/eksternu putanju, nepostojeći direktorijum ili nedovoljno prostora → kopiranje se otkazuje i prikazuje poruka o grešci.
-  * Pritisak `ESC` → zatvara dijalog bez kopiranja.
-* **Način provere:** Integracioni test (`TC-36`: uspešno interno kopiranje i reprodukcija kopije; odbijanje USB putanje i manjka prostora).
-
-### REQ-37 — Validacija parametara skraćivanja snimka (`Cut`)
-* **Prioritet:** Proširenje | **Sledljivost:** `HLR-38`, `US-18`, `UC-07`
-* **Opis zahteva:** Izborom `Cut` iz drop-down menija otvara se dijalog za izbor strane odsecanja (**Početak** ili **Kraj**) i unos trajanja za uklanjanje (u sekundama ili `MM:SS`). Sistem odbija vrednosti $\le 0$ ili vrednosti $\ge$ ukupnog trajanja snimka uz poruku o grešci; pritisak `ESC` zatvara dijalog bez izmena.
-* **Način provere:** Jedinični + funkcionalni test (`TC-37`: validni unosi, nula, negativan unos, unos $\ge$ trajanja).
-
-### REQ-38 — Izvršenje skraćivanja snimka i reindeksiranje JSON tabele ključeva (`Cut`)
-* **Prioritet:** Proširenje | **Sledljivost:** `HLR-39`, `HLR-53`, `US-18`, `UC-07`
-* **Opis zahteva:** Nakon potvrde validnog skraćivanja (`ENTER`), middleware poravnava granicu reza na najbližu granicu enkriptovanog fMP4 segmenta (I-frejm / GOP granica), uklanja odbačene segmente sa početka ili kraja bez nezaštićenog zapisivanja na disk, ažurira i reindeksira `segment_start`/`segment_end` u pripadajućoj JSON tabeli ključeva u sistemskoj memoriji (uklanjajući suvišne ključeve), ažurira trajanje u metapodacima i prikazuje potvrdu.
-* **Način provere:** Jedinični + sistemski test (`TC-38`: sečenje sa početka i sa kraja preko granice rotacije ključa, nezavisna `ffprobe` provera dešifrovanog rezultata i reprodukcija).
+| ID | Name | Req Statement | Rationale | Priority | Parent |
+| :--- | :--- | :--- | :--- | :--- | :--- |
+| **REQ-28** | Lista snimaka izolovana po prijavljenom korisniku (online i offline) | Pritiskom na `P` (ili iz podešavanja) otvara se lista snimaka koja prikazuje **isključivo snimke trenutno prijavljenog korisnika** (kako online tako i offline), sa podacima: naziv, kanal, emisija (ili `"Nepoznato"`), datum i vreme, trajanje (`HH:MM:SS`) i status (`Enkriptovano`).<br>**Rubni slučajevi:** Nema snimaka → **"Nema snimljenih sadržaja"**; snimci drugih korisnika na istom uređaju nisu vidljivi niti dostupni. | Obezbeđuje privatnost i jasnu organizaciju sopstvenih snimaka svakog korisnika, nezavisno od internet veze. | Obavezno | `HLR-04`, `HLR-07`, `HLR-10` (`US-11`, `US-13`, `UC-06`) |
+| **REQ-29** | Kontekstni padajući meni akcija nad snimkom | Fokusiranjem snimka u listi (`↑`/`↓`) i pritiskom na `ENTER` otvara se padajući meni sa tačno 4 opcije: `Play`, `Copy`, `Cut`, `Delete`. Kretanje je sa `↑`/`↓`, izbor sa `ENTER`, a zatvaranje sa `ESC`. Ne postoje globalne prečice za `Copy`, `Cut` i `Delete`. | Grupiše sve radnje nad snimkom na jedno mesto i sprečava slučajno brisanje ili izmenu preko prečica. | Obavezno | `HLR-04`, `HLR-05`, `HLR-07` (`US-11`, `UC-06`, `UC-07`) |
+| **REQ-30** | Reprodukcija snimka sa dešifrovanjem (online i offline) | Izborom `Play` (`ENTER`) sistem pokreće reprodukciju izabranog snimka, dešifrujući svaki deo sadržaja pomoću pripadajućih **podataka o zaštiti snimka** iz zaštićene memorije uređaja, bez ponovnog unosa kredencijala ili ključa. Reprodukcija mora raditi identično i kada uređaj nema internet vezu. | Omogućava vlasniku komforno gledanje sačuvanih snimaka u svakom trenutku, uključujući i offline režim. | Obavezno | `HLR-04`, `HLR-10`, `HLR-11` (`US-12`, `US-13`, `UC-06`) |
+| **REQ-31** | Blokada reprodukcije pri nedostajućim ili neispravnim podacima o zaštiti | Pre i tokom reprodukcije sistem proverava postojanje, ispravnost i usklađenost **podataka o zaštiti snimka** u zaštićenoj memoriji. Ako podaci o zaštiti nedostaju, oštećeni su ili ne odgovaraju sadržaju snimka, reprodukcija se blokira i prikazuje se: **"Ključ nedostaje ili je neispravan! Reprodukcija nije moguća."**. | Štiti sadržaj od neovlašćene ili oštećene reprodukcije kada nedostaju ispravni podaci za dešifrovanje. | Obavezno | `HLR-04`, `HLR-10` (`US-13`, `UC-06`) |
+| **REQ-32** | Osnovne kontrole reprodukcije snimka (`SPACE`, `ESC`) | Tokom reprodukcije snimka `SPACE` pauzira, odnosno nastavlja reprodukciju sa trenutne pozicije. Pritisak `ESC` potpuno zaustavlja reprodukciju i vraća korisnika u listu snimaka (pozicija gledanja se ne pamti; sledeći `Play` kreće od `00:00:00`). | Obezbeđuje osnovnu kontrolu gledanja snimka i jasan povratak na listu u skladu sa pravilom koraka nazad. | Obavezno | `HLR-04`, `HLR-07` (`US-12`, `UC-06`) |
+| **REQ-33** | Premotavanje snimka skokovima po $\pm 5\text{ s}$ i vizuelni pregled kadrova | Tokom reprodukcije snimka `←` pomera poziciju za **$-5\text{ s}$**, a `→` za **$+5\text{ s}$** sa zadrškom od **$250\text{ ms}$** pri ponavljanju. Pri držanju `←`/`→` na svakih **$250\text{ ms}$** prikazuje se po jedan dešifrovani kadar (koristeći odgovarajuće **podatke o zaštiti snimka** za tu poziciju), a po puštanju nastavlja puna reprodukcija.<br>**Rubni slučajevi:** Skok unazad pri poziciji $< 5\text{ s}$ → `00:00:00`; skok unapred preko kraja → kraj snimka ili bezbedno zaustavljanje bez zamrzavanja. | Olakšava brzo pronalaženje željene scene u snimku uz vizuelnu povratnu informaciju. | Obavezno | `HLR-04`, `HLR-07`, `HLR-09`, `HLR-11` (`US-16`, `UC-06`) |
+| **REQ-34** | Brisanje sopstvenog snimka i podataka o zaštiti (`Delete`) | Izborom `Delete` prikazuje se dijalog: **"Obrisati snimak `<naziv>`? [ENTER - Da / ESC - Ne]"**. Na `ENTER` sistem trajno briše snimak, njegove metapodatke i pripadajuće **podatke o zaštiti snimka** iz zaštićene memorije i osvežava listu. Na `ESC` zatvara dijalog bez brisanja. | Oslobađa prostor na disku uz eksplicitnu zaštitu od slučajnog brisanja i bez zaostalih podataka o zaštiti. | Obavezno | `HLR-04`, `HLR-07`, `HLR-10` (`US-15`, `UC-07`) |
+| **REQ-35** | Minimalni okvir podešavanja i bezbedna odjava korisnika (`Log Out`) | Pritisak `S` otvara meni podešavanja u kojem je **Log Out** zasebna **4. kategorija** (jedini način odjave; bez posebne prečice). Izborom `Log Out` (`ENTER`) sistem briše **isključivo sačuvanu sesiju korisnika** (**podaci o zaštiti snimka** ostaju sačuvani), prekida aktivnu reprodukciju i vraća ekran za prijavu (`REQ-01`).<br>**Rubni slučajevi:** Odjava tokom aktivnog snimanja → potvrda (*"Snimanje je u toku. Sačuvati snimak i odjaviti se?"*); `ENTER` čuva snimak i podatke o zaštiti pre odjave, `ESC` vraća u meni. | Sprečava slučajnu odjavu, štiti pristup tuđem nalogu i čuva integritet postojećih i aktivnih snimaka. | Obavezno | `HLR-01`, `HLR-03`, `HLR-07`, `HLR-10` (`US-14`, `UC-08`) |
+| **REQ-36** | Kopiranje enkriptovanog snimka isključivo unutar uređaja (`Copy`) | Izborom `Copy` otvara se dijalog sa trenutnom lokacijom i poljem za unos nove **interne lokacije**. Na `ENTER` sistem proverava da je putanja interna (`REQ-27`), da ima dovoljno prostora i dozvola, kopira enkriptovani snimak, kreira metapodatke i kopiju **podataka o zaštiti snimka** u zaštićenoj memoriji, te prikazuje potvrdu.<br>**Rubni slučajevi:** Eksterna/USB putanja, nepostojeći direktorijum ili manjak prostora → odbijanje uz poruku greške; `ESC` → otkazivanje. | Omogućava korisniku organizaciju i pravljenje rezervnih kopija snimaka bez ugrožavanja bezbednosti sadržaja. | Proširenje | `HLR-05`, `HLR-08`, `HLR-10` (`US-17`, `UC-07`) |
+| **REQ-37** | Validacija parametara skraćivanja snimka (`Cut`) | Izborom `Cut` otvara se dijalog za izbor strane odsecanja (**Početak** ili **Kraj**) i unos trajanja za uklanjanje (u sekundama ili `MM:SS`). Sistem odbija vrednosti $\le 0$ ili $\ge$ ukupnog trajanja snimka uz poruku o grešci; `ESC` zatvara dijalog bez izmena. | Sprečava neispravne parametre sečenja koji bi uništili ceo snimak. | Proširenje | `HLR-05`, `HLR-07` (`US-18`, `UC-07`) |
+| **REQ-38** | Izvršenje skraćivanja snimka i ažuriranje podataka o zaštiti (`Cut`) | Nakon potvrde validnog skraćivanja (`ENTER`), sistem uklanja zadati deo sa početka ili kraja snimka bez nezaštićenog zapisivanja na disk i uz očuvanje ispravne reprodukcije, ažurira pripadajuće **podatke o zaštiti snimka** u zaštićenoj memoriji (uklanjajući podatke za odbačeni deo), ažurira trajanje u metapodacima i prikazuje potvrdu. | Omogućava uklanjanje suvišnih delova emisije uz potpuno očuvanje enkripcije i reproduktibilnosti snimka. | Proširenje | `HLR-05`, `HLR-10`, `HLR-11` (`US-18`, `UC-07`) |
 
 ---
 
-## 6. Meni podešavanja i zakazano snimanje — proširenja (`REQ-39`–`REQ-48`)
+## 6. Meni podešavanja i zakazano snimanje — proširenja (`REQ-39`–`REQ-47`)
 
-### REQ-39 — Struktura i navigacija punog menija podešavanja (`Settings`)
-* **Prioritet:** Proširenje *(osnovni okvir + `Log Out` su Obavezno po `REQ-35`)* | **Sledljivost:** `HLR-40`, `US-19`, `UC-08`
-* **Opis zahteva:** Meni podešavanja (`S`) sadrži 4 glavne kategorije: `Video`, `Audio`, `Recordings`, `Log Out`. Navigacija se vrši strelicama, izbor sa `ENTER`, a `ESC` uvek vraća jedan nivo unazad (opcija → kategorija → glavni meni → Live TV).
-* **Način provere:** Test prihvatanja (`TC-39`: prolazak kroz sve nivoe i povratak korak-po-korak sa `ESC`).
-
-### REQ-40 — Podešavanja kategorije `Video`
-* **Prioritet:** Proširenje | **Sledljivost:** `HLR-41`, `US-19`, `UC-08`
-* **Opis zahteva:** Kategorija `Video` omogućava podešavanje i trajno čuvanje: osvetljenja (*Brightness*), kontrasta (*Contrast*), veličine OSD fonta (*Font Size*) i rezolucije prikaza prozora aplikacije (*Resolution* — menja isključivo dimenzije prozora/viewport-a aplikacije, a **ne** bitrate/rezoluciju OTT streama). Izmene se primenjuju odmah.
-* **Način provere:** Funkcionalni test (`TC-40`: promena svake opcije, restart i provera perzistencije).
-
-### REQ-41 — Podešavanja kategorije `Audio`
-* **Prioritet:** Proširenje | **Sledljivost:** `HLR-41`, `US-19`, `UC-08`
-* **Opis zahteva:** Kategorija `Audio` omogućava izbor profila (*Mono* / *Stereo*), prikaz i podešavanje jačine zvuka u procentima ($0\text{–}100\%$, sinhronizovano sa `REQ-15`) i prikaz fiksne vrednosti izlaza zvuka: **`Speaker`**.
-* **Način provere:** Funkcionalni test (`TC-41`: prebacivanje Mono/Stereo, promena Volume i provera prikaza `Speaker`).
-
-### REQ-42 — Podešavanja kategorije `Recordings` i statistika memorije
-* **Prioritet:** Proširenje | **Sledljivost:** `HLR-42`, `US-19`, `UC-08`
-* **Opis zahteva:** Kategorija `Recordings` sadrži opcije: *Počni snimanje* (`REQ-20`), *Zakaži snimanje* (`REQ-43`), *Zakazana snimanja* (`REQ-45`), *Prikaži listu snimljenih videa* (`REQ-28`), *Slobodna memorija* (prikaz u MB + preračunato u raspoložive minute na osnovu trenutnog bitrate-a/rezolucije), *Zauzeta memorija* (ukupno + pregled zauzeća po svakom korisniku) i *Podrazumevana lokacija čuvanja* (validirana kao interna putanja po `REQ-27`).
-* **Način provere:** Integracioni test (`TC-42`: tačnost proračuna slobodnih minuta i zauzeća po korisnicima, izmena podrazumevane interne lokacije).
-
-### REQ-43 — Ručno kreiranje i validacija zakazanog termina snimanja
-* **Prioritet:** Proširenje | **Sledljivost:** `HLR-43`, `US-20`, `UC-05`
-* **Opis zahteva:** U *Settings → Recordings → Zakaži snimanje* korisnik ručno unosi: kanal, datum, vreme početka, vreme kraja, naziv fajla i internu lokaciju. Pri potvrdi (`ENTER`) middleware validira: (1) početak je u budućnosti, (2) kraj je posle početka, (3) slobodan prostor $\ge 500\text{ MB}$, (4) lokacija je interna (`REQ-27`), i (5) termin se ne preklapa ni sa jednim postojećim zakazanim terminom. Neispravan ili preklapajući unos se odbija uz jasnu poruku o grešci.
-* **Način provere:** Jedinični + funkcionalni test (`TC-43`: validan termin i svih 5 negativnih validacionih slučajeva).
-
-### REQ-44 — Lista i otkazivanje zakazanih termina
-* **Prioritet:** Proširenje | **Sledljivost:** `HLR-44`, `US-20`, `UC-05`
-* **Opis zahteva:** U *Settings → Recordings → Zakazana snimanja* prikazani su svi budući zakazani termini prijavljenog korisnika (kanal, datum, početak–kraj, naziv) sa mogućnošću otkazivanja izabranog termina uz potvrdu.
-* **Način provere:** Funkcionalni test (`TC-44`: pregled i otkazivanje termina pre početka).
-
-### REQ-45 — Upozorenje 1 minut pre zakazanog snimanja i rešavanje sukoba
-* **Prioritet:** Proširenje | **Sledljivost:** `HLR-44`, `US-20`, `UC-05`
-* **Opis zahteva:** Tačno **$60\text{ s}$** (1 minut) pre početka zakazanog termina middleware putem WebSocket-a šalje događaj `SCHEDULE_REMINDER`, a Web UI prikazuje pop-up sa odbrojavanjem i dugmadima **Pređi** i **Otkaži** (`ESC` = Otkaži). Ako je u tom trenutku aktivno ručno snimanje, isti dijalog jasno upozorava korisnika da će izbor **Pređi** bezbedno zaustaviti i sačuvati tekuće ručno snimanje pre pokretanja zakazanog.
-* **Način provere:** Integracioni test (`TC-45`: provera okidanja na $-60\text{ s}$, izbor `Pređi`, `Otkaži` i sukob sa ručnim snimanjem).
-
-### REQ-46 — Automatsko izvršenje zakazanog snimanja
-* **Prioritet:** Proširenje | **Sledljivost:** `HLR-45`, `US-20`, `UC-05`
-* **Opis zahteva:** Na izbor **Pređi** ili po isteku odbrojavanja od $60\text{ s}$ bez korisničkog izbora, sistem automatski prebacuje na zakazani kanal, pokreće enkriptovano snimanje pod zadatim nazivom i internom lokacijom uz vođenje JSON tabele ključeva u sistemskoj memoriji, i automatski zaustavlja i čuva snimak u tačno vreme kraja termina.
-* **Način provere:** Sistemski test (`TC-46`: kompletan ciklus zakazanog snimanja bez korisničke interakcije i provera reprodukcije).
-
-### REQ-47 — Evidencija i obaveštenje o propuštenom zakazanom snimanju
-* **Prioritet:** Proširenje | **Sledljivost:** `HLR-45`, `US-20`, `UC-05`
-* **Opis zahteva:** Ako u vreme početka zakazanog termina korisnik nije prijavljen ili je aplikacija/uređaj bio ugašen, middleware po sledećem pokretanju i prijavi tog korisnika označava termin kao *propušten* i prikazuje jednokratno obaveštenje sa nazivom i terminom propuštenog snimanja.
-* **Način provere:** Sistemski test (`TC-47`: zakazivanje, gašenje aplikacije preko termina, pokretanje i provera obaveštenja).
-
-### REQ-48 — Asinhrono izvršavanje i otkazivanje zahteva bez blokiranja UI-ja
-* **Prioritet:** Obavezno | **Sledljivost:** `HLR-51`, `UC-01`–`UC-08`
-* **Opis zahteva:** Sve mrežne (REST, preuzimanje MPD/segmenata, preuzimanje ključa) i disk operacije (`Copy`, `Cut`, snimanje) izvršavaju se asinhrono u pozadinskim nitima C/C++ middleware-a. Web UI nikada ne blokira prihvatanje tastera tokom trajanja operacije, a svaki zahtev nosi identifikator operacije radi odbacivanja zastarelih odgovora kada korisnik promeni izbor pre završetka prethodne operacije.
-* **Način provere:** Integracioni test (`TC-48`: slanje novog zahteva tokom sporog mrežnog odgovora i potvrda da UI ostaje odzivan i primenjuje samo poslednji izbor).
+| ID         | Name                                                           | Req Statement                                                                                                                                                                                                                                                                                                                                                                                            | Rationale                                                                                                 | Priority   | Parent                                |
+| :--------- | :------------------------------------------------------------- | :------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | :-------------------------------------------------------------------------------------------------------- | :--------- | :------------------------------------ |
+| **REQ-39** | Struktura i navigacija punog menija podešavanja (`Settings`)   | Puni meni podešavanja (`S`) sadrži 4 glavne kategorije: `Video`, `Audio`, `Recordings`, `Log Out`. Navigacija se vrši strelicama, izbor sa `ENTER`, a `ESC` uvek vraća tačno jedan nivo unazad (opcija → kategorija → glavni meni → Live TV). *(Minimalni okvir sa `Log Out` je obavezni deo po `REQ-35`.)*                                                                                              | Centralizuje sva podešavanja uređaja u intuitivnu i hijerarhijski doslednu strukturu menija.              | Proširenje | `HLR-06`, `HLR-07` (`US-19`, `UC-08`) |
+| **REQ-40** | Podešavanja kategorije `Video`                                 | Kategorija `Video` omogućava podešavanje i trajno čuvanje osvetljenja (*Brightness*), kontrasta (*Contrast*), veličine teksta (*Font Size*) i rezolucije prozora aplikacije (*Resolution* — menja isključivo dimenzije prikaza aplikacije, **ne** kvalitet TV streama), sa trenutnom primenom izmena.                                                                                                    | Omogućava korisniku prilagođavanje vizuelnog prikaza ekranu i ličnim potrebama bez uticaja na mrežni tok. | Proširenje | `HLR-06`, `HLR-08` (`US-19`, `UC-08`) |
+| **REQ-41** | Podešavanja kategorije `Audio`                                 | Kategorija `Audio` omogućava izbor profila (*Mono* / *Stereo*), podešavanje jačine zvuka ($0\text{–}100\%$, usklađeno sa `REQ-15`) i prikaz fiksne vrednosti izlaza zvuka: **`Speaker`**.                                                                                                                                                                                                                | Pruža kontrolu nad audio izlazom kroz jedinstveni meni podešavanja.                                       | Proširenje | `HLR-06`, `HLR-08` (`US-19`, `UC-08`) |
+| **REQ-42** | Podešavanja kategorije `Recordings` i pregled zauzeća memorije | Kategorija `Recordings` sadrži opcije: *Počni snimanje* (`REQ-20`), *Zakaži snimanje* (`REQ-43`), *Zakazana snimanja* (`REQ-44`), *Prikaži listu snimljenih videa* (`REQ-28`), *Slobodna memorija* (MB + procena raspoloživih minuta za trenutni kvalitet), *Zauzeta memorija* (ukupno i po korisnicima) i *Podrazumevana lokacija čuvanja* (validirana kao interna putanja po `REQ-27`).                | Daje korisniku potpuni pregled kapaciteta skladišta i brz pristup svim funkcijama snimanja.               | Proširenje | `HLR-06`, `HLR-08` (`US-19`, `UC-08`) |
+| **REQ-43** | Ručno kreiranje i validacija zakazanog termina snimanja        | U *Settings → Recordings → Zakaži snimanje* korisnik ručno unosi: kanal, datum, vreme početka, vreme kraja, naziv snimka i internu lokaciju. Na `ENTER` sistem validira da je: (1) početak u budućnosti, (2) kraj posle početka, (3) slobodan prostor $\ge 500\text{ MB}$, (4) lokacija interna (`REQ-27`), i (5) bez preklapanja sa drugim terminima; neispravan unos se odbija uz jasnu poruku greške. | Omogućava planiranje budućeg snimanja uz sprečavanje vremenskih i resursnih konflikata.                   | Proširenje | `HLR-06`, `HLR-08` (`US-20`, `UC-05`) |
+| **REQ-44** | Lista i otkazivanje zakazanih termina                          | U *Settings → Recordings → Zakazana snimanja* prikazuju se svi budući zakazani termini prijavljenog korisnika (kanal, datum, početak–kraj, naziv) sa mogućnošću otkazivanja izabranog termina uz potvrdu.                                                                                                                                                                                                | Daje korisniku kontrolu nad pregledom i otkazivanjem unapred zakazanih snimanja.                          | Proširenje | `HLR-06`, `HLR-07` (`US-20`, `UC-05`) |
+| **REQ-45** | Upozorenje 1 minut pre zakazanog snimanja i rešavanje sukoba   | Tačno **$60\text{ s}$** pre početka zakazanog termina sistem prikazuje dijalog upozorenja sa odbrojavanjem i opcijama **Pređi** i **Otkaži** (`ESC` = Otkaži). Ako je aktivno ručno snimanje, dijalog upozorava da će izbor **Pređi** bezbedno zaustaviti i sačuvati tekuće ručno snimanje pre pokretanja zakazanog.                                                                                     | Blagovremeno obaveštava gledaoca pre promene kanala i bezbedno rešava sukob sa ručnim snimanjem.          | Proširenje | `HLR-06`, `HLR-07` (`US-20`, `UC-05`) |
+| **REQ-46** | Automatsko izvršenje zakazanog snimanja                        | Na izbor **Pređi** ili po isteku odbrojavanja od $60\text{ s}$ bez izbora, sistem automatski prebacuje na zakazani kanal, pokreće enkriptovano snimanje pod zadatim nazivom i internom lokacijom uz vođenje **podataka o zaštiti snimka** u zaštićenoj memoriji, i automatski ga zaustavlja i čuva u vreme kraja termina.                                                                                | Garantuje izvršenje zakazanog snimanja i kada gledalac nije prisutan ispred ekrana.                       | Proširenje | `HLR-06`, `HLR-10` (`US-20`, `UC-05`) |
+| **REQ-47** | Evidencija i obaveštenje o propuštenom zakazanom snimanju      | Ako u vreme početka zakazanog termina korisnik nije prijavljen ili je uređaj/aplikacija isključena, sistem pri sledećem pokretanju i prijavi tog korisnika označava termin kao *propušten* i prikazuje jednokratno obaveštenje sa nazivom i terminom propuštenog snimanja.                                                                                                                               | Informiše korisnika o snimanju koje nije moglo biti izvršeno zbog odsustva prijave ili napajanja.         | Proširenje | `HLR-06`, `HLR-08` (`US-20`, `UC-05`) |

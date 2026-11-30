@@ -1,6 +1,6 @@
 # AI_CONTEXT.md — Handoff Dokument za Projekat O03 (Broadband OTT TV prijemnik)
 
-**Verzija konteksta:** 2.1 | **Datum ažuriranja:** 26.11.2026.
+**Verzija konteksta:** 2.3 | **Datum ažuriranja:** 30.11.2026.
 
 ---
 
@@ -22,7 +22,7 @@
 * **Razdvajanje razvojnog i izvršnog okruženja (po `instrukcije_za_izradu_projekata.md`):**
   * **Razvojno okruženje:** Linux/Ubuntu (ili uređivanje na Windows/Linux uz prevođenje i testiranje na Linux-u), Git, HTML/CSS/JavaScript + DevTools pregledača za UI, `FFmpeg` / `ffprobe` za pripremu i nezavisnu inspekciju test-medija, automatizovani testovi (`CTest` ili ekvivalent za izabrani backend), debugger i logovi.
   * **Izvršno okruženje:** PC / **Linux** povezan na ekran/TV preko HDMI i zvučnika; od ponuđenih varijanti (*1. Linux Monolit; 2. Linux + Web; 3. Android TV + TIF*) zaključana je varijanta **2. Linux + Web** (potvrđeno 25.11.2026.).
-  * **Otvoreni delovi stack-a:** Konkretan backend jezik (C/C++/Python/Node.js), A/V/HLS biblioteka (`hls.js` + HTML `<video>` / MSE, `FFmpeg`, `GStreamer` ili `libmpv`) i komunikacioni most (lokalni HTTP/JSON + Fetch API / WebSocket ili Chrome Native Messaging) još nisu zaključani (`OQ-01`). Nijedan LLM ne sme samoinicijativno pretpostaviti stack dok se tim ne izjasni.
+  * **Usvojeni tehnički stack (`TR-SW.md` v2.0):** Za varijantu **Linux + Web** na izvršnom okruženju **Ubuntu 24.04.5 LTS** usvojeni su: **C/C++17** lokalni middleware servis (`libcurl`, HTTP/JSON REST + WebSocket most, `nlohmann/json`), **HTML5/CSS3/JS + `dash.js` (MSE + `<video>`)** za Web UI/OSD, **MPEG-DASH** (`.mpd` + `init.mp4` + `.m4s` H.264/AAC), custom **XOR-128** enkripcija sa rotirajućim ključevima po kanalu (`X-Key-Id`) i `.keys.json` tabelama ključeva u simuliranoj sistemskoj memoriji (`./sys_mem/keys/`). Detalji su definisani u `specification/TR-SW.md`.
 
 ---
 
@@ -128,18 +128,32 @@
 
 ---
 
-## 4. Trenutna struktura fajlova i urađeni posao
+## 4. Trenutna struktura fajlova, pravila nivoa zahteva i urađeni posao
 
-* **Radni direktorijum:** Root Git repozitorijuma *(upisati tačnu putanju kada tim potvrdi)*.
-* **Postojeći i završeni fajlovi:**
-  * `user_story.md` *(Verzija 2.3 — Finalna)* — Profil korisnika i 20 čistih korisničkih priča (`US-01`–`US-20`) bez tehničkih detalja, usklađene sa offline reprodukcijom i internim kopiranjem.
-  * `use_case.md` *(Verzija 1.2 — Finalna)* — Akteri, granice sistema i 8 slučajeva korišćenja (`UC-01`–`UC-08`) usklađeni sa periodičnom rotacijom ključeva po kanalu, sistemskim tabelama ključeva, offline reprodukcijom i internim skladištem.
-  * `HLR.md` *(Verzija 2.2 — Finalna)* — 53 zahteva visokog nivoa (`HLR-01`–`HLR-53`) u jedinstvenoj tabeli (`HLR | Naslov | Kratak opis | Main flow`), grupisani u 3 kategorije, sa oznakama `Obavezno` / `Proširenje` i sledljivošću.
-  * `instrukcije_za_izradu_projekata.md` *(Referentni vodič)* — Zvanične smernice predmeta (redosled rada, razdvajanje razvojnog i izvršnog okruženja, Linux + Web alati/API-ji, LLM radni tok, formalni format testova i dokaza).
-  * `all-lectures.pdf` *(Referentni materijal)* — Predavanja 1–7 (DTV/OTT pipeline, standardi, Host SW stek, HAL/PAL, Middleware/AL).
-  * `AI_CONTEXT.md` *(ovaj dokument, Verzija 2.1)* — Ažurirani handover kontekst.
-* **Format dokumentacije:** Sva dalja dokumentacija (LLR, tehnički postulati, arhitektura, plan testiranja) piše se kao **Markdown fajlovi** (npr. `LLR.md`, `architecture_design.md`, `test_specification.md`).
-* **Status:** **Faza 1** (User Stories + Use Cases) i **Faza 2** (HLR) su **završene i usklađene**. Sledeći korak je zatvaranje ključnih otvorenih pitanja (`OQ-01`–`OQ-05`, `OQ-07`) i prelazak na **Fazu 3 (LLR — `REQ-XX` + tehnički postulati + početni plan verifikacije)**.
+### 4.1 Strogo razdvajanje nivoa zahteva (`HLR` vs. `FR` vs. `NFR` vs. `TR-SW`) — odluka od 30.11.2026.
+
+Radi izbegavanja preklapanja između dokumenata specifikacije, uspostavljena je stroga hijerarhija i podela odgovornosti:
+
+1. **`HLR.md` (Zahtevi visokog nivoa):** Piše se **iz perspektive krajnjeg korisnika** koji ne poznaje unutrašnji rad sistema — opisuje *šta* sistem treba da omogući na strateškom nivou (bez `Main flow`-a i bez tehničkih termina poput tokena, JSON-a, XOR-a, `fsync`-a, REST-a). Grupisano u 11 zahteva (`HLR-01`–`HLR-11`) koji pokrivaju svih 20 `US` i 8 `UC`.
+2. **`FR.md` (Funkcionalni zahtevi):** Atomičnije opisuje **funkcionalno ponašanje** u slučajevima korišćenja (koraci, tasteri, tačne poruke, merljivi funkcionalni pragovi i rubni slučajevi), **bez ulaska u tehničke implementacione detalje** (bez pominjanja HTTP metoda/kodova, endpointa, biblioteka, formata datoteka, `statvfs`, `fsync`, `realpath`, XOR-a i arhitektonskih slojeva). Svaki `REQ-01`–`REQ-47` mapiran je direktno na `HLR-01`–`HLR-11`, `US-XX` i `UC-XX`.
+3. **`NFR.md` (Nefunkcionalni zahtevi):** Izdvojeni su svi opšti nefunkcionalni zahtevi i merljiva ograničenja iz `FR.md` i `TR-SW.md` (`NFR-01`–`NFR-15`: performanse i neblokirajuća odzivnost, bezbednost/enkripcija/izolacija, pouzdanost na prekid napajanja, A/V lipsync $\le 150\text{ ms}$, offline dostupnost, prag diska $500\text{ MB}$, prenosivost, verifikabilnost), sa sledljivošću ka `HLR` i `FR`.
+4. **`TR-SW.md` (Tehnički i softverski zahtevi):** Kombinuje arhitekturne postulate (okruženja, standarde, 4-slojnu arhitekturu, signal path, interfejse, dizajn šablone) i **28 atomskih tehničko-softverskih zahteva (`TR-SW-01`–`TR-SW-28`)** organizovanih po domenima (Autentifikacija, Streaming/DASH/XOR, PVR/tabele ključeva, Reprodukcija/seek, Skladište/zaštita, Web UI↔MW most/zakazivanje), pri čemu je svaki `TR-SW-XX` mapiran na odgovarajuće `REQ-XX` i `NFR-XX`.
+
+### 4.2 Postojeći i završeni fajlovi
+
+* **Radni direktorijum:** `/home/sinisa/Documents/SDTV1-Broadband-OTT-TV-Receiver-Protected-Recording`
+* **Dokumenti u `specification/` i `AI_CONTEXT/`:**
+  * `specification/user_story.md` *(Verzija 2.3 — Finalna)* — Profil korisnika i 20 čistih korisničkih priča (`US-01`–`US-20`) bez tehničkih detalja.
+  * `specification/use_case.md` *(Verzija 1.2 — Finalna)* — Akteri, granice sistema i 8 slučajeva korišćenja (`UC-01`–`UC-08`).
+  * `specification/HLR.md` *(Verzija 3.0 — Ažurirano 30.11.2026.)* — 11 zahteva visokog nivoa (`HLR-01`–`HLR-11`) iz ugla korisnika, u 3 kategorije, bez `Main flow`-a i tehničkih detalja, uz pokrivenost svih `US-01`–`US-20` i `UC-01`–`UC-08`.
+  * `specification/FR.md` *(Verzija 2.1 — Ažurirano 30.11.2026.)* — 47 atomskih funkcionalnih zahteva (`REQ-01`–`REQ-47`) u tabelarnom formatu (`ID | Req Statement | Rationale | Priority | Parent`), očišćenih od tehničkih detalja (uključujući zamenu termina „tabela ključeva“ opštim izrazom „podaci o zaštiti snimka“ i uklanjanje tehničkog poravnanja kadra iz `REQ-38`), mapiranih na `HLR-01`–`HLR-11`, `US-XX` i `UC-XX`.
+  * `specification/NFR.md` *(Verzija 1.1 — Ažurirano 30.11.2026.)* — 15 merljivih nefunkcionalnih zahteva (`NFR-01`–`NFR-15`) u 8 kategorija, uključujući numeričku gornju granicu odzivnosti UI-ja ($\le 100\text{ ms}$) u `NFR-01`, mapiranih na `HLR-XX` i `REQ-XX`.
+  * `specification/TR-SW.md` *(Verzija 2.1 — Ažurirano 30.11.2026.)* — Arhitektonski postulati, slojevi, putanje signala, interfejsi, dizajn šabloni (Sekcije 2–7) + 28 imenovanih tehničkih softverskih zahteva po domenima (`ID | Naziv | Tehnički zahtev | Sledljivost`, `TR-SW-01`–`TR-SW-28`), uključujući `chmod 600` zaštitu lokalnog fajla tokena u `TR-SW-01`. Svi međudokumentski linkovi u specifikaciji koriste relativne putanje, a zaglavlja su ujednačena na `Grupa 7`.
+  * `specification/traceability-matrix.md`, `specification/assumptions.md`, `open-questions.md` — trenutno prazni (ostavljeno za naredni korak po dogovoru sa timom).
+  * `AI_CONTEXT/instrukcije_za_izradu_projekata.md` *(Referentni vodič)* — Zvanične smernice predmeta.
+  * `AI_CONTEXT/all-lectures.pdf` *(Referentni materijal)* — Predavanja 1–7.
+  * `AI_CONTEXT/AI_CONTEXT_G7.md` *(ovaj dokument, Verzija 2.2)* — Ažurirani handover kontekst.
+* **Status:** **Faza 1** (`user_story.md`, `use_case.md`), **Faza 2** (`HLR.md` v3.0) i **Faza 3/4** (`FR.md` v2.0, `NFR.md` v1.0, `TR-SW.md` v2.0) su **završene i međusobno usklađene**. Sledeći korak su `traceability-matrix.md`, `assumptions.md`, `open-questions.md` (kada tim odluči), a zatim **Faza 5** (`architecture_design.md` sa UML dijagramima i `test_specification.md`).
 
 ---
 
@@ -147,14 +161,14 @@
 
 ### 5.1 Obavezni tok rada po fazama (V-model sa sledljivošću)
 
-Svaki artefakt na levoj strani mora imati direktnu referencu (`US-XX` ↔ `UC-XX` ↔ `HLR-XX` ↔ `REQ-XX` ↔ `Komponenta/UML` ↔ `TC-XX`) ka odgovarajućem testu na desnoj strani:
+Svaki artefakt na levoj strani mora imati direktnu referencu (`US-XX` / `UC-XX` ↔ `HLR-XX` ↔ `REQ-XX` ↔ `TR-SW-XX` / `NFR-XX` ↔ `Komponenta/UML` ↔ `TC-XX`) ka odgovarajućem testu na desnoj strani:
 
 ```text
 FAZA 1: User Stories (US-01..20) & Use Cases (UC-01..08) [DONE] ===> FAZA 7b: Acceptance Testovi / Demo (03.12.2026)
    \                                                                         /
-    FAZA 2: HLR (HLR-01..53) [DONE] ===============================> FAZA 7a: Sistemski testovi (HLR/NFR provera)
+    FAZA 2: HLR (HLR-01..11, v3.0) [DONE] =========================> FAZA 7a: Sistemski testovi (HLR/NFR provera)
        \                                                                   /
-        FAZA 3 & 4: LLR (REQ-XX) + SW/Tech Postulati ==============> FAZA 6c: Funkcionalni testovi po REQ-XX
+        FAZA 3 & 4: FR (REQ-01..47) + NFR (01..15) + TR-SW (01..28) [DONE] => FAZA 6c: Funkcionalni testovi po REQ-XX
            \                                                             /
             FAZA 5: Arhitektura, UML & Plan provere ===============> FAZA 6b: Integracioni testovi (MW/AV/OSD)
                \                                                       /
@@ -162,31 +176,23 @@ FAZA 1: User Stories (US-01..20) & Use Cases (UC-01..08) [DONE] ===> FAZA 7b: Ac
 ```
 
 **Detaljan redosled narednih koraka:**
-1. **Zatvaranje otvorenih pitanja iz 5.2** (pre svega `OQ-01`, `OQ-02`, `OQ-03`, `OQ-05` pre pisanja LLR-a i dizajna).
-2. **Definisanje LLR (`LLR.md` — detaljni funkcionalni zahtevi `REQ-01`…):**
-   * Atomski, merljivi zahtevi (ms, MB, %, tačni tekstovi poruka, mapiranje tastera, rubni slučajevi i ponašanje pri asinhronim prekidima).
-   * Jasna podela na **Obavezne** i **Proširenja** (rešiti zavisnost `HLR-30` vs. `HLR-40` iz `OQ-07`).
-   * Uz svaki `REQ-XX` odmah navesti način verifikacije i vezu na `TC-XX`.
-3. **Definisanje Tehničkih postulata, NFR i zahteva arhitekture/interfejsa:**
-   * Standardi i formati (HLS `.m3u8`/`.ts` ili fMP4, MPEG-DASH `.mpd`, H.264/AAC, HTTP REST/JSON, custom `.enc` format + format sistemskog fajla tabele ključeva).
-   * Razdvajanje razvojnog i izvršnog okruženja (`Linux + Web`), komunikacioni ugovor između Web UI-ja i lokalnog servisa (HTTP/JSON + WebSocket, CORS), odvajanje komandnog interfejsa od medijskog toka i API sistemske funkcije za dekriptovanje.
-   * Dizajn šabloni uz obrazloženje problema koji rešavaju i gde se vide u rešenju: **MVP** (Web App), **Producer–Consumer** (download/decrypt/record baferi), **Observer/Callback** (asinhroni događaji), **Wrapper/Glue** (izolacija platforme, sistemskog kripto modula i A/V SDK-a).
-4. **Specifikacija dizajna i plan provere (`architecture_design.md`, `test_specification.md`):**
+1. **Popunjavanje pratećih fajlova specifikacije (po zahtevu tima):** `specification/traceability-matrix.md` (`US/UC → HLR → FR → NFR/TR-SW → TC`), `specification/assumptions.md` i `open-questions.md`.
+2. **Specifikacija dizajna i plan provere (`architecture_design.md`, `test_specification.md`):**
    * Blok dijagram softverskog steka (označiti: *implementirano* / *biblioteka* / *simulirano*).
    * Dataflow / Signal Path dijagrami (Live dešifrovana reprodukcija sa rotacijom ključa, paralelno enkriptovano snimanje sa upisom u sistemsku tabelu ključeva i promenom kanala, offline/online reprodukcija snimka kroz sistemsku funkciju za dekriptovanje, `Cut`).
    * Dijagram stanja / tabela prelaza aplikacije.
    * UML sekvencijalni dijagrami (Prijava/token/ključ po kanalu, Zapping sa debounce-om, Ručno i zakazano snimanje, Playback iz liste kroz sistemsku funkciju za dekriptovanje, periodična/tiha zamena ključa pri povratku mreže).
-   * Plan provere (`TC-XX → REQ-XX → preduslovi i ulaz → koraci → očekivani rezultat → stvarni rezultat i dokaz`) sa nezavisnom `ffprobe` verifikacijom i evidencijom statusa.
-5. **Implementacija u malim, proverljivim iteracijama (odozdo nagore + testiranje):**
+   * Plan provere (`TC-01`–`TC-48` → `REQ-XX` / `NFR-XX` → preduslovi i ulaz → koraci → očekivani rezultat → stvarni rezultat i dokaz) sa nezavisnom `ffprobe` verifikacijom i evidencijom statusa.
+3. **Implementacija u malim, proverljivim iteracijama (odozdo nagore + testiranje):**
    * Prvo rizične pretpostavke (prevod, pokretanje okruženja, poziv lokalnog interfejsa, reprodukcija, periodična rotacija ključa i sistemska tabela ključeva) → moduli + unit testovi → integracija → acceptance testovi i proba 5-minutne prezentacije (5 slajdova) + 5-minutnog HDMI demoa.
 
-### 5.2 Otvorena pitanja (za tim pre Faze 3 — LLR i Arhitekture)
+### 5.2 Status otvorenih pitanja (ažurirano 30.11.2026.)
 
-* **OQ-01 (Stack u okviru Linux + Web):** ✅ *Platforma zaključana: **2. Linux + Web**.* Otvoreno: backend jezik (C/C++/Python/Node.js), mehanizam komunikacije Web UI ↔ backend (lokalni HTTP/JSON + WebSocket ili Chrome Native Messaging), A/V/HLS biblioteka (`hls.js` + HTML `<video>` / MSE, `FFmpeg`, `GStreamer`, `libmpv`) i način pokretanja Web UI-ja (pregledač/Electron/WebKit).
-* **OQ-02 (Enkripcioni algoritam, `.enc` format, tabela ključeva i sistemska funkcija za dekriptovanje):** Koja tačno custom simetrična enkripcija se koristi (npr. XOR, AES-128-CTR, AES-128-GCM), koliki je period rotacije ključa po kanalu, kako je strukturiran fajl tabele ključeva u sistemskom delu memorije (npr. `recording_id`, opseg paketa/segmenata ili timestamp, `channel_id`, `key_value`) i kako glasi ugovor sistemske funkcije za dekriptovanje da bi `Cut` (`US-18`), seek na 250 ms (`US-16`) i očuvanje snimka pri nestanku struje (`US-08`) radili pouzdano?
-* **OQ-03 (Serverska infrastruktura):** Da li lokalni enkriptovani HLS server (sa periodičnom rotacijom ključeva po kanalu) i OTT MW REST server već postoje u laboratoriji ili tim pravi sopstvene testne servere (npr. Python/Node + FFmpeg HLS segmenter)?
-* **OQ-04 (`US-20` tekstovi poruka):** Utvrditi tačan tekst poruke o preklapanju termina i obaveštenja o propuštenom zakazanom snimanju.
-* **OQ-05 (Promena kanala tokom snimanja i heterogeni tokovi):** Pošto promena kanala nastavlja snimanje novog kanala u isti fajl uz novi unos ključa u tabelu ključeva (`US-08`, `UC-04` A3), definisati kako `.enc` format i player rukuju promenom parametara toka između kanala (rezolucija, bitrate, kodek, vremenske oznake — npr. segmentisani indeks ili DISCONTINUITY marker).
-* **OQ-06 (Dvotačka `:` u nazivu `YYYY:MM:DD_HH:MM_CHANNEL`):** ✅ *Rešeno:* Pošto je kopiranje na eksterne USB/FAT32 medijume zabranjeno, dvotačka je validna na Linux ext4 fajl sistemu (ostaje jedino da se na nivou LLR-a proveri ispravno escapovanje putanja/URL-ova).
-* **OQ-07 (Zavisnost prioriteta `HLR-30` vs. `HLR-40`):** `HLR-30` (*Log Out* isključivo kroz meni podešavanja) označen je kao **Obavezno**, dok je `HLR-40` (meni podešavanja sa 4 kategorije) označen kao **Proširenje**. U LLR-u razdvojiti minimalni kostur `Settings` menija sa `Log Out` kao **Obavezno**, a napredne stavke (*Video*, *Audio*, statistike memorije, zakazivanje) kao **Proširenje**.
-* **OQ-08 (Usaglašavanje oznake grupe u zaglavlju):** U zaglavljima dokumenata ujednačiti `Grupa VII` / `Grupa VIII` / `G7` pre finalne predaje.
+* **OQ-01 (Stack u okviru Linux + Web):** ✅ *Definisano u `TR-SW.md` v2.0:* **C/C++17** lokalni middleware (`libcurl`, HTTP/JSON REST + WebSocket most, `nlohmann/json`), **HTML5/CSS3/JS + `dash.js` (MSE + `<video>`)** za Web UI/OSD u Chromium/Chrome kiosk režimu na **Ubuntu 24.04.5 LTS**.
+* **OQ-02 (Enkripcioni algoritam, tabela ključeva i sistemska funkcija za dekriptovanje):** ✅ *Definisano u `TR-SW.md` v2.0:* **XOR-128** (16-bajtni ključ) nad payload-om `.m4s` (fMP4/CMAF) segmenata; tabela ključeva u `./sys_mem/keys/<recording_id>.keys.json` (`recording_id`, `owner`, `algorithm`, `entries[]` sa `segment_start`, `segment_end`, `channel_id`, `key_id`, `key_hex`); sistemska funkcija u `I_SystemCryptoPAL` vraća `ERR_KEY_MISSING` / `ERR_KEY_INVALID` uz validaciju ISO BMFF potpisa.
+* **OQ-03 (Serverska infrastruktura):** *Otvoreno za implementaciju:* Potvrditi da li lokalni testni MPEG-DASH + OTT MW serveri već postoje ili tim pravi sopstveni testni servis (npr. Python/Node + `FFmpeg` DASH segmenter sa rotacijom `X-Key-Id`).
+* **OQ-04 (`US-20` tekstovi poruka):** *Otvoreno za implementaciju:* Utvrditi tačan tekst poruke o preklapanju termina i obaveštenja o propuštenom zakazanom snimanju.
+* **OQ-05 (Promena kanala tokom snimanja i heterogeni tokovi):** ✅ *Rešeno u `TR-SW.md` v2.0 (Sekcija 3.1 i `TR-SW-13`):* Svi lokalni testni kanali pripremaju se preko `FFmpeg`-a sa ujednačenim A/V parametrima (H.264/AVC zatvoreni GOP, AAC-LC 48 kHz, ista rezolucija i framerate) kako bi promena kanala u isti snimak ostala konzistentna bez prekida dekodera.
+* **OQ-06 (Dvotačka `:` u nazivu `YYYY:MM:DD_HH:MM_CHANNEL`):** ✅ *Rešeno:* Validna na Linux `ext4` fajl sistemu (uz ispravno escapovanje putanja/URL-ova).
+* **OQ-07 (Zavisnost prioriteta `HLR-30` vs. `HLR-40` iz starog HLR-a):** ✅ *Rešeno u `HLR.md` v3.0 i `FR.md` v2.0:* Odjava kroz podešavanja spada pod obavezni `HLR-01` i `REQ-35` (minimalni okvir `Settings` sa `Log Out`), dok su puna podešavanja (`Video`, `Audio`, `Recordings` statistika i zakazivanje) pod `HLR-06` i `REQ-39`–`REQ-47` (*Proširenje*).
+* **OQ-08 (Usaglašavanje oznake grupe u zaglavlju):** ✅ *Rešeno:* Svi dokumenti u `specification/` ujednačeni su na oznaku `Grupa 7` (`G7 (Grupa 7)`).
