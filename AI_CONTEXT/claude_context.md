@@ -160,16 +160,21 @@
 | `specification/dataflow_signal_path.md` | 1.0 | **Novo** — dataflow DF-1–DF-6 (Live + ključ, snimanje, reprodukcija, Cut, C&C, EPG) + tabela okidača `GET CHANNEL KEY` |
 | `specification/sequence_state_diagrams.md` | 1.0 | **Novo** — UML sekvence SEQ-1 – SEQ-6 (prijava, zap, ključ/No Signal, snimanje, reprodukcija, zakazivanje) i dijagrami stanja ST-1 – ST-3; izvori u `diagrams/seq_*.md`, `diagrams/state_*.md` |
 | `specification/diagrams/` | — | Dataflow izvori `dataflow_DF-1.md`…`DF-6.md` (Mermaid blok), blok dijagram `.mmd`; `.png`/`.svg` za slajdove |
-| `specification/assumptions.md` | — | Prazno |
+| `specification/assumptions.md` | 0.1 | **Popunjeno** — pretpostavke prve radne verzije koda (A-01…A-61), treba ih pregledati sa timom |
 | `open-questions.md` | 1.7 | 126 pitanja; **123 odgovoreno** (otvoreno samo Q-94 hardver, Q-95 i Q-96 podela tima). Odluke delegirane dizajnu označene su „Odluka dizajna” |
 | `specification/interfaces.md` | 0.2 | **Ugovor sistema** — head-end API i JSON, token, mediji/XOR/rotacija, MW REST rute + SSE događaji, `request_id`, signal i „SIGNAL LOST”, format snimka, konfiguracija, sve delegirane odluke (Sek. 8) |
 | `scripts/make_signal_lost.sh`, `scripts/demo_keys.sh`, `scripts/check_env.sh` | — | **Novo** — generisanje „SIGNAL LOST” segmenta (testirano: 2,0 s, 1920×1080, Main, 25 fps, AAC 48 kHz) i demo ključeva nad snimkom (testirano) |
 | `config/receiver.json` | — | **Novo** — jedini konfiguracioni fajl prijemnika (portovi, putanje, tajmeri) |
-| `TODO.txt`, `.env.example`, `.gitignore` | — | Prazno |
-| `src/`, `tests/`, `scripts/` | — | **Nema koda** (samo `.gitkeep`) |
+| `TODO.txt`, `.env.example` | — | Prazno |
+| `.gitignore` | — | `build/`, `headend/media/`, `tests/e2e/node_modules/`, `__pycache__/`, `.env` |
+| `headend/` | v0.1 | **Kod** — `headend.py` (auth, services, EPG, ključevi, live DASH + XOR, admin simulacije), `channels.json`, `users.json`, `add_user.py`; `media/` generiše `scripts/prepare_media.py` |
+| `middleware/` | v0.1 | **Kod** — C++17: `util/`, `pal/` (crypto, storage, http), `mw/` (live_receiver, pvr_control, epg, setup, reminder, receiver), `api/` (REST+SSE 8090, lokalni DASH 8091); 15 GoogleTest testova |
+| `web/` | v0.1 | **Kod** — vanilla JS MVP: `model.js`, `player.js` (Shaka 5.3.6 u `vendor/`), `router.js`, `screens/` (login, live, channel_list, epg, recordings, playback, settings, dialogs) |
+| `tests/` | — | `integration/test_api_flow.py` (21/21), `integration/test_schedule.py` (5/5), `e2e/ui_smoke.mjs` (24/24, puppeteer-core + Chrome) — sve prolazi 30.11.2026. |
+| `scripts/run_demo.sh`, `stop_demo.sh` | — | Pokretanje/zaustavljanje celog sistema (kiosk Chrome, `--window`, `--no-browser`) |
 | `all-lectures.pdf` (koren) | — | Identična kopija `AI_CONTEXT/all-lectures.pdf`, nije u git-u |
 
-**README.md je zastareo:** pominje nepostojeće `user-stories.md` / `user_story_G7.md` i `AI_CONTEXT_G7.md` u korenu (stvarno je u `AI_CONTEXT/`).
+README.md je ažuriran (30.11.2026.) sa uputstvom za pokretanje, tasterima, simulacijama i testovima.
 
 ---
 

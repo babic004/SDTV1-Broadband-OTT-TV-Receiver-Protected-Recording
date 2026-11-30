@@ -1,0 +1,8 @@
+{
+  "name": "o03-e2e",
+  "private": true,
+  "description": "Automatski UI test prijemnika O03 (puppeteer-core + instalirani Google Chrome)",
+  "type": "module",
+  "scripts": { "test": "node ui_smoke.mjs" },
+  "dependencies": { "puppeteer-core": "^24.0.0" }
+}

@@ -1,0 +1,14 @@
+{
+  "_doc": "Konfiguracija simuliranog head-end-a (specification/interfaces.md Sek. 2). server_secret je namerno fiksan (simulacija) da bi tokeni bili isti posle restarta.",
+  "bind": "127.0.0.1",
+  "port": 8080,
+  "server_secret": "o03-grupa7-simulirani-head-end-tajna",
+  "rotation_segments": 8,
+  "client_delay_segments": 3,
+  "window_segments": 30,
+  "log_requests": false,
+  "epg_titles": [
+    "Jutarnji program", "Vesti", "Dokumentarni film", "Sportski pregled", "Muzički blok",
+    "Kviz", "Serija", "Film", "Dečiji program", "Kulinarstvo", "Putopis", "Talk show"
+  ]
+}
