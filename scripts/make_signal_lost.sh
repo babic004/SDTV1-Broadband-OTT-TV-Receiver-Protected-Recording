@@ -7,7 +7,8 @@
 # Zahteva: ffmpeg sa libx264 i drawtext (sudo apt install ffmpeg)
 set -euo pipefail
 
-OUT="${1:-assets/signal_lost}"
+REPO="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+OUT="${1:-$REPO/assets/signal_lost}"
 FONT="/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf"
 TMP="$(mktemp -d)"
 trap 'rm -rf "$TMP"' EXIT

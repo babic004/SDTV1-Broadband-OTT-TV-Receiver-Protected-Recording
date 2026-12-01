@@ -17,10 +17,13 @@ Arhitektura (slojevi HAL/PAL/AL) je opisana u `specification/architecture_design
 ## Brzo pokretanje
 
 ```bash
+scripts/install_deps.sh       # sistemski paketi i npm zavisnosti (Debian/Ubuntu)
 scripts/check_env.sh          # provera da je sve instalirano
 scripts/run_demo.sh           # head-end → middleware → Chrome preko celog ekrana
 scripts/stop_demo.sh          # zaustavljanje
 ```
+
+Komande iz primera pokreću se iz korena projekta. Instalater može da se pozove i iz drugog direktorijuma navođenjem pune putanje do `scripts/install_deps.sh`; putanje računa prema lokaciji repozitorijuma. Za sistemske pakete koristi `sudo apt`, a E2E pakete smešta u ignorisani `tests/e2e/node_modules/`. Ne pravi build niti priprema medije — to radi `run_demo.sh` pri prvom pokretanju.
 
 Pri **prvom** pokretanju `run_demo.sh` sam:
 
@@ -66,7 +69,7 @@ scripts/demo_keys.sh missing <recording_id>    # nedostajući ključ snimka (i: 
 | Unit (GoogleTest) | `cmake --build build && (cd build && ctest)` | MP4 boksovi, XOR i tabela ključeva, putanje, nazivi snimaka |
 | Integracioni (REST) | `python3 tests/integration/test_api_flow.py` | Snimanje (i CH4 sa lokalnim ključem), SIGNAL LOST, reprodukcija svih segmenata, Copy/Cut/Delete, izolacija korisnika, zakazivanje, odjava |
 | Integracioni (zakazivanje) | `python3 tests/integration/test_schedule.py` | Upozorenje 60 s, automatski zap, snimanje i kraj termina (~4 min) |
-| E2E (Chrome) | `cd tests/e2e && npm install && node ui_smoke.mjs` | Ceo demo scenario kroz tastaturu, uz screenshotove u `tests/evidence/e2e/` |
+| E2E (Chrome) | `npm --prefix tests/e2e ci && npm --prefix tests/e2e test` | Ceo demo scenario kroz tastaturu, uz screenshotove u `tests/evidence/e2e/` |
 
 Integracioni i E2E testovi traže pokrenut sistem (`scripts/run_demo.sh --no-browser`). Oni menjaju stanje: prave i brišu snimke i odjavljuju korisnika.
 
@@ -79,7 +82,7 @@ Integracioni i E2E testovi traže pokrenut sistem (`scripts/run_demo.sh --no-bro
 ├── web/                  # Web UI: index.html, css/, js/{model,player,router,ui,main}.js, js/screens/, vendor/
 ├── config/receiver.json  # konfiguracija prijemnika (portovi, putanje, tajmeri)
 ├── assets/signal_lost/   # segment „SIGNAL LOST” za snimanje bez signala
-├── scripts/              # run_demo, stop_demo, check_env, prepare_media, make_signal_lost, demo_keys
+├── scripts/              # install_deps, run_demo, stop_demo, check_env, prepare_media, make_signal_lost, demo_keys
 ├── tests/                # integration/, e2e/, evidence/
 ├── specification/        # HLR, FR, NFR, TR-SW, arhitektura, interfejsi, dijagrami, testovi, pretpostavke
 ├── AI_CONTEXT/           # kontekst projekta za nastavak rada

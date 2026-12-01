@@ -2,6 +2,8 @@
 # Provera razvojnog/izvršnog okruženja za O03 (Grupa 7).
 # Upotreba: scripts/check_env.sh      — izlazni kod 0 ako je sve obavezno prisutno.
 set -u
+REPO="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+cd "$REPO"
 MISSING=0
 
 ok()   { printf '  %-30s OK    %s\n' "$1" "$2"; }

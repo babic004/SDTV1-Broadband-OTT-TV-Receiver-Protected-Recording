@@ -1,0 +1,240 @@
+{
+  "main": {
+    "id": "a4bd0cceb5f0be86",
+    "type": "split",
+    "children": [
+      {
+        "id": "8e4b718a3bbe9409",
+        "type": "tabs",
+        "children": [
+          {
+            "id": "800370f78b710a73",
+            "type": "leaf",
+            "state": {
+              "type": "markdown",
+              "state": {
+                "file": "README.md",
+                "mode": "source",
+                "source": false
+              },
+              "icon": "lucide-file",
+              "title": "README"
+            }
+          }
+        ]
+      }
+    ],
+    "direction": "vertical"
+  },
+  "left": {
+    "id": "54711a74efc69dd6",
+    "type": "split",
+    "children": [
+      {
+        "id": "f4a0f44c04b20ef7",
+        "type": "tabs",
+        "children": [
+          {
+            "id": "622942d6ffa0ef8b",
+            "type": "leaf",
+            "state": {
+              "type": "file-explorer",
+              "state": {
+                "sortOrder": "alphabetical",
+                "autoReveal": false,
+                "showSearch": false,
+                "searchQuery": ""
+              },
+              "icon": "lucide-folder-closed",
+              "title": "Files"
+            }
+          },
+          {
+            "id": "8fe2cdb39c0f5fe3",
+            "type": "leaf",
+            "state": {
+              "type": "search",
+              "state": {
+                "query": "",
+                "matchingCase": false,
+                "explainSearch": false,
+                "collapseAll": false,
+                "extraContext": false,
+                "sortOrder": "alphabetical"
+              },
+              "icon": "lucide-search",
+              "title": "Search"
+            }
+          },
+          {
+            "id": "c757da401e0ab11c",
+            "type": "leaf",
+            "state": {
+              "type": "bookmarks",
+              "state": {
+                "showSearch": false,
+                "searchQuery": ""
+              },
+              "icon": "lucide-bookmark",
+              "title": "Bookmarks"
+            }
+          }
+        ]
+      }
+    ],
+    "direction": "horizontal",
+    "width": 300
+  },
+  "right": {
+    "id": "479cfbe666b5d919",
+    "type": "split",
+    "children": [
+      {
+        "id": "e47516b4ba94e4e3",
+        "type": "tabs",
+        "children": [
+          {
+            "id": "9346e236cd522520",
+            "type": "leaf",
+            "state": {
+              "type": "backlink",
+              "state": {
+                "file": "specification/high-level_requirements.md",
+                "collapseAll": false,
+                "extraContext": false,
+                "sortOrder": "alphabetical",
+                "showSearch": false,
+                "searchQuery": "",
+                "backlinkCollapsed": false,
+                "unlinkedCollapsed": true
+              },
+              "icon": "links-coming-in",
+              "title": "Backlinks"
+            }
+          },
+          {
+            "id": "41203ea82ae26d1e",
+            "type": "leaf",
+            "state": {
+              "type": "outgoing-link",
+              "state": {
+                "file": "specification/high-level_requirements.md",
+                "linksCollapsed": false,
+                "unlinkedCollapsed": true
+              },
+              "icon": "links-going-out",
+              "title": "Outgoing links"
+            }
+          },
+          {
+            "id": "bcd88ecf4a6c5739",
+            "type": "leaf",
+            "state": {
+              "type": "tag",
+              "state": {
+                "sortOrder": "frequency",
+                "useHierarchy": true,
+                "showSearch": false,
+                "searchQuery": ""
+              },
+              "icon": "lucide-tags",
+              "title": "Tags"
+            }
+          },
+          {
+            "id": "b89e2f9c1328312d",
+            "type": "leaf",
+            "state": {
+              "type": "all-properties",
+              "state": {
+                "sortOrder": "frequency",
+                "showSearch": false,
+                "searchQuery": ""
+              },
+              "icon": "lucide-archive",
+              "title": "All properties"
+            }
+          },
+          {
+            "id": "a883fbb8df878815",
+            "type": "leaf",
+            "state": {
+              "type": "outline",
+              "state": {
+                "file": "specification/high-level_requirements.md",
+                "followCursor": false,
+                "showSearch": false,
+                "searchQuery": ""
+              },
+              "icon": "lucide-list",
+              "title": "Outline"
+            }
+          }
+        ]
+      }
+    ],
+    "direction": "horizontal",
+    "width": 300,
+    "collapsed": true
+  },
+  "left-ribbon": {
+    "hiddenItems": {
+      "switcher:Open quick switcher": false,
+      "graph:Open graph view": false,
+      "canvas:Create new canvas": false,
+      "daily-notes:Open today's daily note": false,
+      "templates:Insert template": false,
+      "command-palette:Open command palette": false,
+      "bases:Create new base": false
+    }
+  },
+  "active": "800370f78b710a73",
+  "lastOpenFiles": [
+    "specification/assumptions.md",
+    "build/o03_tests[1]_tests.cmake",
+    "build/o03_tests",
+    "build/CMakeFiles/Progress/26",
+    "build/CMakeFiles/o03_tests.dir/tests/test_pvr_naming.cpp.o",
+    "build/CMakeFiles/o03_tests.dir/tests/test_pvr_naming.cpp.o.d",
+    "build/o03_receiver",
+    "build/CMakeFiles/Progress/21",
+    "build/CMakeFiles/o03_receiver.dir/src/main.cpp.o",
+    "build/CMakeFiles/o03_receiver.dir/src/main.cpp.o.d",
+    "build/CMakeFiles/o03_tests.dir/tests/test_crypto.cpp.o",
+    "tests/e2e/node_modules/puppeteer-core/README.md",
+    "tests/e2e/node_modules/chromium-bidi/README.md",
+    "tests/e2e/node_modules/puppeteer-core/src/bidi/core/README.md",
+    "tests/e2e/node_modules/puppeteer-core/src/templates/README.md",
+    "tests/e2e/node_modules/puppeteer-core/src/injected/README.md",
+    "tests/e2e/node_modules/zod/README.md",
+    "tests/e2e/node_modules/bare-url/README.md",
+    "tests/e2e/node_modules/@puppeteer/browsers/README.md",
+    "tests/e2e/node_modules/@tootallnate/quickjs-emscripten/README.md",
+    "tests/e2e/node_modules/bare-fs/README.md",
+    "tests/e2e/node_modules/bare-buffer/README.md",
+    "tests/e2e/node_modules/devtools-protocol/README.md",
+    "tests/e2e/node_modules/bare-path/README.md",
+    "tests/e2e/node_modules/yargs/README.md",
+    "tests/e2e/node_modules/yargs/CHANGELOG.md",
+    "tests/e2e/node_modules/semver/README.md",
+    "tests/e2e/node_modules/ip-address/README.md",
+    "tests/e2e/node_modules/socks/README.md",
+    "tests/e2e/node_modules/ast-types/README.md",
+    "tests/e2e/node_modules/pac-resolver/README.md",
+    "tests/e2e/node_modules/source-map/CHANGELOG.md",
+    "tests/e2e/node_modules/ws/README.md",
+    "tests/e2e/node_modules/get-uri/README.md",
+    "tests/e2e/node_modules/socks/docs/examples/typescript/connectExample.md",
+    "tests/e2e/node_modules/socks/docs/examples/typescript/bindExample.md",
+    "tests/evidence/e2e/16_settings_recordings.png",
+    "tests/evidence/e2e/15_outage_no_signal.png",
+    "tests/evidence/e2e/14_wrong_key_no_signal.png",
+    "tests/evidence/e2e/13_missing_key.png",
+    "tests/evidence/e2e/12_playback.png",
+    "tests/evidence/e2e/11_dropdown.png",
+    "tests/evidence/e2e/10_recordings.png",
+    "tests/evidence/e2e/09_save_dialog.png",
+    "tests/evidence/e2e/08_recording.png",
+    "tests/evidence/e2e/07_volume.png"
+  ]
+}
