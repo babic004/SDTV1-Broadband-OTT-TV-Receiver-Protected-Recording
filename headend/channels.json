@@ -43,6 +43,17 @@
       "mp4_file": "headend/media/ch5/smudjarenje_VHGadt9Etvs.mp4",
       "media_dir": "headend/media/ch5",
       "manifest": "/live/ch5/manifest.mpd"
+    },
+    {
+      "channel_id": "ch6",
+      "number": 6,
+      "name": "vucic_aleksandar",
+      "type": "youtube",
+      "encrypted": true,
+      "source": "https://www.youtube.com/watch?v=FvKORBTDam8",
+      "mp4_file": "headend/media/ch6/vucic_aleksandar_FvKORBTDam8.mp4",
+      "media_dir": "headend/media/ch6",
+      "manifest": "/live/ch6/manifest.mpd"
     }
   ]
 }
