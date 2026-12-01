@@ -1,0 +1,42 @@
+{
+  "_doc": "Konfiguracija prijemnika O03 (Grupa 7). Opis: specification/interfaces.md, Sekcija 6.",
+
+  "headend_url": "http://127.0.0.1:8080",
+
+  "listen": {
+    "bind": "127.0.0.1",
+    "api_port": 8090,
+    "media_port": 8091
+  },
+
+  "paths": {
+    "data_root": "~/.local/share/o03-receiver",
+    "recordings": "recordings",
+    "sys_mem_keys": "sys_mem/keys",
+    "session_token": "state/session.token",
+    "settings": "state/settings.json",
+    "channel_cache": "state/channels_cache.json",
+    "schedule": "state/schedule.json",
+    "logs": "logs"
+  },
+
+  "timing_ms": {
+    "http_timeout": 5000,
+    "signal_lost_after": 5000,
+    "signal_retry": 500,
+    "wrong_key_retry": 2000,
+    "zap_debounce": 500,
+    "numeric_input": 2000,
+    "info_banner": 5000,
+    "seek_repeat": 250
+  },
+
+  "cache_min": {
+    "epg_refresh": 30,
+    "channel_list_ttl": 30
+  },
+
+  "storage": {
+    "min_free_mb": 500
+  }
+}

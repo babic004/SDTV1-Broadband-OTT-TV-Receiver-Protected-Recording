@@ -2,48 +2,90 @@
 
 ## O projektu
 
-Projekat obuhvata razvoj softverskog Broadband OTT TV prijemnika sa podrškom za zaštićeno snimanje i reprodukciju televizijskog sadržaja. Radi se u okviru predmeta **Softver u digitalnoj televiziji**.
+Projekat O03 obuhvata razvoj softverskog Broadband OTT TV prijemnika sa podrškom za zaštićeno snimanje i reprodukciju televizijskog sadržaja. Radi se u okviru predmeta **Softver u digitalnoj televiziji** (Grupa 7).
 
-Visokonivovski izbor je Linux + Web. Planirane mogućnosti sistema obuhvataju reprodukciju TV programa uživo, pregled kanala i elektronskog programskog vodiča, kontrolu zvuka, snimanje sadržaja i zaštitu snimaka šifrovanjem.
+Visokonivovski izbor je **Linux + Web**. Sistem ima tri dela:
 
-Repozitorijum trenutno sadrži specifikaciju i projektne beleške. Implementacioni kod i detaljna arhitektonska dokumentacija još nisu u repozitorijumu.
+| Deo | Tehnologija | Uloga |
+| :--- | :--- | :--- |
+| `headend/` | Python 3 (standardna biblioteka) | Simulirani OTT MW + DASH server: prijava, lista kanala, EPG, ključevi, live DASH sa XOR-128 i rotacijom ključa |
+| `middleware/` | C++17 (cpp-httplib, libcurl, nlohmann/json) | Prijemnik: prijem i dekripcija, PVR (šifrovani snimci, tabela ključeva), REST + SSE za UI, lokalni DASH na `8091` |
+| `web/` | HTML/CSS/JS + Shaka Player | OSD i reprodukcija u Chrome-u (kiosk), upravljanje samo tastaturom |
+
+Arhitektura (slojevi HAL/PAL/AL) je opisana u `specification/architecture_design.md`, a interfejsi u `specification/interfaces.md`.
+
+## Brzo pokretanje
+
+```bash
+scripts/check_env.sh          # provera da je sve instalirano
+scripts/run_demo.sh           # head-end → middleware → Chrome preko celog ekrana
+scripts/stop_demo.sh          # zaustavljanje
+```
+
+Pri **prvom** pokretanju `run_demo.sh` sam:
+
+1. preuzima i transkodira 4 HLS izvora u DASH (`scripts/prepare_media.py`, nekoliko minuta, potreban internet);
+2. pravi SIGNAL LOST segment;
+3. prevodi middleware u `build/`.
+
+Opcije: `--window` (Chrome u prozoru umesto kiosk režima) i `--no-browser` (samo servisi). Logovi se čuvaju u `~/.local/share/o03-receiver/logs/`.
+
+**Korisnici:** `user_a` / `pass_a` i `user_b` / `pass_b`.
+
+### Tasteri
+
+| Taster | Live | Ostali ekrani |
+| :--- | :--- | :--- |
+| `↑` / `↓` | Sledeći / prethodni kanal | Kretanje kroz listu |
+| `0`–`9`, `ENTER` | Direktan izbor kanala | — |
+| `I` | Info Banner | — |
+| `L` / `G` | Lista kanala / EPG | Zatvaranje |
+| `P` | Lista snimaka | `ENTER` → Play / Copy / Cut / Delete |
+| `R` | Početak / kraj snimanja | — |
+| `SPACE` | Pauza snimanja | Pauza reprodukcije |
+| `←` / `→` | — | ±5 s u reprodukciji |
+| Numpad `+` / `-`, `M` | Jačina zvuka, Mute | isto |
+| `S` | Podešavanja (Video, Audio, Recordings, Log Out) | — |
+| `ESC` | — | Nazad |
+
+### Simulacije za demo
+
+```bash
+curl -X POST localhost:8080/admin/corrupt-key -d '{"enabled":true,"channel_id":"ch1"}'   # pogrešan ključ → No Signal
+curl -X POST localhost:8080/admin/corrupt-key -d '{"enabled":false,"channel_id":"ch1"}'  # vraćanje
+curl -X POST localhost:8080/admin/outage -d '{"enabled":true}'                            # prekid mreže
+scripts/demo_keys.sh missing <recording_id>    # nedostajući ključ snimka (i: corrupt, restore)
+```
+
+`recording_id` se vidi u `GET http://127.0.0.1:8090/api/recordings`.
+
+## Testovi
+
+| Nivo | Pokretanje | Šta proverava |
+| :--- | :--- | :--- |
+| Unit (GoogleTest) | `cmake --build build && (cd build && ctest)` | MP4 boksovi, XOR i tabela ključeva, putanje, nazivi snimaka |
+| Integracioni (REST) | `python3 tests/integration/test_api_flow.py` | Snimanje (i CH4 sa lokalnim ključem), SIGNAL LOST, reprodukcija svih segmenata, Copy/Cut/Delete, izolacija korisnika, zakazivanje, odjava |
+| Integracioni (zakazivanje) | `python3 tests/integration/test_schedule.py` | Upozorenje 60 s, automatski zap, snimanje i kraj termina (~4 min) |
+| E2E (Chrome) | `cd tests/e2e && npm install && node ui_smoke.mjs` | Ceo demo scenario kroz tastaturu, uz screenshotove u `tests/evidence/e2e/` |
+
+Integracioni i E2E testovi traže pokrenut sistem (`scripts/run_demo.sh --no-browser`). Oni menjaju stanje: prave i brišu snimke i odjavljuju korisnika.
 
 ## Organizacija repozitorijuma
 
 ```text
 .
-├── specification/       # Zahtevi, korisničke priče i prateća dokumentacija
-├── tests/                # Rezervisano za automatizovane testove
-├── scripts/              # Rezervisano za pomoćne skripte
-├── AI_CONTEXT_G7.md      # Sažetak projektnog konteksta za nastavak rada
-├── open-questions.md     # Otvorena projektna pitanja
-├── TODO.txt              # Lista zadataka
-├── .env.example          # Primer konfiguracije bez tajni
-├── .gitignore
-├── LICENSE
-└── README.md
+├── headend/              # simulirani head-end (headend.py, channels.json, users.json, media/ — generiše se)
+├── middleware/           # C++ prijemnik: src/{util,pal,mw,api}, tests/
+├── web/                  # Web UI: index.html, css/, js/{model,player,router,ui,main}.js, js/screens/, vendor/
+├── config/receiver.json  # konfiguracija prijemnika (portovi, putanje, tajmeri)
+├── assets/signal_lost/   # segment „SIGNAL LOST” za snimanje bez signala
+├── scripts/              # run_demo, stop_demo, check_env, prepare_media, make_signal_lost, demo_keys
+├── tests/                # integration/, e2e/, evidence/
+├── specification/        # HLR, FR, NFR, TR-SW, arhitektura, interfejsi, dijagrami, testovi, pretpostavke
+├── AI_CONTEXT/           # kontekst projekta za nastavak rada
+└── open-questions.md     # pitanja i odluke tima
 ```
 
-### `specification/`
+Podaci prijemnika (snimci, tabele ključeva, sesija, podešavanja) se čuvaju van repozitorijuma, u `~/.local/share/o03-receiver/`. Čisto stanje se dobija brisanjem tog direktorijuma, uz zaustavljen sistem.
 
-Sadrži dokumente koji definišu zahteve i opseg sistema:
-
-- `HLR.md` – zahtevi visokog nivoa.
-- `FR.md` – funkcionalni zahtevi.
-- `NFR.md` – nefunkcionalni zahtevi.
-- `TR-SW.md` – tehnički i softverski zahtevi.
-- `user-stories.md` i `user_story_G7.md` – korisničke priče.
-- `traceability-matrix.md` – veza između zahteva i njihovih izvora/provera.
-- `assumptions.md` – trenutno prihvaćene pretpostavke.
-
-`AI_CONTEXT_G7.md` i `open-questions.md` su u korenu kako bi projektni kontekst i nerešena pitanja bili lako dostupni.
-
-### `tests/` i `scripts/`
-
-Ovi folderi su trenutno prazni. Sadrže `.gitkeep` fajlove kako bi ostali vidljivi u Git-u i na GitHub-u. Testovi i pomoćne skripte mogu se dodati kada počne implementacija.
-
-## Trenutni obim repozitorijuma
-
-U repozitorijumu trenutno nema `src/`, `architecture/` ni `deploy/` foldera. Zato još nema implementacije aplikacije, detaljnih arhitektonskih dijagrama niti konfiguracije za instalaciju. Ako budu potrebni, dodaju se kao zasebne celine uz prateću dokumentaciju.
-
-Detaljne tehnologije, interfejsi, protokoli i način implementacije ostaju otvoreni dok se ne definišu kroz projektne zahteve i odluke.
+Pretpostavke prve radne verzije su u `specification/assumptions.md`.
