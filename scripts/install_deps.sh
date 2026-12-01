@@ -51,6 +51,8 @@ echo "== Instalacija build, runtime, medijskih i test paketa"
   npm \
   pkg-config \
   python3 \
+  python3-pip \
+  python3-venv \
   zlib1g-dev
 
 version_at_least() {
@@ -96,6 +98,13 @@ fi
 
 echo "== Instalacija E2E Node.js paketa"
 npm --prefix "$REPO/tests/e2e" ci
+
+echo "== Instalacija Python zavisnosti (requirements.txt)"
+if [[ ! -d "$REPO/.venv" ]]; then
+  python3 -m venv "$REPO/.venv"
+fi
+"$REPO/.venv/bin/pip" install --upgrade pip
+"$REPO/.venv/bin/pip" install -r "$REPO/requirements.txt"
 
 echo "== Provera zavisnosti"
 "$REPO/scripts/check_env.sh"

@@ -33,6 +33,15 @@ tool "curl"       curl    "curl --version"    "sudo apt install curl"
 echo "== Mediji"
 tool "ffmpeg"     ffmpeg  "ffmpeg -version"   "sudo apt install ffmpeg"
 tool "ffprobe"    ffprobe "ffprobe -version"  "sudo apt install ffmpeg"
+YT_DLP_BIN=""
+for cand in "$REPO/.venv/bin/yt-dlp" "$REPO/yt-downloader/venv/bin/yt-dlp" "$(command -v yt-dlp 2>/dev/null || true)"; do
+  if [ -n "$cand" ] && [ -x "$cand" ]; then YT_DLP_BIN="$cand"; break; fi
+done
+if [ -n "$YT_DLP_BIN" ]; then
+  ok "yt-dlp" "$("$YT_DLP_BIN" --version 2>&1 | head -1) ($YT_DLP_BIN)"
+else
+  bad "yt-dlp" "pip install -r requirements.txt (ili scripts/install_deps.sh)"
+fi
 if command -v ffmpeg >/dev/null 2>&1; then
   for f in "encoders: libx264" "encoders: aac" "filters: drawtext" "muxers: dash" "demuxers: hls" "protocols: https"; do
     kind=${f%%:*}; name=${f#*: }

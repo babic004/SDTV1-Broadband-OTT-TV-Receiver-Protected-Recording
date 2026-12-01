@@ -17,6 +17,7 @@ import hmac
 import json
 import os
 import re
+import signal
 import struct
 import sys
 import threading
@@ -26,15 +27,24 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from urllib.parse import urlparse
 
 HERE = os.path.dirname(os.path.abspath(__file__))
+ROOT = os.path.abspath(os.path.join(HERE, ".."))
 
 
-def load_json(name):
-    with open(os.path.join(HERE, name), encoding="utf-8") as f:
+def load_json(path_or_name):
+    path = path_or_name if os.path.isabs(path_or_name) else os.path.join(HERE, path_or_name)
+    with open(path, encoding="utf-8") as f:
         return json.load(f)
 
 
+def resolve_headend_path(value, default):
+    raw = value or default
+    return raw if os.path.isabs(raw) else os.path.join(HERE, raw)
+
+
 CONFIG = load_json("headend_config.json")
-SEGMENT_SECONDS = 2
+SEGMENT_SECONDS = int(CONFIG.get("segment_seconds", 2))
+CHANNELS_FILE = resolve_headend_path(CONFIG.get("channels_file"), "channels.json")
+MEDIA_ROOT = resolve_headend_path(CONFIG.get("media_dir"), "media")
 
 
 def compute_token(username, password):
@@ -100,26 +110,82 @@ class Channel:
         self.number = cfg["number"]
         self.name = cfg["name"]
         self.encrypted = bool(cfg.get("encrypted", True))
-        self.media_dir = os.path.join(HERE, "media", self.channel_id)
+        media_cfg = cfg.get("media_dir")
+        if media_cfg:
+            if os.path.isabs(media_cfg):
+                self.media_dir = media_cfg
+            elif os.path.exists(os.path.join(ROOT, media_cfg)):
+                self.media_dir = os.path.join(ROOT, media_cfg)
+            else:
+                self.media_dir = os.path.join(HERE, media_cfg)
+        else:
+            self.media_dir = os.path.join(MEDIA_ROOT, self.channel_id)
         info_path = os.path.join(self.media_dir, "info.json")
         self.ready = os.path.exists(info_path)
-        self.info = json.load(open(info_path)) if self.ready else {}
-        self.segments = self.info.get("segments", 0)
+        if self.ready:
+            with open(info_path, encoding="utf-8") as f:
+                self.info = json.load(f)
+        else:
+            self.info = {}
+        self.segments = int(self.info.get("segments", 0))
 
 
 class HeadEnd:
     def __init__(self):
-        cfg = load_json("channels.json")["channels"]
-        self.channels = {c["channel_id"]: Channel(c) for c in cfg}
+        self.lock = threading.Lock()
+        self.channels_mtime = self._channels_mtime()
+        self.channels = self._load_channels_map()
         self.users = load_json("users.json")["users"]          # username -> token
         # Početak "live" emisije: zaokružen na granicu segmenta.
         now = int(time.time())
         self.availability_start = now - now % SEGMENT_SECONDS
         self.keys = {}                                          # (channel_id, key_id) -> 16 B
-        self.lock = threading.Lock()
         self.corrupt_all = False
         self.corrupt_channels = set()
         self.outage = False
+
+    def _channels_mtime(self):
+        try:
+            return os.stat(CHANNELS_FILE).st_mtime_ns
+        except OSError:
+            return 0
+
+    def _load_channels_map(self):
+        cfg = load_json(CHANNELS_FILE)["channels"]
+        return {c["channel_id"]: Channel(c) for c in cfg}
+
+    def reload_channels(self):
+        """Bezbedno učitava channels.json bez prekidanja postojećih strimova i ključeva."""
+        mtime = self._channels_mtime()
+        new_channels = self._load_channels_map()
+        with self.lock:
+            self.channels = new_channels
+            self.channels_mtime = mtime
+        ready = [c.channel_id for c in sorted(new_channels.values(), key=lambda c: c.number) if c.ready]
+        missing = [c.channel_id for c in sorted(new_channels.values(), key=lambda c: c.number) if not c.ready]
+        return ready, missing
+
+    def reload_if_changed(self):
+        mtime = self._channels_mtime()
+        with self.lock:
+            unchanged = (mtime == self.channels_mtime)
+        if unchanged:
+            return
+        try:
+            self.reload_channels()
+        except Exception as exc:
+            print(f"[head-end] UPOZORENJE: automatski reload channels.json nije uspeo: {exc}", flush=True)
+
+    def get_channel(self, channel_id):
+        with self.lock:
+            return self.channels.get(channel_id)
+
+    def list_channels(self, ready_only=True):
+        with self.lock:
+            items = list(self.channels.values())
+        if ready_only:
+            items = [c for c in items if c.ready]
+        return sorted(items, key=lambda c: c.number)
 
     # ---- vreme i ključevi
     def live_edge(self):
@@ -142,7 +208,8 @@ class HeadEnd:
         return max(1, self.key_id_for_segment(max(0, self.live_edge() - CONFIG["client_delay_segments"])))
 
     def is_corrupted(self, channel_id):
-        return self.corrupt_all or channel_id in self.corrupt_channels
+        with self.lock:
+            return self.corrupt_all or channel_id in self.corrupt_channels
 
     # ---- EPG (blokovi od 15 min, 24 h unapred)
     def epg(self):
@@ -151,7 +218,7 @@ class HeadEnd:
         now = datetime.now(local_tz)
         start = now.replace(minute=now.minute - now.minute % 15, second=0, microsecond=0)
         result = []
-        for index, ch in enumerate(sorted(self.channels.values(), key=lambda c: c.number)):
+        for index, ch in enumerate(self.list_channels(ready_only=False)):
             events = []
             for block in range(24 * 4):
                 begin = start + timedelta(minutes=15 * block)
@@ -168,6 +235,8 @@ class HeadEnd:
         ast = datetime.fromtimestamp(self.availability_start, timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
         published = datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
         vts, ats = info["video_timescale"], info["audio_timescale"]
+        audio_rate = info.get("audio_sample_rate", 48000)
+        audio_channels = info.get("audio_channels", 2)
         return f"""<?xml version="1.0" encoding="utf-8"?>
 <MPD xmlns="urn:mpeg:dash:schema:mpd:2011" profiles="urn:mpeg:dash:profile:isoff-live:2011" type="dynamic"
      availabilityStartTime="{ast}" publishTime="{published}" minimumUpdatePeriod="PT30S" minBufferTime="PT2S"
@@ -182,8 +251,8 @@ class HeadEnd:
     <AdaptationSet id="1" contentType="audio" mimeType="audio/mp4" lang="und" segmentAlignment="true" startWithSAP="1">
       <SegmentTemplate timescale="{ats}" duration="{ats * SEGMENT_SECONDS}" startNumber="0"
                        initialization="init-audio.mp4" media="audio/$Number$.m4s"/>
-      <Representation id="audio" codecs="{info['audio_codec']}" audioSamplingRate="48000" bandwidth="128000">
-        <AudioChannelConfiguration schemeIdUri="urn:mpeg:dash:23003:3:audio_channel_configuration:2011" value="2"/>
+      <Representation id="audio" codecs="{info['audio_codec']}" audioSamplingRate="{audio_rate}" bandwidth="128000">
+        <AudioChannelConfiguration schemeIdUri="urn:mpeg:dash:23003:3:audio_channel_configuration:2011" value="{audio_channels}"/>
       </Representation>
     </AdaptationSet>
   </Period>
@@ -260,8 +329,12 @@ class Handler(BaseHTTPRequestHandler):
     def do_GET(self):
         path = urlparse(self.path).path
         if path == "/admin/status":
-            return self.send_json(200, {"outage": STATE.outage, "corrupt_all": STATE.corrupt_all,
-                                        "corrupt_channels": sorted(STATE.corrupt_channels),
+            with STATE.lock:
+                corrupt_all = STATE.corrupt_all
+                corrupt_channels = sorted(STATE.corrupt_channels)
+            return self.send_json(200, {"outage": STATE.outage, "corrupt_all": corrupt_all,
+                                        "corrupt_channels": corrupt_channels,
+                                        "channels": [c.channel_id for c in STATE.list_channels(ready_only=True)],
                                         "live_edge": STATE.live_edge(), "current_key_id": STATE.current_key_id()})
         if STATE.outage:
             return self.send_error_json(503, "OUTAGE", "Simulirani prekid mreže")
@@ -269,21 +342,26 @@ class Handler(BaseHTTPRequestHandler):
         if path == "/api/v1/services":
             if not self.authorized():
                 return
+            STATE.reload_if_changed()
             channels = [{"channel_id": c.channel_id, "number": c.number, "name": c.name,
                          "manifest": f"/live/{c.channel_id}/manifest.mpd", "encrypted": c.encrypted}
-                        for c in sorted(STATE.channels.values(), key=lambda c: c.number) if c.ready]
+                        for c in STATE.list_channels(ready_only=True)]
             return self.send_json(200, {"channels": channels})
 
         if path == "/api/v1/epg":
             if not self.authorized():
                 return
+            STATE.reload_if_changed()
             return self.send_json(200, STATE.epg())
 
         m = re.fullmatch(r"/api/v1/channels/([\w-]+)/key", path)
         if m:
             if not self.authorized():
                 return
-            ch = STATE.channels.get(m.group(1))
+            ch = STATE.get_channel(m.group(1))
+            if not ch:
+                STATE.reload_if_changed()
+                ch = STATE.get_channel(m.group(1))
             if not ch:
                 return self.send_error_json(404, "UNKNOWN_CHANNEL", "Nepoznat kanal")
             if not ch.encrypted:
@@ -299,14 +377,18 @@ class Handler(BaseHTTPRequestHandler):
 
         m = re.fullmatch(r"/live/([\w-]+)/(manifest\.mpd|init-(video|audio)\.mp4|(video|audio)/(\d+)\.m4s)", path)
         if m:
-            ch = STATE.channels.get(m.group(1))
+            ch = STATE.get_channel(m.group(1))
+            if not ch or not ch.ready:
+                STATE.reload_if_changed()
+                ch = STATE.get_channel(m.group(1))
             if not ch or not ch.ready:
                 return self.send_error_json(404, "UNKNOWN_CHANNEL", "Nepoznat kanal")
             if m.group(2) == "manifest.mpd":
                 return self.send_bytes(STATE.manifest(ch).encode(), "application/dash+xml",
                                        {"Cache-Control": "no-cache", "X-Live-Edge": str(STATE.live_edge())})
             if m.group(3):
-                data = open(os.path.join(ch.media_dir, f"init-{m.group(3)}.mp4"), "rb").read()
+                with open(os.path.join(ch.media_dir, f"init-{m.group(3)}.mp4"), "rb") as f:
+                    data = f.read()
                 return self.send_bytes(data, "video/mp4" if m.group(3) == "video" else "audio/mp4")
             n = int(m.group(5))
             edge = STATE.live_edge()
@@ -320,6 +402,13 @@ class Handler(BaseHTTPRequestHandler):
     def do_POST(self):
         path = urlparse(self.path).path
         body = self.read_json()
+        if path == "/admin/reload":
+            try:
+                ready, missing = STATE.reload_channels()
+                print(f"[head-end] reload: aktivni={ready}, nepripremljeni={missing}", flush=True)
+                return self.send_json(200, {"reloaded": True, "channels": ready, "missing": missing})
+            except Exception as exc:
+                return self.send_error_json(500, "RELOAD_FAILED", str(exc))
         if path == "/admin/corrupt-key":
             enabled = bool(body.get("enabled"))
             channel = body.get("channel_id")
@@ -330,8 +419,10 @@ class Handler(BaseHTTPRequestHandler):
                     STATE.corrupt_all = enabled
                     if not enabled:
                         STATE.corrupt_channels.clear()
+                corrupt_all = STATE.corrupt_all
+                corrupt_channels = sorted(STATE.corrupt_channels)
             print(f"[head-end] corrupt-key: enabled={enabled} channel={channel or 'svi'}", flush=True)
-            return self.send_json(200, {"corrupt_all": STATE.corrupt_all, "corrupt_channels": sorted(STATE.corrupt_channels)})
+            return self.send_json(200, {"corrupt_all": corrupt_all, "corrupt_channels": corrupt_channels})
         if path == "/admin/outage":
             STATE.outage = bool(body.get("enabled"))
             print(f"[head-end] outage: {STATE.outage}", flush=True)
@@ -352,17 +443,32 @@ class Handler(BaseHTTPRequestHandler):
         return self.send_error_json(404, "NOT_FOUND", "Nepoznata putanja")
 
 
+def _on_sighup(_signum, _frame):
+    def _reload():
+        if STATE is None:
+            return
+        try:
+            ready, missing = STATE.reload_channels()
+            print(f"[head-end] SIGHUP reload: aktivni={ready}, nepripremljeni={missing}", flush=True)
+        except Exception as exc:
+            print(f"[head-end] SIGHUP reload neuspešan: {exc}", flush=True)
+    threading.Thread(target=_reload, daemon=True).start()
+
+
 def main():
     global STATE
     STATE = HeadEnd()
-    missing = [c.channel_id for c in STATE.channels.values() if not c.ready]
+    if hasattr(signal, "SIGHUP"):
+        signal.signal(signal.SIGHUP, _on_sighup)
+    all_channels = STATE.list_channels(ready_only=False)
+    missing = [c.channel_id for c in all_channels if not c.ready]
     if missing:
         print(f"[head-end] UPOZORENJE: nisu pripremljeni kanali {missing} — pokrenuti scripts/prepare_media.py", flush=True)
     port = int(CONFIG.get("port", 8080))
     server = ThreadingHTTPServer((CONFIG.get("bind", "127.0.0.1"), port), Handler)
     server.daemon_threads = True
     print(f"[head-end] sluša na http://{CONFIG.get('bind', '127.0.0.1')}:{port} "
-          f"(kanali: {', '.join(c.channel_id for c in STATE.channels.values() if c.ready)})", flush=True)
+          f"(kanali: {', '.join(c.channel_id for c in all_channels if c.ready)})", flush=True)
     try:
         server.serve_forever()
     except KeyboardInterrupt:

@@ -62,6 +62,17 @@ scripts/demo_keys.sh missing <recording_id>    # nedostajući ključ snimka (i: 
 
 `recording_id` se vidi u `GET http://127.0.0.1:8090/api/recordings`.
 
+## Dodavanje YouTube kanala (`scripts/yt_dl.py`)
+
+Skripta `scripts/yt_dl.py` preuzima video (preko `yt-dlp` iz `requirements.txt`), enkodira ga u DASH-kompatibilan profil (`1920x1080` ili `1280x720`, `25 fps`, H.264 Main `yuv420p`, fiksni GOP od 2 s, `-sc_threshold 0`, AAC 48 kHz stereo, `-movflags +faststart`), pakuje segmente u `headend/media/<channel_id>/`, atomično registruje kanal u `headend/channels.json` i bezbedno osvežava pokrenuti head-end (`POST /admin/reload`) i middleware (`POST /api/channels/refresh`) bez prekida postojećih kanala:
+
+```bash
+python3 scripts/yt_dl.py --url "https://www.youtube.com/watch?v=..." --name "Moj Kanal"
+python3 scripts/yt_dl.py --url "..." --res 720 --no-encrypted --json
+```
+
+Podrazumevani media direktorijum i trajanje segmenta čitaju se iz `headend/headend_config.json` (moguće pregaziti sa `--output-dir` ili `O03_HEADEND_MEDIA_DIR`). Na `stdout` vraća strukturisan JSON sa putanjom, rezolucijom, trajanjem, nazivom i statusom reload-a.
+
 ## Testovi
 
 | Nivo | Pokretanje | Šta proverava |
@@ -82,7 +93,7 @@ Integracioni i E2E testovi traže pokrenut sistem (`scripts/run_demo.sh --no-bro
 ├── web/                  # Web UI: index.html, css/, js/{model,player,router,ui,main}.js, js/screens/, vendor/
 ├── config/receiver.json  # konfiguracija prijemnika (portovi, putanje, tajmeri)
 ├── assets/signal_lost/   # segment „SIGNAL LOST” za snimanje bez signala
-├── scripts/              # install_deps, run_demo, stop_demo, check_env, prepare_media, make_signal_lost, demo_keys
+├── scripts/              # install_deps, run_demo, stop_demo, check_env, prepare_media, yt_dl, media_utils, make_signal_lost, demo_keys
 ├── tests/                # integration/, e2e/, evidence/
 ├── specification/        # HLR, FR, NFR, TR-SW, arhitektura, interfejsi, dijagrami, testovi, pretpostavke
 ├── AI_CONTEXT/           # kontekst projekta za nastavak rada
