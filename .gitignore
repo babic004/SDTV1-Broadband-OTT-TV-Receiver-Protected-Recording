@@ -1,13 +1,37 @@
 # Prevedeni middleware
 build/
+cmake-build-*/
+CMakeFiles/
+CMakeCache.txt
+Testing/
 
 # Pripremljeni mediji (velik obim, prave se skriptom scripts/prepare_media.py)
 headend/media/
 headend/__pycache__/
 __pycache__/
+.venv/
+venv/
+.pytest_cache/
+*.py[cod]
 
 # Zavisnosti E2E testa (npm ci u tests/e2e)
 tests/e2e/node_modules/
+npm-debug.log*
 
 # Lokalne tajne i podešavanja
 .env
+.env.*
+!.env.example
+*.log
+
+# Sistemski fajlovi
+.DS_Store
+Thumbs.db
+
+# Lični Obsidian workspace i keš
+.obsidian/app.json
+.obsidian/appearance.json
+.obsidian/workspace.json
+.obsidian/core-plugins.json
+.obsidian/workspace-mobile.json
+.obsidian/cache/
