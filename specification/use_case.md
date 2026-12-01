@@ -3,7 +3,7 @@
 **Dokument:** Slučajevi korišćenja (*Use Cases*)  
 **Oznaka projekta:** O03 | **Grupa:** G7 (Grupa 7)  
 **Članovi tima:** Obradović Duško (RA 40/2023), Stevanović Siniša (RA 58/2023), Babić Nikola (RA 94/2023)  
-**Datum:** 01.12.2026. | **Verzija:** 1.3
+**Datum:** 01.12.2026. | **Verzija:** 1.4
 
 ---
 
@@ -13,6 +13,7 @@
 * **Sekundarni akteri / spoljašnji sistemi:**
   * **OTT Middleware (MW) server** — autentifikacija, izdavanje tokena i periodično rotirajućih ključeva (zaseban ključ za svaki kanal), lista kanala i EPG podaci.
   * **Broadband OTT medijski server** — isporuka enkriptovanih Live TV tokova.
+  * **Operater head-end-a** — dodaje nove kanale na simulirani head-end alatom `scripts/yt_dl.py` (proširenje, `UC-09`).
   * **Lokalno skladište uređaja** — čuvanje enkriptovanih snimaka, metapodataka, tokena i podešavanja, kao i **sistemski deo memorije** u kojem se u posebnim fajlovima čuvaju tabele ključeva (eksterni/USB medijumi nisu dozvoljeni za prenos snimaka iz sigurnosnih razloga).
 
 ---
@@ -169,3 +170,22 @@
 * **Alternativni tokovi:**
   * **A1 — Odjava tokom aktivnog snimanja:** Prikazuje se potvrda; `ENTER` bezbedno zaustavlja i čuva snimak (sa podrazumevanim nazivom/lokacijom i pratećom tabelom ključeva) pre brisanja tokena i odjave, a `ESC` vraća korisnika u meni bez odjave.
 * **Postuslov:** Podešavanja su sačuvana ili je korisnik bezbedno odjavljen (bez gubitka tabela ključeva za snimke).
+
+---
+
+### UC-09: Dodavanje kanala tokom rada (proširenje)
+**Povezane priče:** `US-21`
+
+* **Akteri:** Operater head-end-a (pokreće dodavanje), prijavljeni gledalac (vidi i koristi novi kanal)
+* **Preduslov:** Head-end je pokrenut; izvor videa je dostupan (YouTube ili drugi URL koji podržava `yt-dlp`); na računaru head-end-a su instalirani `FFmpeg` i `yt-dlp`.
+* **Osnovni tok:**
+  1. Operater pokreće `scripts/yt_dl.py --url <izvor> [--name <naziv>]`.
+  2. Alat preuzima video, prevodi ga u fiksni profil svih kanala (1920×1080, 25 fps, H.264 Main, zatvoreni GOP 2 s, AAC-LC 48 kHz stereo), deli ga na DASH segmente od 2 s i pod sledećim slobodnim ID-jem i brojem kanala (npr. `ch5`, broj 5) atomično upisuje medije i unos u `channels.json`. Kanal je podrazumevano kriptovan.
+  3. Alat traži od head-end-a ponovno učitavanje liste kanala (`POST /admin/reload`); postojeći kanali i ključevi rade bez prekida.
+  4. Alat obaveštava prijemnik (`POST /api/channels/refresh`); prijemnik preuzima novu listu kanala i EPG i šalje Web UI-ju događaj `CHANNELS_UPDATED`.
+  5. Web UI zamenjuje listu kanala, zadržava tekući kanal i osvežava otvorenu listu kanala; gledalac može odmah da pređe na novi kanal (`UC-02`) i da ga snima (`UC-04`).
+* **Alternativni tokovi:**
+  * **A1 — Prijemnik nije pokrenut ili niko nije prijavljen:** Korak 4 ne uspeva, ali kanal ostaje na head-end-u; prijemnik ga dobija pri sledećoj prijavi ili otvaranju Live TV-a (`GET /api/channels`).
+  * **A2 — Greška pri preuzimanju ili konverziji:** Alat briše privremene fajlove, `channels.json` ostaje nepromenjen, a greška se prijavljuje izlaznim kodom.
+  * **A3 — Zauzet ID ili broj kanala:** Alat odbija dodavanje, osim uz izričito `--force`.
+* **Postuslov:** Novi kanal je dostupan na head-end-u i u listi kanala prijemnika, bez prekida gledanja i snimanja.

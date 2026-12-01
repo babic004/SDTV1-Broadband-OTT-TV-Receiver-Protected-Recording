@@ -3,7 +3,7 @@
 **Dokument:** UML sekvencijalni dijagrami i dijagrami stanja (*Specifikacija dizajna, Faza 5*)  
 **Oznaka projekta:** O03 | **Grupa:** G7 (Grupa 7)  
 **Članovi tima:** Obradović Duško (RA 40/2023), Stevanović Siniša (RA 58/2023), Babić Nikola (RA 94/2023)  
-**Datum:** 01.12.2026. | **Verzija:** 1.1
+**Datum:** 01.12.2026. | **Verzija:** 1.2
 
 ---
 
@@ -23,6 +23,7 @@ Dokument zatvara Fazu 5 (dizajn) pre implementacije. Predavanja 5–7 traže sek
 | SEQ-4 | Ručno zaštićeno snimanje: start, pauza, promena kanala, stop i čuvanje | `UC-04`; `REQ-20`–`REQ-27`; `TR-SW-10`–`TR-SW-15`, `TR-SW-19`, `TR-SW-23`; `TC-20`–`TC-27`, `TC-50` |
 | SEQ-5 | Lista i reprodukcija snimka sa tri scenarija ključa | `UC-06`; `REQ-28`–`REQ-33`; `TR-SW-16`–`TR-SW-18`; `TC-28`–`TC-33` |
 | SEQ-6 | Zakazano snimanje (proširenje) | `UC-05`; `REQ-43`–`REQ-47`; `TR-SW-28`; `TC-43`–`TC-47` |
+| SEQ-7 | Dodavanje kanala tokom rada (proširenje) | `UC-09`; `REQ-48`; `TR-SW-24`, `TR-SW-29`; `TC-51` |
 | ST-1 | Stanja aplikacije (ekrani i tasteri) | `REQ-19` i svi UI zahtevi; `TR-SW-26` |
 | ST-2 | Stanja snimanja (PVR Control) | `REQ-20`–`REQ-26`; `TR-SW-10`–`TR-SW-15`, `TR-SW-23` |
 | ST-3 | Stanja Live signala (Player & Route Manager) | `REQ-03`–`REQ-06`; `TR-SW-06`, `TR-SW-07`, `TR-SW-09` |
@@ -625,3 +626,43 @@ stateDiagram-v2
 ```
 
 Slika za slajd: [`diagrams/state_ST-3.png`](./diagrams/state_ST-3.png)
+
+## 11. SEQ-7 — Dodavanje kanala tokom rada (proširenje)
+
+Operater dodaje kanal alatom `yt_dl.py`; head-end ga učitava bez prekida postojećih kanala i ključeva, a prijemnik dobija novu listu kanala bez ponovnog pokretanja (SSE `CHANNELS_UPDATED`). Ako obaveštenje ne stigne, kanal se pojavljuje pri sledećem `GET /api/channels`.
+
+Sledljivost: `UC-09`; `REQ-48`; `TR-SW-24`, `TR-SW-29`; `TC-51`.
+
+```mermaid
+sequenceDiagram
+  autonumber
+  actor O as Operater head-end-a
+  participant YT as Alat yt_dl.py
+  participant HE as Head-end OTT MW i DASH
+  participant API as MW I_WebControlAPI
+  participant SVC as MW Service Control i EPG Control
+  participant M as UI Model
+  participant P as UI Presenter
+
+  O->>YT: yt_dl.py --url IZVOR --name NAZIV
+  YT->>YT: yt-dlp preuzimanje (najviše 1080p)
+  YT->>YT: FFmpeg 1920x1080, 25 fps, GOP 2 s, AAC 48 kHz, DASH segmenti 2 s (staging)
+  YT->>HE: atomično: media/channel_id + unos u channels.json
+  YT->>HE: POST /admin/reload
+  HE-->>YT: 200 {channels, missing} — postojeći kanali i ključevi rade dalje
+  YT->>API: POST /api/channels/refresh
+  API->>SVC: refreshChannels()
+  SVC->>HE: GET /api/v1/services (token)
+  HE-->>SVC: lista sa novim kanalom
+  SVC->>HE: GET /api/v1/epg
+  SVC-)API: CHANNELS_UPDATED
+  API-)M: SSE CHANNELS_UPDATED {channels, from_cache}
+  M-->>P: zameni listu, zadrži tekući kanal, osveži otvorenu listu kanala
+  API-->>YT: 200 {channels}
+  opt prijemnik nije pokrenut ili niko nije prijavljen (401)
+    Note over YT,API: kanal ostaje na head-end-u, a prijemnik ga dobija pri sledećem GET /api/channels
+  end
+  Note over HE,P: zap na novi kanal i snimanje dalje idu kao SEQ-2 i SEQ-4
+```
+
+Slika za slajd: [`diagrams/seq_SEQ-7.png`](./diagrams/seq_SEQ-7.png)

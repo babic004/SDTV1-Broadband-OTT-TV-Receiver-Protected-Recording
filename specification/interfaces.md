@@ -3,7 +3,7 @@
 **Dokument:** Ugovori interfejsa, formati, portovi i konfiguracija (*Interfaces & Configuration*)  
 **Oznaka projekta:** O03 | **Grupa:** G7 (Grupa 7)  
 **Članovi tima:** Obradović Duško (RA 40/2023), Stevanović Siniša (RA 58/2023), Babić Nikola (RA 94/2023)  
-**Datum:** 30.11.2026. | **Verzija:** 0.2
+**Datum:** 01.12.2026. | **Verzija:** 0.3
 
 ---
 
@@ -83,6 +83,22 @@ Svaka odluka je označena oznakom pitanja iz [`open-questions.md`](../open-quest
 | :--- | :--- | :--- |
 | `POST /admin/corrupt-key` | `{"enabled": true, "channel_id": "ch1"}` (`channel_id` opcioni) | `GET CHANNEL KEY` vraća pogrešne `current` i `next` (Q-117) |
 | `POST /admin/outage` | `{"enabled": true}` | Head-end odgovara `503` na sve `/api/v1/` i `/live/` zahteve — **simulacija prekida mreže** bez `sudo`/`iptables` (Q-09) |
+| `POST /admin/reload` | — | Ponovo učitava `channels.json` bez prekida postojećih kanala i ključeva; odgovor `{"reloaded": true, "channels": [...], "missing": [...]}` (`missing` = kanali bez pripremljenih medija). Isto radi signal `SIGHUP`, a head-end i sam proverava izmenu `channels.json` pri `GET SERVICES`, `GET EPG`, ključu i medijima (Q-128) |
+
+### 2.4 Dodavanje kanala tokom rada (`scripts/yt_dl.py`, Q-128–Q-131)
+
+Alat upisuje medije u `headend/media/<channel_id>/` (isti raspored kao CH1–CH4: `init-video.mp4`, `init-audio.mp4`, `video/NNNNN.m4s`, `audio/NNNNN.m4s`, `info.json`) i dodaje unos u `channels.json`:
+
+```json
+{ "channel_id": "ch5", "number": 5, "name": "Naziv", "type": "youtube", "encrypted": true,
+  "source": "https://www.youtube.com/watch?v=...", "mp4_file": "headend/media/ch5/naziv_ID.mp4",
+  "media_dir": "headend/media/ch5", "manifest": "/live/ch5/manifest.mpd" }
+```
+
+* **Profil:** isti fiksni profil kao CH1–CH4 (Sek. 2.2): 1920×1080, 25 fps, H.264 Main `yuv420p`, GOP 2 s, AAC-LC 48 kHz stereo, segmenti 2 s. Druga rezolucija nije dozvoljena (Q-130).
+* **`headend_config.json`:** novi ključevi `media_dir` (podrazumevano `media`), `channels_file` (`channels.json`) i `segment_seconds` (`2`). `segment_seconds` mora ostati `2`, jer middleware računa sa segmentima od 2 s.
+* **Git:** `headend/media/` nije u repozitorijumu, pa zajednički `channels.json` sadrži samo CH1–CH4; dodati kanali postoje samo na računaru na kom su napravljeni (Q-131).
+* Posle upisa alat poziva `POST /admin/reload` i `POST /api/channels/refresh` na prijemniku (Sek. 4, `TR-SW-29`); neuspeh drugog poziva nije greška — prijemnik kanal dobija pri sledećem `GET /api/channels` (Q-129).
 
 ---
 
@@ -115,7 +131,8 @@ Svaka odluka je označena oznakom pitanja iz [`open-questions.md`](../open-quest
 | Prijava | `POST /api/auth/login` | `{"username","password"}` | `200 {"user":"user_a"}` · `401 INVALID_CREDENTIALS` · `503 NO_SIGNAL` |
 | Stanje sesije | `GET /api/session` | — | `200 {"logged_in": true, "user": "user_a", "online": true}` |
 | Odjava | `POST /api/auth/logout` | `{"save_active_recording": true}` | `200 {}` |
-| Kanali | `GET /api/channels` | — | `200 {"channels": [...], "from_cache": false}` |
+| Kanali | `GET /api/channels` | — | `200 {"channels": [...], "from_cache": false}` — dok je korisnik prijavljen, lista se pri svakom pozivu ponovo preuzima sa head-end-a, a pri mrežnoj grešci vraća iz keša (Q-129) |
+| Osvežavanje kanala | `POST /api/channels/refresh` | — | `200 {"channels": [...], "from_cache": false}` → SSE `CHANNELS_UPDATED` · `401 NOT_LOGGED_IN` (Q-128) |
 | Zap | `POST /api/zap` | `{"request_id": 12, "channel_id": "ch2"}` | `202 {"request_id": 12}` → SSE `ZAP_READY` |
 | EPG | `GET /api/epg?channel_id=ch1` | — | `200 {"channel_id","available","now":{...},"next":{...},"events":[...]}` |
 | Snimanje | `POST /api/record/start` · `/pause` · `/resume` · `/stop` | `{"request_id": n}` | `202` → SSE `REC_STATUS` |
@@ -142,6 +159,7 @@ Format: `event: <IME>` + `data: <JSON>`.
 | `REC_DISK_LOW` | `{"free_mb"}` |
 | `OP_DONE` / `OP_FAILED` | `{"request_id","op","recording_id", ...}` |
 | `SCHEDULE_REMINDER` | `{"schedule_id","channel_id","start","seconds_left":60}` |
+| `CHANNELS_UPDATED` | `{"channels": [...], "from_cache": false}` — nova lista kanala posle `POST /api/channels/refresh`; UI zadržava tekući kanal (`TR-SW-29`) |
 
 ---
 

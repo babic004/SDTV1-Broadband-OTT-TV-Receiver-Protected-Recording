@@ -64,14 +64,16 @@ scripts/demo_keys.sh missing <recording_id>    # nedostajući ključ snimka (i: 
 
 ## Dodavanje YouTube kanala (`scripts/yt_dl.py`)
 
-Skripta `scripts/yt_dl.py` preuzima video (preko `yt-dlp` iz `requirements.txt`), enkodira ga u DASH-kompatibilan profil (`1920x1080` ili `1280x720`, `25 fps`, H.264 Main `yuv420p`, fiksni GOP od 2 s, `-sc_threshold 0`, AAC 48 kHz stereo, `-movflags +faststart`), pakuje segmente u `headend/media/<channel_id>/`, atomično registruje kanal u `headend/channels.json` i bezbedno osvežava pokrenuti head-end (`POST /admin/reload`) i middleware (`POST /api/channels/refresh`) bez prekida postojećih kanala:
+Skripta `scripts/yt_dl.py` preuzima video (preko `yt-dlp` iz `requirements.txt`), enkodira ga u fiksni DASH profil svih kanala (`1920x1080`, `25 fps`, H.264 Main `yuv420p`, fiksni GOP od 2 s, `-sc_threshold 0`, AAC 48 kHz stereo, `-movflags +faststart`), pakuje segmente u `headend/media/<channel_id>/`, atomično registruje kanal u `headend/channels.json` i bezbedno osvežava pokrenuti head-end (`POST /admin/reload`) i middleware (`POST /api/channels/refresh`) bez prekida postojećih kanala:
 
 ```bash
 python3 scripts/yt_dl.py --url "https://www.youtube.com/watch?v=..." --name "Moj Kanal"
-python3 scripts/yt_dl.py --url "..." --res 720 --no-encrypted --json
+python3 scripts/yt_dl.py --url "..." --no-encrypted --json
 ```
 
 Podrazumevani media direktorijum i trajanje segmenta čitaju se iz `headend/headend_config.json` (moguće pregaziti sa `--output-dir` ili `O03_HEADEND_MEDIA_DIR`). Na `stdout` vraća strukturisan JSON sa putanjom, rezolucijom, trajanjem, nazivom i statusom reload-a.
+
+Svi kanali moraju imati isti profil (1920x1080, segmenti od 2 s): promena kanala tokom snimanja nastavlja isti snimak (TR-SW-13), a middleware računa sa segmentima od 2 s, pa `segment_seconds` u `headend_config.json` treba da ostane `2`. Nov kanal se dodaje samo lokalno — `headend/media/` nije u git-u, pa zajednički `headend/channels.json` sadrži samo CH1–CH4.
 
 ## Testovi
 

@@ -3,7 +3,7 @@
 **Dokument:** Specifikacija i plan provere (*Test Specification & Verification Plan*)  
 **Oznaka projekta:** O03 | **Grupa:** G7 (Grupa 7)  
 **Članovi tima:** Obradović Duško (RA 40/2023), Stevanović Siniša (RA 58/2023), Babić Nikola (RA 94/2023)  
-**Datum:** 01.12.2026. | **Verzija:** 1.9
+**Datum:** 01.12.2026. | **Verzija:** 1.10
 
 ---
 
@@ -64,7 +64,7 @@ Ključ se menja na svakih $16\text{ s}$ (8 segmenata od 2 s; Q-22). Slučajevi k
 
 ---
 
-## 3. Detaljni test slučajevi (`TC-01`–`TC-50`)
+## 3. Detaljni test slučajevi (`TC-01`–`TC-51`)
 
 ### 3.1 Autentifikacija, sesija i Live TV prijem (`TC-01`–`TC-07`)
 
@@ -589,6 +589,19 @@ Ključ se menja na svakih $16\text{ s}$ (8 segmenata od 2 s; Q-22). Slučajevi k
 * **Očekivani rezultat:** `ffprobe` ne može da pročita snimljene segmente (sadržaj je šifrovan); `.keys.json` sadrži **tri** unosa za `CH4` sa različitim lokalno generisanim `key_hex` i negativnim `key_id` (`-1`, `-2`, `-3` — po jedan za svaki neprekidni blok: start, nastavak posle pauze, povratak sa `CH1`) i najmanje jedan unos za `CH1` sa `key_id > 0`; reprodukcija radi normalno (`TR-SW-10`, Q-114).
 * **Stvarni rezultat i dokaz:** *Očekivani dokazi:* `ffprobe` izlaz + sadržaj `.keys.json` (samo u test okruženju) + screenshot. | **Status:** `nije izvršeno`
 
+### 3.8 Dodavanje kanala tokom rada (`TC-51`)
+
+#### TC-51 — Dodavanje kanala tokom rada bez ponovnog pokretanja prijemnika
+* **Tip testa:** Integracioni + Sistemski | **Zahtevi:** `REQ-48`, `TR-SW-29`, `TR-SW-24`, `TR-SW-13`
+* **Preduslovi i ulaz:** Pokrenuti head-end i prijemnik; prijavljen korisnik gleda `CH1`; lista ima 4 kanala. Izvor: lokalni video fajl serviran preko HTTP-a (radi bez interneta) ili YouTube URL.
+* **Koraci:**
+  1. Pokrenuti `python3 tests/integration/test_yt_dl.py` (validacija argumenata, čišćenje pri grešci, profil 1920×1080 / 25 fps / GOP 2 s, bezbedno ime, registracija i reload head-end-a bez prekida ključeva).
+  2. Dok se gleda `CH1`, dodati kanal: `scripts/yt_dl.py --url <izvor> --name "Probni kanal"`.
+  3. Bez ponovnog učitavanja stranice otvoriti listu kanala (`L`), zatvoriti je i preći na novi kanal unosom njegovog broja.
+  4. Na `CH1` pokrenuti snimanje (`R`), preći na novi kanal, posle $10\text{ s}$ zaustaviti i sačuvati; pustiti snimak i premotati na kraj.
+* **Očekivani rezultat:** (1) svi koraci testa prolaze; (2) alat vraća `headend_reloaded: true` i uspešan `refresh` prijemnika, a `ffprobe` nad novim kanalom pokazuje `1920x1080`, `25 fps`, `h264` i `aac` 48 kHz stereo; (3) lista ima 5 kanala, `CH1` se sve vreme gleda bez prekida, a zap na novi kanal prikazuje sliku; (4) snimanje se ne prekida pri prelasku, `.keys.json` ima unose za `CH1` i novi kanal, a reprodukcija radi i na delu sa novog kanala.
+* **Stvarni rezultat i dokaz:** *Očekivani dokazi:* izlaz `test_yt_dl.py`, JSON izlaz `yt_dl.py`, screenshot liste sa 5 kanala, `.keys.json` (samo u test okruženju). | **Status:** `nije izvršeno`
+
 ---
 
 ## 4. Scenario za ponovljivu 5-minutnu demonstraciju uživo (HDMI + projektor)
@@ -614,4 +627,5 @@ Pred odbranu (03.12.2026.) izvršava se sledeći provereni redosled bez dodatnog
 | Podešavanja i zakazano snimanje | `TC-39`–`TC-47` | 9 | 0 | 0 | 9 | 0 |
 | Performanse i asinhronost | `TC-48` | 1 | 0 | 0 | 1 | 0 |
 | Pogrešan ključ i snimanje neenkriptovanog kanala | `TC-49`–`TC-50` | 2 | 0 | 0 | 2 | 0 |
-| **UKUPNO** | **`TC-01`–`TC-50`** | **50** | **0** | **0** | **50** | **0** |
+| Dodavanje kanala tokom rada | `TC-51` | 1 | 0 | 0 | 1 | 0 |
+| **UKUPNO** | **`TC-01`–`TC-51`** | **51** | **0** | **0** | **51** | **0** |

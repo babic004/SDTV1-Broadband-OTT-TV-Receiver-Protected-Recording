@@ -3,20 +3,20 @@
 **Dokument:** Detaljni funkcionalni zahtevi (*Functional Requirements — FR / LLR*)  
 **Oznaka projekta:** O03 | **Grupa:** G7 (Grupa 7)  
 **Članovi tima:** Obradović Duško (RA 40/2023), Stevanović Siniša (RA 58/2023), Babić Nikola (RA 94/2023)  
-**Datum:** 01.12.2026. | **Verzija:** 2.5
+**Datum:** 01.12.2026. | **Verzija:** 2.6
 
 ---
 
 ## 1. Svrha dokumenta, opseg i pravila sledljivosti
 
-Ovaj dokument definiše atomske, merljive funkcionalne zahteve (`REQ-01`–`REQ-47`) za Fazu 3 V-modela projekta **O03**, razdvojene na:
+Ovaj dokument definiše atomske, merljive funkcionalne zahteve (`REQ-01`–`REQ-48`) za Fazu 3 V-modela projekta **O03**, razdvojene na:
 * **Obavezno** — minimalni skup funkcionalnih zahteva neophodan za ispunjenje postavke zadatka i odbranu;
 * **Proširenje** — dodatne funkcionalnosti sistema.
 
 U ovoj verziji dokumenta uklonjeni su tehnički i implementacioni detalji (protokoli, endpointi, formati datoteka, kriptografski algoritmi, interna struktura tabela ključeva, poravnanje video kadrova, arhitekturni slojevi i sistemski pozivi) — oni su razrađeni u dokumentu [TR-SW.md](./TR-SW.md). Opšti nefunkcionalni zahtevi (odzivnost bez blokiranja, bezbednosna ograničenja, pouzdanost, A/V kvalitet, offline dostupnost i resursi) izdvojeni su u dokument [NFR.md](./NFR.md).
 
 Zahtevi su predstavljeni tabelarno sa sledećim kolonama:
-1. **ID** — jedinstvena oznaka funkcionalnog zahteva (`REQ-01`–`REQ-47`);
+1. **ID** — jedinstvena oznaka funkcionalnog zahteva (`REQ-01`–`REQ-48`);
 2. **Name** — kratak, jasan naziv funkcionalnog zahteva;
 3. **Req Statement** — konkretan iskaz funkcionalnog ponašanja, merljivih uslova, poruka i rubnih slučajeva;
 4. **Rationale** — obrazloženje svrhe zahteva (korisnička vrednost, bezbednosni ili operativni razlog);
@@ -104,3 +104,9 @@ Zahtevi su predstavljeni tabelarno sa sledećim kolonama:
 | **REQ-45** | Upozorenje 1 minut pre zakazanog snimanja i rešavanje sukoba   | Tačno **$60\text{ s}$** pre početka zakazanog termina sistem prikazuje dijalog upozorenja sa odbrojavanjem i opcijama **Pređi** i **Otkaži** (`ESC` = Otkaži). Ako je aktivno ručno snimanje, dijalog upozorava da će izbor **Pređi** bezbedno zaustaviti i sačuvati tekuće ručno snimanje pre pokretanja zakazanog.                                                                                     | Blagovremeno obaveštava gledaoca pre promene kanala i bezbedno rešava sukob sa ručnim snimanjem.          | Proširenje | `HLR-06`, `HLR-07` (`US-20`, `UC-05`) |
 | **REQ-46** | Automatsko izvršenje zakazanog snimanja                        | Na izbor **Pređi** ili po isteku odbrojavanja od $60\text{ s}$ bez izbora, sistem automatski prebacuje na zakazani kanal, pokreće enkriptovano snimanje pod zadatim nazivom i internom lokacijom uz vođenje **podataka o zaštiti snimka** u zaštićenoj memoriji, i automatski ga zaustavlja i čuva u vreme kraja termina.                                                                                | Garantuje izvršenje zakazanog snimanja i kada gledalac nije prisutan ispred ekrana.                       | Proširenje | `HLR-06`, `HLR-10` (`US-20`, `UC-05`) |
 | **REQ-47** | Evidencija i obaveštenje o propuštenom zakazanom snimanju      | Ako u vreme početka zakazanog termina korisnik nije prijavljen ili je uređaj/aplikacija isključena, sistem pri sledećem pokretanju i prijavi tog korisnika označava termin kao *propušten* i prikazuje jednokratno obaveštenje sa nazivom i terminom propuštenog snimanja.                                                                                                                               | Informiše korisnika o snimanju koje nije moglo biti izvršeno zbog odsustva prijave ili napajanja.         | Proširenje | `HLR-06`, `HLR-08` (`US-20`, `UC-05`) |
+
+## 7. Proširenje ponude kanala tokom rada (`REQ-48`)
+
+| ID | Name | Req Statement | Rationale | Priority | Parent |
+| :--- | :--- | :--- | :--- | :--- | :--- |
+| **REQ-48** | Osvežavanje liste kanala bez ponovnog pokretanja prijemnika | Kada operater na head-end-u doda novi kanal (alatom `scripts/yt_dl.py` ili izmenom `channels.json` uz osvežavanje head-end-a), prijemnik ga **bez ponovnog pokretanja i bez ponovne prijave** uvrštava u listu kanala: novi kanal je dostupan za listanje (`REQ-08`), numerički unos po svom broju (`REQ-10`), listu kanala (`REQ-11`) i EPG (`REQ-17`), a tekući kanal, gledanje i aktivno snimanje se **ne prekidaju**. Novi kanal ima isti fiksni A/V profil kao ostali kanali (1920×1080, 25 fps, segmenti od 2 s), pa se može snimati i nastaviti u isti snimak pri promeni kanala (`REQ-23`).<br>**Rubni slučajevi:** prijemnik nije bio pokrenut ili obaveštenje nije stiglo → novi kanal se pojavljuje pri sledećem otvaranju Live TV-a (prijava/pokretanje); nedostupan head-end → zadržava se poslednja lista (keš, `REQ-02`). | Omogućava proširenje ponude kanala tokom rada sistema bez prekida gledanja i snimanja. | Proširenje | `HLR-02`, `HLR-08` (`US-21`, `UC-09`) |

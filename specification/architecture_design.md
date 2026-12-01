@@ -3,7 +3,7 @@
 **Dokument:** Specifikacija dizajna — arhitektura softverskog steka (*Architecture Design*)  
 **Oznaka projekta:** O03 | **Grupa:** G7 (Grupa 7)  
 **Članovi tima:** Obradović Duško (RA 40/2023), Stevanović Siniša (RA 58/2023), Babić Nikola (RA 94/2023)  
-**Datum:** 30.11.2026. | **Verzija:** 1.0
+**Datum:** 01.12.2026. | **Verzija:** 1.1
 
 ---
 
@@ -279,7 +279,7 @@ Prema Predavanju 5, aplikacija „ne treba da radi težak posao vezan za standar
 
 | Modul | Analogija (Pred. 7) | Odgovornost | Glavni TR-SW |
 | :--- | :--- | :--- | :--- |
-| `I_WebControlAPI` | Comedia API / MAL | REST komande (`login`, `zap`, `epg` = `GET /api/epg?channel_id=<id>`, `record/*`, `recordings`, `copy`, `cut`, `delete`, `settings`, `schedule`) + SSE push (`SIGNAL_LOST`, `KEY_ERROR`, `ZAP_READY`, `REC_STATUS`, `REC_DISK_LOW`, `SCHEDULE_REMINDER`); vezan samo na `127.0.0.1`. | `TR-SW-24` |
+| `I_WebControlAPI` | Comedia API / MAL | REST komande (`login`, `zap`, `epg` = `GET /api/epg?channel_id=<id>`, `record/*`, `recordings`, `copy`, `cut`, `delete`, `settings`, `schedule`, `channels/refresh`) + SSE push (`SIGNAL_LOST`, `KEY_ERROR`, `ZAP_READY`, `REC_STATUS`, `REC_DISK_LOW`, `SCHEDULE_REMINDER`, `CHANNELS_UPDATED`); vezan samo na `127.0.0.1`. | `TR-SW-24` |
 | `I_LocalMediaStream` | izlaz Route-a ka playeru | Poslužuje lokalni `.mpd`, `init.mp4` i **dešifrovane** `.m4s` na `/media/live/...` i `/media/playback/...`; odvojen od komandnog API-ja. | `TR-SW-08` |
 | `Service Control` (+ Discovery, Service List) | Scan Control + Service Control + SList | Preuzima i kešira listu kanala, mapira broj ↔ `channel_id`, izvršava `zap` sa `request_id` i otkazuje zastarele zahteve. | `TR-SW-05`, `TR-SW-25` |
 | `Player & Route Manager` | Player Control + Xserv | Gradi i ruši putanju signala: Live sesija (Stream RX → dekripcija → LMS) ili Playback sesija (PVR Reader → dekripcija → LMS); tiha zamena ključa bez gašenja MSE sesije. Drži samo ključ aktivnog kanala — **bez keširanja**, pri svakoj promeni kanala ključ se ponovo pribavlja. | `TR-SW-06`, `TR-SW-07` |
@@ -424,7 +424,7 @@ Po uzoru na primer iz Predavanja 5 (`startService()` → `Nexus_ParserBand_SetSe
 | Blok | TR-SW | REQ | NFR |
 | :--- | :--- | :--- | :--- |
 | Live TV Web App (MVP, KeyRouter) | 26 | 08–19, 29, 32, 33, 39 | 01–04 |
-| `I_WebControlAPI` + Event Bus | 24, 25 | 01–47 | 01, 02 |
+| `I_WebControlAPI` + Event Bus | 24, 25, 29 | 01–48 | 01, 02 |
 | `I_LocalMediaStream` | 08 | 03, 30 | 14 |
 | `Service Control` | 05, 25 | 03, 07–12 | 02 |
 | `Player & Route Manager` + `Stream RX` | 05–07, 09, 10 | 03–06, 20 | 05, 10, 11 |

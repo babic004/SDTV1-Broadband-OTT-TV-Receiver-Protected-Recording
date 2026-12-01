@@ -5,7 +5,10 @@ pakuje MPEG-DASH segmente i automatski registruje i osvežava kanal u head-end-u
 
 Primeri upotrebe:
   python3 scripts/yt_dl.py --url "https://www.youtube.com/watch?v=..." --name "Novi Kanal"
-  python3 scripts/yt_dl.py --url "..." --res 720 --no-encrypted --json
+  python3 scripts/yt_dl.py --url "..." --no-encrypted --json
+
+Svi kanali se prave u istom fiksnom profilu 1920x1080 (Q-123, TR-SW-13): promena kanala tokom snimanja
+zahteva ujednačene A/V parametre. Promenljiva rezolucija (adaptive streaming) je planirana kasnije (Q-130).
 """
 import argparse
 import fcntl
@@ -56,6 +59,7 @@ from media_utils import (
 )
 
 FPS = 25
+TARGET_W, TARGET_H = 1920, 1080        # fiksni profil svih kanala (isto kao prepare_media.py)
 CHANNEL_ID_RE = re.compile(r"^[A-Za-z0-9_-]+$")
 SERBIAN_MAP = str.maketrans({
     "č": "c", "ć": "c", "ž": "z", "š": "s", "đ": "dj",
@@ -478,8 +482,6 @@ def parse_args(argv: list[str]) -> argparse.Namespace:
     parser.add_argument("--name", help="Naziv kanala u head-end-u (podrazumevano iz naslova videa)")
     parser.add_argument("--channel-id", help="Eksplicitni ID kanala (npr. ch5; dozvoljeno [A-Za-z0-9_-])")
     parser.add_argument("--number", type=int, help="Broj kanala za izbor na daljinskom (>= 1)")
-    parser.add_argument("--res", type=int, choices=[720, 1080], default=None,
-                        help="Ciljna rezolucija (720 ili 1080, podrazumevano 1080)")
     parser.add_argument("--output-dir", help="Ciljni media direktorijum (podrazumevano iz headend_config.json / env)")
     parser.add_argument("--channels-file", help="Putanja do headend/channels.json")
     parser.add_argument("--headend-url", help="URL head-end servera (podrazumevano iz konfiguracije)")
@@ -515,16 +517,10 @@ def run(argv: list[str]) -> dict:
                 entered_name = input("Naziv kanala [iz naslova videa]: ").strip()
                 if entered_name:
                     args.name = entered_name
-            if args.res is None:
-                res_raw = input("Ciljna rezolucija (720 ili 1080) [1080]: ").strip() or "1080"
-                if res_raw not in {"720", "1080"}:
-                    raise YtDlError("Podržane rezolucije su 720 ili 1080.", exit_code=2, code="INVALID_RES")
-                args.res = int(res_raw)
         else:
             raise YtDlError("Nedostaje obavezni argument --url.", exit_code=2, code="MISSING_URL")
 
-    res = int(args.res or 1080)
-    target_w, target_h = (1280, 720) if res == 720 else (1920, 1080)
+    target_w, target_h = TARGET_W, TARGET_H
 
     try:
         import yt_dlp  # noqa: PLC0415
@@ -567,8 +563,8 @@ def run(argv: list[str]) -> dict:
     tmp_dir = Path(tempfile.mkdtemp(prefix="o03_yt_"))
     staging_dir: Path | None = None
     try:
-        log(f"Preuzimam video ({res}p max) u privremeni folder...", quiet=quiet)
-        raw_file, yt_info = download_source(yt_dlp, url, res, tmp_dir, quiet=quiet)
+        log(f"Preuzimam video ({target_h}p max) u privremeni folder...", quiet=quiet)
+        raw_file, yt_info = download_source(yt_dlp, url, target_h, tmp_dir, quiet=quiet)
 
         video_id = str(yt_info.get("id") or "")
         raw_title = str(yt_info.get("title") or channel_id)

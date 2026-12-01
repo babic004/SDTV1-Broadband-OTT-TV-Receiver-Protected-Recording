@@ -115,7 +115,6 @@ def main() -> int:
             p_ok = run_yt(
                 "--url", f"http://127.0.0.1:{http_port}/demo.mp4",
                 "--name", "Škola & TV!",
-                "--res", "720",
                 "--output-dir", str(media_dir),
                 "--channels-file", str(ch_file),
                 "--no-reload", "--json",
@@ -130,12 +129,12 @@ def main() -> int:
             v = next(s for s in streams if s["codec_name"] == "h264")
             a = next(s for s in streams if s["codec_name"] == "aac")
             check(
-                "Uspešno skidanje, bezbedno ime i DASH profil (h264/yuv420p + aac 48k stereo)",
+                "Uspešno skidanje, bezbedno ime i fiksni DASH profil (1920x1080, h264/yuv420p + aac 48k stereo)",
                 p_ok.returncode == 0
                 and res["ok"] is True
                 and res["channel_id"] == "ch1"
                 and bool(re.fullmatch(r"[A-Za-z0-9_-]+\.mp4", mp4_path.name))
-                and v["pix_fmt"] == "yuv420p" and v["width"] == 1280 and v["height"] == 720
+                and v["pix_fmt"] == "yuv420p" and v["width"] == 1920 and v["height"] == 1080
                 and int(a["sample_rate"]) == 48000 and int(a["channels"]) == 2
                 and (Path(res["media_dir"]) / "init-video.mp4").exists()
                 and (Path(res["media_dir"]) / "video" / "00000.m4s").exists(),
@@ -169,7 +168,6 @@ def main() -> int:
                         "--channel-id", "yt_test_tmp",
                         "--number", "99",
                         "--name", "YT Test",
-                        "--res", "720",
                         "--json",
                     )
                     live_res = json.loads(p_live.stdout)

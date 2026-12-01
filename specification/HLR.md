@@ -3,7 +3,7 @@
 **Dokument:** Zahtevi visokog nivoa (*High-Level Requirements — HLR*)  
 **Oznaka projekta:** O03 | **Grupa:** G7 (Grupa 7)  
 **Članovi tima:** Obradović Duško (RA 40/2023), Stevanović Siniša (RA 58/2023), Babić Nikola (RA 94/2023)  
-**Datum:** 30.11.2026. | **Verzija:** 3.1
+**Datum:** 01.12.2026. | **Verzija:** 3.2
 
 ---
 
@@ -29,7 +29,7 @@ Svaki zahtev opisan je kroz kolone: **HLR ID**, **Naslov**, **Opis**, **Priorite
 | HLR ID | Naslov | Opis | Prioritet | Sledljivost |
 | :--- | :--- | :--- | :--- | :--- |
 | **HLR-01** | Prijava i odjava korisnika | Sistem treba da omogući prijavljivanje korisnika sopstvenim nalogom pri prvom korišćenju, automatsko prepoznavanje pri ponovnom pokretanju uređaja i bezbednu odjavu iz menija sa podešavanjima, radi sprečavanja slučajne odjave i zaštite pristupa programu i snimcima. | Obavezno | `US-01`, `US-14`, `UC-01`, `UC-08` |
-| **HLR-02** | Gledanje TV programa i pregled vodiča | Sistem treba da omogući gledanje programa uživo, promenu kanala listanjem, unosom broja ili izborom iz liste, pregled informacija o emisijama i elektronskog programskog vodiča (EPG), kao i podešavanje jačine ili utišavanje zvuka. | Obavezno | `US-01`, `US-02`, `US-03`, `US-04`, `US-05`, `US-06`, `US-07`, `UC-01`, `UC-02`, `UC-03` |
+| **HLR-02** | Gledanje TV programa i pregled vodiča | Sistem treba da omogući gledanje programa uživo, promenu kanala listanjem, unosom broja ili izborom iz liste, pregled informacija o emisijama i elektronskog programskog vodiča (EPG), kao i podešavanje jačine ili utišavanje zvuka. | Obavezno | `US-01`, `US-02`, `US-03`, `US-04`, `US-05`, `US-06`, `US-07`, `US-21`, `UC-01`, `UC-02`, `UC-03`, `UC-09` |
 | **HLR-03** | Snimanje programa uživo | Sistem treba da omogući početak snimanja bez prekida gledanja ili promene kanala, pauziranje, nastavljanje i zaustavljanje snimanja, kao i izmenu naziva i lokacije snimka na uređaju. Snimak treba da ostane sačuvan pri prekidu napajanja, nedostatku prostora ili odjavi korisnika. | Obavezno | `US-08`, `US-09`, `US-10`, `UC-02`, `UC-04`, `UC-08` |
 | **HLR-04** | Pregled, reprodukcija i brisanje snimaka | Sistem treba da omogući korisniku pregled svojih snimaka i reprodukciju sa brzim premotavanjem i prikazom kadrova bez internet veze. Reprodukcija se blokira ako podaci o zaštiti nedostaju ili nisu ispravni, a trajno brisanje snimka zahteva potvrdu. | Obavezno | `US-11`, `US-12`, `US-13`, `US-15`, `US-16`, `UC-01`, `UC-06`, `UC-07` |
 | **HLR-05** | Kopiranje i skraćivanje snimaka | Sistem treba da omogući korisniku kopiranje zaštićenog snimka na drugu lokaciju unutar uređaja i uklanjanje suvišnih delova sa početka ili kraja snimka, uz očuvanje zaštite snimka. | Proširenje | `US-17`, `US-18`, `UC-06`, `UC-07` |
@@ -42,7 +42,7 @@ Svaki zahtev opisan je kroz kolone: **HLR ID**, **Naslov**, **Opis**, **Priorite
 | HLR ID | Naslov | Opis | Prioritet | Sledljivost |
 | :--- | :--- | :--- | :--- | :--- |
 | **HLR-07** | Upravljanje tastaturom i prikaz na uređaju | Sistem treba da prima komande korisnika preko tastature koja služi kao daljinski upravljač, uključujući povratak za jedan korak, i da prikazuje sliku, menije i obaveštenja na povezanom ekranu ili TV-u uz reprodukciju zvuka na zvučnicima uređaja. | Obavezno | `US-01`–`US-20`, `UC-01`–`UC-08` |
-| **HLR-08** | TV servisi i lokalno skladištenje | Sistem treba da preuzima kanale, liste kanala, programske vodiče i potvrde prava pristupa preko interneta od spoljnih TV servisa, uz obaveštenje korisnika pri prekidu veze ili signala. Snimci, podešavanja i podaci o pristupu čuvaju se u internoj memoriji uređaja. | Obavezno | `US-01`, `US-04`, `US-05`, `US-07`, `US-08`, `US-10`, `US-13`, `US-17`, `US-19`, `US-20`, `UC-01`, `UC-02`, `UC-04`, `UC-05`, `UC-06`, `UC-07`, `UC-08` |
+| **HLR-08** | TV servisi i lokalno skladištenje | Sistem treba da preuzima kanale, liste kanala, programske vodiče i potvrde prava pristupa preko interneta od spoljnih TV servisa, uz obaveštenje korisnika pri prekidu veze ili signala. Snimci, podešavanja i podaci o pristupu čuvaju se u internoj memoriji uređaja. | Obavezno | `US-01`, `US-04`, `US-05`, `US-07`, `US-08`, `US-10`, `US-13`, `US-17`, `US-19`, `US-20`, `US-21`, `UC-01`, `UC-02`, `UC-04`, `UC-05`, `UC-06`, `UC-07`, `UC-08`, `UC-09` |
 
 ---
 
