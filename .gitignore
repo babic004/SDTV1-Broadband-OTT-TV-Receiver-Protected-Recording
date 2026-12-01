@@ -1,1 +1,13 @@
-.obsidian
+# Prevedeni middleware
+build/
+
+# Pripremljeni mediji (velik obim, prave se skriptom scripts/prepare_media.py)
+headend/media/
+headend/__pycache__/
+__pycache__/
+
+# Zavisnosti E2E testa (npm install u tests/e2e)
+tests/e2e/node_modules/
+
+# Lokalne tajne i podešavanja
+.env

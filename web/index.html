@@ -1,0 +1,23 @@
+<!doctype html>
+<html lang="sr-Latn">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>O03 — Broadband OTT TV prijemnik</title>
+  <link rel="stylesheet" href="css/app.css">
+</head>
+<body>
+  <!-- Video sloj (ispod) i OSD sloj (iznad) — GPU ih komponuje u jednu sliku (Pred. 2, DF-1). -->
+  <div id="app">
+    <video id="video" autoplay></video>
+    <div id="osd">
+      <div id="no-signal" class="hidden">No Signal</div>
+      <div id="rec-indicator" class="hidden"></div>
+      <div id="screens"></div>
+      <div id="toast" class="hidden"></div>
+    </div>
+  </div>
+  <script src="vendor/shaka-player.compiled.js"></script>
+  <script type="module" src="js/main.js"></script>
+</body>
+</html>

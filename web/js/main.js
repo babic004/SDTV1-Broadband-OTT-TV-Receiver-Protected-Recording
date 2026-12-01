@@ -1,0 +1,197 @@
+// Ulazna tačka Web UI-ja: povezuje Model (REST+SSE), Player (Shaka) i Router (tastatura) — ST-1.
+import { Model } from './model.js';
+import { Player } from './player.js';
+import { Router } from './router.js';
+import { toast } from './ui.js';
+import { LoginScreen } from './screens/login.js';
+import { LiveScreen } from './screens/live.js';
+import { PlaybackScreen } from './screens/playback.js';
+import { SaveDialog, ReminderDialog } from './screens/dialogs.js';
+import { RecordingsScreen } from './screens/recordings.js';
+
+class App {
+  constructor() {
+    this.model = new Model();
+    this.player = new Player(document.getElementById('video'));
+    this.router = new Router(document.getElementById('screens'));
+    this.state = {
+      user: null,
+      channels: [],
+      currentIndex: 0,
+      liveManifest: null,
+      lastZapRequest: -1,
+      noSignal: false,
+      sessionInvalid: false,
+      settings: {},
+      rec: { state: 'idle' },
+    };
+    this.live = null;   // LiveScreen (osnovni ekran posle prijave)
+  }
+
+  async start() {
+    this.registerEvents();
+    this.model.connectEvents();
+    try {
+      const session = await this.model.session();
+      if (session.logged_in) await this.enterLive(session);
+      else this.showLogin();
+    } catch (e) {
+      toast('Middleware nije dostupan', true, 5000);
+    }
+  }
+
+  // ---------------------------------------------------------------- prijava i Live
+  showLogin(message) {
+    this.player.unload();
+    this.setNoSignal(false);
+    this.live = null;
+    this.state.user = null;
+    this.router.setBase(new LoginScreen(this, message));
+  }
+
+  async enterLive(session) {
+    this.state.user = session.user;
+    this.state.sessionInvalid = !!session.session_invalid;
+    this.state.settings = await this.model.settings();
+    this.applySettings(this.state.settings);
+    const list = await this.model.channels();
+    this.state.channels = list.channels || [];
+    this.live = new LiveScreen(this);
+    this.router.setBase(this.live);
+    this.refreshRecordingStatus();
+    for (const missed of session.missed_schedules || []) toast(missed.message, true, 6000);
+
+    if (this.state.sessionInvalid) {           // REQ-02: odbijen sačuvan token
+      this.live.showBlockingMessage('Neispravni login podaci');
+      return;
+    }
+    if (!this.state.channels.length || !session.online) {
+      this.setNoSignal(true);                  // nema mreže: Live "No Signal", snimci rade offline
+      if (!this.state.channels.length) return;
+    }
+    const last = this.state.settings.last_channel;
+    const index = Math.max(0, this.state.channels.findIndex((c) => c.channel_id === last));
+    this.zapTo(index);
+  }
+
+  // Zap (posle debounce-a koji radi LiveScreen). Stariji odgovori se odbacuju preko request_id (Q-46).
+  zapTo(index) {
+    if (!this.state.channels.length) return;
+    const count = this.state.channels.length;
+    this.state.currentIndex = ((index % count) + count) % count;
+    const channel = this.state.channels[this.state.currentIndex];
+    const requestId = this.model.nextRequestId();
+    this.state.lastZapRequest = requestId;
+    this.model.zap(channel.channel_id, requestId).catch((e) => toast(e.message, true));
+    if (this.live) this.live.onChannelChanged(channel);
+  }
+
+  currentChannel() { return this.state.channels[this.state.currentIndex]; }
+
+  setNoSignal(on) {
+    this.state.noSignal = on;
+    const inPlayback = this.router.contains(PlaybackScreen);
+    document.getElementById('no-signal').classList.toggle('hidden', !on || inPlayback || !this.live);
+  }
+
+  // Vraća Live sliku posle reprodukcije snimka.
+  resumeLive() {
+    if (this.state.liveManifest && !this.state.noSignal) this.player.load(this.state.liveManifest);
+    this.setNoSignal(this.state.noSignal);
+  }
+
+  // ---------------------------------------------------------------- podešavanja (Settings → Video/Audio)
+  applySettings(s) {
+    const video = s.video || {};
+    document.getElementById('video').style.filter =
+      `brightness(${(video.brightness || 100) / 100}) contrast(${(video.contrast || 100) / 100})`;
+    const scale = { mali: 0.85, srednji: 1, veliki: 1.25 }[video.font_size] || 1;
+    document.documentElement.style.setProperty('--font-scale', scale);
+    const app = document.getElementById('app');
+    if (video.resolution === '1280x720') {
+      app.style.width = '1280px'; app.style.height = '720px';
+    } else {
+      app.style.width = ''; app.style.height = '';
+    }
+    this.player.setVolume(s.volume ?? 50, !!s.muted);
+    if ((s.audio || {}).profile === 'mono' || this.player.audioCtx) this.player.setMono((s.audio || {}).profile === 'mono');
+  }
+
+  async saveSettings(changes) {
+    try {
+      this.state.settings = await this.model.saveSettings(changes);
+      this.applySettings(this.state.settings);
+    } catch (e) {
+      toast(e.message, true);
+    }
+  }
+
+  // ---------------------------------------------------------------- snimanje
+  async refreshRecordingStatus() {
+    try {
+      const status = await this.model.status();
+      this.setRecIndicator(status.recording.state);
+    } catch (e) { /* ignoriši */ }
+  }
+
+  setRecIndicator(state) {
+    this.state.rec.state = state;
+    const node = document.getElementById('rec-indicator');
+    node.className = '';
+    if (state === 'recording' || state === 'no_signal') {
+      node.textContent = '● REC';
+      node.classList.add('recording');
+    } else if (state === 'paused') {
+      node.textContent = '⏸ PAUZA';
+      node.classList.add('paused');
+    } else {
+      node.classList.add('hidden');
+    }
+  }
+
+  // ---------------------------------------------------------------- SSE događaji
+  registerEvents() {
+    const m = this.model;
+    m.on('ZAP_READY', (d) => {
+      if (d.request_id !== 0 && d.request_id !== this.state.lastZapRequest) return;   // zastareo odgovor
+      if (d.request_id === 0) {                                                       // sistemski zap (zakazano)
+        const i = this.state.channels.findIndex((c) => c.channel_id === d.channel_id);
+        if (i >= 0) this.state.currentIndex = i;
+        if (this.live) this.live.onChannelChanged(this.currentChannel());
+      }
+      this.state.liveManifest = d.manifest;
+      this.setNoSignal(false);
+      if (!this.router.contains(PlaybackScreen)) this.player.load(d.manifest);
+    });
+    m.on('SIGNAL_LOST', () => this.setNoSignal(true));
+    m.on('SIGNAL_RESTORED', (d) => {
+      this.state.liveManifest = d.manifest || this.state.liveManifest;
+      this.setNoSignal(false);
+      if (!this.router.contains(PlaybackScreen)) this.player.load(this.state.liveManifest);   // uvek live (Q-108)
+    });
+    m.on('REC_STATUS', (d) => {
+      this.setRecIndicator(d.state);
+      if (d.state === 'stopped') {
+        if (d.reason === 'user') this.router.push(new SaveDialog(this, d));
+        else if (d.reason === 'disk_low') toast('Nema dovoljno prostora — snimanje je zaustavljeno', true, 4000);
+        else if (d.reason === 'schedule_end') toast(`Zakazano snimanje završeno: ${d.name}`);
+      }
+    });
+    m.on('REC_DISK_LOW', () => toast('Slobodan prostor je ispod 500 MB', true, 4000));
+    m.on('KEY_ERROR', (d) => {
+      const playback = this.router.stack.find((s) => s instanceof PlaybackScreen);
+      if (playback) playback.showKeyError(d);
+    });
+    m.on('OP_DONE', (d) => {
+      if (d.op === 'cut') toast(`Snimak je skraćen — novo trajanje ${d.new_duration_s} s`);
+      else toast('Kopiranje je završeno');
+      this.router.stack.forEach((s) => s instanceof RecordingsScreen && s.reload());
+    });
+    m.on('OP_FAILED', (d) => toast(d.message || 'Operacija nije uspela', true, 4000));
+    m.on('SCHEDULE_REMINDER', (d) => this.router.push(new ReminderDialog(this, d)));
+  }
+}
+
+const app = new App();
+window.o03 = app;          // za debug iz DevTools konzole
+app.start();

@@ -1,185 +1,102 @@
-# Assumptions – O03 Broadband OTT TV prijemnik
-
-**Projekat:** O03 – Broadband OTT TV prijemnik: zaštićeno snimanje  
-**Grupa:** G7  
-**Verzija dokumenta:** 1.1  
-**Datum ažuriranja:** 30.11.2026.
-
----
-
-## 1. Svrha dokumenta
-
-Ovaj dokument sadrži pretpostavke koje se koriste kao polazna osnova tokom specifikacije, projektovanja, implementacije i testiranja sistema.
-
-Pretpostavke predstavljaju okolnosti, ponašanja eksternih sistema ili tehnička ograničenja koja je tim prihvatio kao osnovu za rad. Njihovo prihvatanje ne znači nužno da je njihova dostupnost ili ispravnost već praktično potvrđena.
-
-Pretpostavke ne zamenjuju formalne funkcionalne, nefunkcionalne i tehničke zahteve. Kada se neka pretpostavka potvrdi kroz dokumentaciju, testiranje ili odluku tima, odgovarajuće informacije treba preneti u relevantnu specifikaciju, arhitektonsku odluku ili dokumentaciju interfejsa.
-
-## ASM-001 – Dostupnost OTT Middleware i testne serverske infrastrukture
-
-**Opis:**
-
-Pretpostavlja se da će tokom razvoja i demonstracije biti dostupan OTT Middleware REST servis i odgovarajući medijski server za isporuku testnih televizijskih tokova.
-
-Ukoliko zvanični serverski servisi nisu dostupni u laboratorijskom okruženju, biće obezbeđeni lokalni simulirani servisi koji implementiraju potreban ugovor interfejsa.
-
-**Obuhvaćene funkcionalnosti:**
-
-- Autentifikacija korisnika.
-- Validacija korisničke sesije.
-- Dobavljanje liste kanala.
-- Dobavljanje EPG podataka.
-- Dobavljanje ključeva za izabrane kanale.
-- Isporuka lokalnih testnih medijskih tokova.
-
-**Posledica ako pretpostavka nije ispunjena:**
-
-Potrebno je implementirati odgovarajuće testne serverske servise ili prilagoditi integraciono okruženje.
-
-**Način provere:**
-
-Potvrditi dostupnost laboratorijskih servisa ili demonstrirati rad lokalnih simuliranih servisa.
-
-**Izvor:** AI_CONTEXT_G7.md – pregled projekta i otvoreno pitanje OQ-03; TR-SW.md – odeljci 3 i 4.
-
----
-
-## ASM-002 – Dostupnost očekivanih funkcionalnosti OTT Middleware API-ja
-
-**Opis:**
-
-Pretpostavlja se da OTT Middleware servis podržava operacije potrebne za rad prijemnika:
-
-- Prijavu korisnika i dobijanje determinističkog tokena.
-- Validaciju postojeće sesije.
-- Odjavu korisnika.
-- Dobavljanje liste dostupnih servisa.
-- Dobavljanje EPG podataka.
-- Dobavljanje trenutno važećeg ključa određenog kanala.
-
-Pretpostavlja se da su odgovori servisa dostupni u strukturiranom formatu pogodnom za obradu u lokalnom middleware-u.
-
-Tačni URL-ovi, JSON strukture, HTTP statusi i detalji komunikacionog protokola moraju biti potvrđeni kroz dokumentaciju ili implementaciju testnog servisa. Njihove konkretne vrednosti ne treba izmišljati niti smatrati potvrđenim dok ne budu proverene.
-
-**Posledica ako pretpostavka nije ispunjena:**
-
-Potrebno je prilagoditi lokalni klijentski interfejs i uskladiti funkcionalne zahteve sa stvarnim mogućnostima servera.
-
-**Način provere:**
-
-Integracionim testovima proveriti sve potrebne operacije i njihove uspešne i neuspešne odgovore.
-
-**Izvor:** FR.md – REQ-01–REQ-05; HLR.md – zahtevi za autentifikaciju, sesiju, servise, EPG i ključeve; TR-SW.md – odeljak 3.1.
-
----
-
-## ASM-003 – Kontrolisana simulacija periodične rotacije ključeva
-
-**Opis:**
-
-Pretpostavlja se da testni medijski server može da simulira periodičnu promenu ključa po kanalu i da uz odgovarajuće medijske segmente dostavlja informaciju o identifikatoru ključa (`key_id`).
-
-Za potrebe demonstracije pretpostavlja se da se rotacija može kontrolisati ili ponovljivo izazvati, tako da je moguće proveriti:
-
-- Preuzimanje novog ključa.
-- Ažuriranje tabele ključeva tokom snimanja.
-- Nastavak Live TV reprodukcije nakon promene ključa.
-- Reprodukciju snimka koji sadrži segmente šifrovane različitim ključevima.
-
-Tačan vremenski interval rotacije ključeva nije unapred određen ovim dokumentom i treba ga definisati u konfiguraciji testnog okruženja.
-
-**Posledica ako pretpostavka nije ispunjena:**
-
-Neće biti moguće ponovljivo demonstrirati i proveriti ponašanje sistema pri rotaciji ključeva bez dodatne serverske simulacije.
-
-**Način provere:**
-
-Demonstrirati najmanje dve uzastopne vrednosti `key_id` i uspešnu reprodukciju odgovarajućih segmenata.
-
-**Izvor:** AI_CONTEXT_G7.md – odluke o rotaciji ključeva i otvoreno pitanje OQ-02; FR.md – REQ-04 i zahtevi za tabelu ključeva; TR-SW.md – odeljak 3.2.
-
----
-
-## ASM-004 – Šifrovanje javnih i nešifrovanih izvora prilikom snimanja
-
-**Opis:**
-
-Pretpostavlja se da, ukoliko korisnik pokrene zaštićeno snimanje nad javnim/nešifrovanim televizijskim kanalom, sistem primenjuje lokalno šifrovanje sadržaja pre njegovog upisa na interno skladište.
-
-Time se obezbeđuje da svi snimci nastali kroz funkcionalnost zaštićenog snimanja budu sačuvani u zaštićenom obliku, nezavisno od toga da li je ulazni Live TV stream već šifrovan.
-
-Ovo ponašanje je odvojeno od Live TV reprodukcije javnih/nešifrovanih kanala, za koje je predviđen `pass-through` režim bez pozivanja dekripcije ulaznog toka.
-
-**Posledica:**
-
-Snimak javnog/nešifrovanog kanala mora biti zaštićen pre čuvanja, a njegova kasnija reprodukcija mora koristiti isti kontrolisani postupak pristupa i dešifrovanja kao i drugi zaštićeni snimci.
-
-**Način provere:**
-
-Pokrenuti snimanje javnog nešifrovanog kanala i proveriti da li je rezultat sačuvan u zaštićenom obliku i da li je moguća reprodukcija putem predviđene funkcije za dešifrovanje.
-
-**Izvor:** AI_CONTEXT_G7.md – specifični deo zadatka O03; FR.md – REQ-05 i zahtevi za snimanje; TR-SW.md – odeljci 3.1 i 3.2.
-
----
-
-## ASM-005 – Jedinstvena ulazna rezolucija kanala i skaliranje pri prikazu
-
-**Opis:**
-
-Pretpostavlja se da će svi televizijski kanali odnosno streamovi koji se koriste u okviru projekta i demonstracije biti isporučivani u istoj, unapred definisanoj ulaznoj video rezoluciji. Na primer, ako tim za testno okruženje izabere Full HD, svi kanali/streamovi u obuhvatu demonstracije koristiće ulaznu rezoluciju 1920 × 1080.
-
-Korisniku je omogućeno da kroz podešavanja izabere željenu rezoluciju prikaza na ekranu. Izbor rezolucije prikaza ne menja izvornu rezoluciju, bitrate niti sam sadržaj dolaznog OTT stream-a.
-
-Prilikom prikazivanja, uređaj automatski skalira dekodiranu video sliku kako bi je prilagodio izabranoj rezoluciji odnosno dimenzijama prikaznog prostora. Ova operacija predstavlja skaliranje pri prikazu, a ne ponovno kodiranje ili transkodiranje izvornog stream-a.
-
-Svi lokalni testni kanali pripremaju se sa istom ulaznom rezolucijom. Ostali parametri potrebni za kontinuitet snimanja pri promeni kanala, kao što su kodek, framerate, audio profil, vremenske oznake i struktura segmenata, usaglašavaju se prema tehničkoj specifikaciji i konfiguraciji testnih tokova.
-
-**Posledica:**
-
-Promena kanala tokom aktivnog snimanja ne zahteva obradu razlika u ulaznoj rezoluciji između kanala, jer svi kanali/streamovi u obuhvatu projekta koriste istu ulaznu rezoluciju.
-
-Promena rezolucije prikaza ne menja format ni kvalitet izvornog snimljenog sadržaja.
-
-**Način provere:**
-
-1. Pomoću `ffprobe` proveriti ulaznu rezoluciju svih testnih kanala/streamova.
-2. Izabrati različite vrednosti rezolucije prikaza u podešavanjima aplikacije.
-3. Proveriti da se video slika pravilno skalira i prilagođava izabranom prikazu.
-4. Proveriti da promena rezolucije prikaza ne menja ulazne parametre stream-a.
-5. Promeniti kanal tokom aktivnog snimanja i proveriti kontinuitet reprodukcije snimljenog sadržaja.
-
-**Izvor:** AI_CONTEXT_G7.md – odeljak 2.2 i otvoreno pitanje OQ-05; FR.md – REQ-23 i REQ-40; HLR.md – HLR-41; TR-SW.md – odeljak 3.1.
-
----
-
-## ASM-006 – Simulacija zaštićenog sistemskog dela memorije
-
-**Opis:**
-
-Pretpostavlja se da će se za potrebe projekta zaštićeni sistemski deo memorije simulirati pomoću posebnog, izolovanog direktorijuma na lokalnom Linux fajl sistemu.
-
-U tom direktorijumu čuvaju se JSON tabele ključeva povezane sa snimljenim sadržajem.
-
-Pristup tabelama ključeva ostvaruje se isključivo preko predviđene sistemske funkcije za dešifrovanje. Web korisnički interfejs nema direktan pristup tim fajlovima niti neposredno upravlja ključevima.
-
-Ova simulacija predstavlja model logičke izolacije i kontrole pristupa u okviru projektne aplikacije. Ne predstavlja implementaciju hardverskog bezbednosnog modula, fizički zaštićene memorije ili produkcionog DRM sistema.
-
-**Posledica:**
-
-Bezbednosna svojstva demonstracije ograničena su na implementiranu softversku kontrolu pristupa u okviru Linux aplikacije i jasno definisanu granicu između Web UI-ja i sistemske funkcije za dešifrovanje.
-
-**Način provere:**
-
-Proveriti da Web UI ne može direktno pristupati tabelama ključeva i da se operacije čitanja i dešifrovanja obavljaju preko predviđene sistemske funkcije.
-
-**Izvor:** AI_CONTEXT_G7.md – odeljak 2.1; TR-SW.md – odeljci 3.2, 4 i 6.
-
----
-
-## 2. Napomena o održavanju pretpostavki
-
-1. Prihvaćena pretpostavka ne predstavlja automatski dokaz da je odgovarajuća funkcionalnost implementirana ili verifikovana.
-2. Kada se pretpostavka proveri, rezultat provere treba zabeležiti u odgovarajućoj tehničkoj dokumentaciji ili izveštaju o verifikaciji.
-3. Ako pretpostavka postane potvrđeni tehnički uslov sistema, potrebno je razmotriti da li je treba preneti u `FR.md`, `HLR.md`, `TR-SW.md` ili arhitektonski dokument.
-4. Ako se pokaže da pretpostavka nije tačna, tim mora da proceni uticaj na zahteve, arhitekturu, implementaciju i testove.
-5. Promena pretpostavke ne sme se sprovoditi tako što se tiho menjaju povezani zahtevi; promene moraju biti evidentirane i usaglašene sa timom.
+# Pretpostavke projekta O03
+
+| Stavka | Vrednost |
+| :--- | :--- |
+| Projekat | O03 — Broadband OTT TV prijemnik: zaštićeno snimanje (Grupa 7) |
+| Datum | 30.11.2026 |
+| Odnosi se na | Prvu radnu verziju koda (`headend/`, `middleware/`, `web/`, `scripts/`, `tests/`) |
+| Status | Pretpostavke koje je napravio implementator **bez pitanja timu** — treba ih pregledati i potvrditi ili promeniti |
+
+Odluke koje je tim već doneo nalaze se u `open-questions.md`, `interfaces.md` (Sek. 8 i 9) i `architecture_design.md` (AD-01..AD-08) i ovde se ne ponavljaju. Ovaj dokument sadrži samo ono što je **dodatno pretpostavljeno** tokom pisanja koda. Oznaka **[!]** znači da je pretpostavka važna za demo ili odbranu i da je treba proveriti prvu.
+
+## 1. Okruženje i pokretanje
+
+| # | Pretpostavka | Gde u kodu |
+| :--- | :--- | :--- |
+| A-01 | Razvoj i testiranje su rađeni na Ubuntu **26.04** (GCC 15). Prevođenje na Ubuntu 24.04 (GCC 13) **nije proveravano**; kod koristi samo C++17 i apt pakete (`libcpp-httplib-dev`, `libcurl4-openssl-dev`, `nlohmann-json3-dev`, `libgtest-dev`, `libssl-dev`). **[!]** | `middleware/CMakeLists.txt` |
+| A-02 | Pregledač je instalirani **Google Chrome** (`/usr/bin/google-chrome`); `run_demo.sh` pada na `chromium` ako Chrome ne postoji. Chrome se pokreće sa **odvojenim profilom** (`~/.local/share/o03-receiver/run/chrome-profile`) da ne dira lični profil. | `scripts/run_demo.sh` |
+| A-03 | Shaka Player **5.3.6** je smešten lokalno u `web/vendor/` (bez CDN-a), tako da UI radi i bez interneta. | `web/vendor/` |
+| A-04 | Logovi servisa idu u `~/.local/share/o03-receiver/logs/headend.log` i `middleware.log` (stdout). | `scripts/run_demo.sh` |
+| A-05 | `run_demo.sh` pri prvom pokretanju sam priprema medije, pravi SIGNAL LOST segment i prevodi middleware ako je izvorni kod noviji od binarnog fajla. | `scripts/run_demo.sh` |
+
+## 2. Head-end (simulacija)
+
+| # | Pretpostavka | Gde u kodu |
+| :--- | :--- | :--- |
+| A-10 | Head-end je napisan u **Python-u, samo standardna biblioteka** (`ThreadingHTTPServer`), bez dodatnih paketa. Za razvoj i demo koristi se lokalni simulirani servis kada zvanični OTT Middleware ili laboratorijski server nisu dostupni; to ne potvrđuje da stvarni servis ima identičan API. | `headend/headend.py` |
+| A-11 | Mediji se pripremaju **unapred** (`scripts/prepare_media.py`): iz svakog HLS izvora se uzima najbolja varijanta ≤ 1080p, a zatim se transkodira u 1920×1080, 25 fps, H.264 Main i AAC-LC 48 kHz stereo, uz segmente od 2 s. Ulazni izvori ne moraju imati istu rezoluciju, jer se svi transkodiraju u zajednički izlazni profil. Dužina petlje se razlikuje po kanalu, a maksimum je 180 s (CH1 100 s, CH2 60 s, CH3 180 s, CH4 140 s). Izvori niže rezolucije od 1080p se **uvećavaju** (upscale) — ovo je odgovor na Q-79. **[!]** | `scripts/prepare_media.py` |
+| A-12 | Live se simulira **beskonačnom petljom** pripremljenih segmenata: segment `n` = fajl `n mod N`, uz pomeren `tfdt`. Svi kanali počinju u trenutku pokretanja head-end-a (`availabilityStartTime`). | `headend/headend.py` |
+| A-13 | Head-end drži prozor od **30 segmenata** (60 s). Zahtevi izvan prozora `[ivica − 30, ivica]` dobijaju `404`. | `headend/headend_config.json` |
+| A-14 | Rotacija ključa je podesiva preko `rotation_segments`; demo koristi **8 segmenata (16 s)**: `key_id = n // 8 + 1`. To omogućava ponovljivu proveru promene ključa u testovima. „Trenutni” ključ je ključ segmenta koji klijent sada gleda (ivica − 3), a „budući” je sledeći. | `headend/headend.py`, `headend/headend_config.json` |
+| A-15 | XOR-128 pokriva **sve bajtove segmenta** (uključujući `styp`/`moof`). Ključ kreće ispočetka na bajtu 0 svakog segmenta. Init segmenti (`init-*.mp4`) se **ne kriptuju**. | `headend/headend.py` |
+| A-16 | EPG se generiše deterministički: blokovi od 15 min za 24 h, sa izmišljenim naslovima (Vesti, Film, Kviz …) koji su različito raspoređeni po kanalu. | `headend/headend.py`, `headend_config.json` |
+| A-17 | Korisnici head-end-a su `user_a / pass_a` i `user_b / pass_b` (`headend/users.json`). Novi korisnik se dodaje sa `headend/add_user.py`. Token je deterministički HMAC-SHA256 (Q-12). | `headend/users.json` |
+| A-18 | Simulacije su admin rute bez autentifikacije, dostupne samo na `127.0.0.1`: `POST /admin/corrupt-key` (pogrešan **i** trenutni i budući ključ), `POST /admin/outage` (svi zahtevi → `503`) i `GET /admin/status`. | `headend/headend.py` |
+| A-19 | Lokalni head-end implementira testni API za prijavu, listu kanala, EPG, ključeve i DASH medije. Strukture zahteva i odgovora opisane su lokalnim interfejsom; ne pretpostavlja se da ih zvanični OTT servis koristi bez prilagođavanja. Integracija sa stvarnim servisom zahteva potvrdu njegovog ugovora i odgovarajuće integracione testove. | `headend/headend.py`, `specification/interfaces.md` |
+
+## 3. Middleware (C++)
+
+| # | Pretpostavka | Gde u kodu |
+| :--- | :--- | :--- |
+| A-20 | Postoji **jedan proces** sa dva HTTP servera: `8090` (Web UI, REST, SSE) i `8091` (lokalni DASH za Shaka). Oba slušaju samo na `127.0.0.1`. | `main.cpp` |
+| A-21 | Svaki zap otvara **novu sesiju** sa sopstvenom niti; stara sesija se gasi. Ključevi se ne keširaju između zapova (odluka tima). | `mw/live_receiver.cpp` |
+| A-22 | Segmenti se dekriptuju **na zahtev pregledača**, uz keš poslednjih 40 segmenata. Kada segment još nije stigao, MW ga čeka najviše 1,5 s, a zatim ga sam preuzima. | `mw/live_receiver.cpp` |
+| A-23 | Pogrešan ključ se prepoznaje po potpisu: posle dekripcije segment mora početi sa `styp`/`moof`, a sadržati `mdat`. Ako ne prođe, MW traži nov par ključeva svakih 2 s. Kada **poslednji** pristigli segment ponovo prođe proveru, Live se nastavlja od ivice (Q-108). | `mw/live_receiver.cpp`, `util/mp4.cpp` |
+| A-24 | „No Signal” zbog mreže se javlja posle **5 s** bez uspešnog segmenta (`signal_lost_after`), sa ponovnim pokušajem na 500 ms. | `config/receiver.json` |
+| A-25 | Podešavanja (jačina zvuka, video, audio, podrazumevana lokacija, poslednji kanal) su **zajednička za uređaj**, a ne po korisniku. **[!]** | `mw/setup.cpp` |
+| A-26 | Pri odjavi tokom snimanja, snimanje se **zaustavlja i čuva** pod podrazumevanim nazivom, bez dijaloga. Pre odjave UI prikazuje potvrdu sa tom informacijom. | `mw/receiver.cpp`, `web/js/screens/settings.js` |
+| A-27 | Kada head-end nije dostupan pri pokretanju, korisnik ostaje prijavljen sa sačuvanim tokenom, a Live prikazuje „No Signal”. Snimci se mogu gledati offline. | `mw/receiver.cpp` |
+
+## 4. Snimanje i zaštita (PVR)
+
+| # | Pretpostavka | Gde u kodu |
+| :--- | :--- | :--- |
+| A-30 | Snimak je **direktorijum** `data_root/<lokacija>/<naziv>/`. Sadrži `recording.json` (metapodaci, periodi) i `pNNN/{init-video.mp4, init-audio.mp4, video/NNNNNN.m4s, audio/NNNNNN.m4s}`. Novi period počinje pri promeni kanala, posle pauze, pri SIGNAL LOST-u i posle povratka signala. | `mw/pvr_control.cpp` |
+| A-31 | Podrazumevani naziv je `YYYY:MM:DD_HH:MM_<Kanal>`. Razmaci i specijalni znakovi se zamenjuju sa `_`; dvotačke ostaju jer ih Linux dozvoljava u imenima fajlova. | `mw/pvr_control.cpp` |
+| A-32 | Na disku ostaju **originalni šifrovani bajtovi sa head-end-a**: MW ih ne dešifruje i ponovo ne šifruje. U `sys_mem/keys/<id>.keys.json` se upisuje `key_id` i ključ za opseg segmenata. `sys_mem` je softverska simulacija zaštićenog dela memorije kroz izolovan direktorijum i kontrolisani pristup preko `SystemCryptoPAL`; ne predstavlja hardverski bezbednosni modul, fizički zaštićenu memoriju niti komercijalni DRM. | `pal/system_crypto_pal.cpp` |
+| A-33 | Snimci nekriptovanog CH4 se šifruju **lokalno generisanim slučajnim ključem**. Za svaki neprekidni blok (posle pauze, promene kanala ili prekida) pravi se nov ključ sa negativnim `key_id` (−1, −2, …). | `pal/system_crypto_pal.cpp` |
+| A-34 | SIGNAL LOST segment je unapred napravljen klip od 2 s (`assets/signal_lost/`). U snimku se ponavlja svake 2 s dok nema signala, sa prepisanim `tfdt`, i upisuje se sa `key_id 0`. Ključ 0 je 16 nultih bajtova, pa je slate na disku praktično **nešifrovan** — on i ne nosi zaštićen sadržaj. **[!]** | `mw/pvr_control.cpp` |
+| A-35 | Pauza snimanja ne upisuje ništa. Nastavak otvara novi period, pa reprodukcija ide bez praznine: pauzirani deo jednostavno ne postoji u snimku. | `mw/pvr_control.cpp` |
+| A-36 | Reprodukcija ide preko statičkog **multi-Period MPD-a** na `8091`. Segment se dešifruje **samo u memoriji**, na zahtev pregledača, i nikad se ne upisuje dešifrovan na disk. | `mw/pvr_control.cpp`, `api/local_media_stream.cpp` |
+| A-37 | Kada ključ nedostaje ili je neispravan, MW na zahtev segmenta vraća `403` i šalje **jedan** `KEY_ERROR` događaj po otvaranju snimka. UI tada zaustavlja reprodukciju i prikazuje poruku iz REQ-31. | `mw/pvr_control.cpp`, `web/js/screens/playback.js` |
+| A-38 | „Interna lokacija” je **relativna putanja** unutar `data_root` (npr. `recordings/kopije`). Apsolutne putanje (`/media/usb`), `..` i simbolički linkovi van `data_root` se odbijaju sa `EXTERNAL_PATH`. | `pal/storage_pal.cpp` |
+| A-39 | Copy i Cut su **asinhroni**: odgovor je `202`, a rezultat stiže kao `OP_DONE`/`OP_FAILED` preko SSE. Cut zaokružuje na segment (2 s) i preindeksira tabelu ključeva. | `mw/pvr_control.cpp` |
+| A-40 | Snimci su vidljivi samo vlasniku (polje `owner` u `recording.json`). Prostor „ostalih korisnika” se prikazuje samo zbirno. | `mw/pvr_control.cpp` |
+
+## 5. Zakazivanje
+
+| # | Pretpostavka | Gde u kodu |
+| :--- | :--- | :--- |
+| A-45 | Termini imaju **minutnu** granularnost (`YYYY-MM-DDTHH:MM`, lokalno vreme) i čuvaju se u `state/schedule.json`. | `mw/reminder.cpp` |
+| A-46 | Validacija: kanal postoji, ispravan format, početak u budućnosti, kraj posle početka, bez preklapanja sa drugim terminom (bilo kog korisnika). | `mw/reminder.cpp` |
+| A-47 | Ako u trenutku početka niko ne odgovori na upozorenje, MW **sam** prelazi na kanal i počinje snimanje (UI ne mora biti otvoren). „Otkaži” otkazuje samo taj termin. | `mw/reminder.cpp` |
+| A-48 | Ako se tokom zakazanog snimanja ručno pritisne `R`, zakazano snimanje se zaustavlja kao ručno: otvara se dijalog za čuvanje. Ako korisnik zatim ručno pokrene novo snimanje, kraj zakazanog termina ga **ne** zaustavlja. | `mw/receiver.cpp` |
+
+## 6. Web UI
+
+| # | Pretpostavka | Gde u kodu |
+| :--- | :--- | :--- |
+| A-50 | UI je **vanilla JavaScript** (ES moduli, bez build koraka i bez frameworka). Struktura je MVP: `model.js` (REST + SSE), `screens/*.js` (prezentacija), `router.js` (tastatura). | `web/js/` |
+| A-51 | Jačina zvuka se menja u koracima od **5 %**, a početna vrednost je 50 %. `+`/`−` tokom Mute-a isključuje Mute. Jačina se primenjuje u pregledaču (`video.volume`), ne na nivou sistema. | `web/js/screens/live.js` |
+| A-52 | Numerički unos prihvata **najviše 3 cifre**. Prelazak sledi posle 2 s ili na `ENTER`, a nepostojeći broj daje poruku „Kanal ne postoji”. | `web/js/screens/live.js` |
+| A-53 | Info Banner se posle zapa sam gasi za 5 s. Kada se otvori tasterom `I`, ostaje dok se ne pritisne `I` ili `ESC`. | `web/js/screens/live.js` |
+| A-54 | EPG mreža prikazuje 8 blokova (2 h) od trenutnog. `←`/`→` pomera fokus, a na ivici i vremenski prozor, do 24 h. `ENTER` prelazi na kanal u fokusiranom redu, bez obzira na izabranu emisiju. | `web/js/screens/epg.js` |
+| A-55 | Lista kanala ima 7 vidljivih stavki sa fokusom u sredini i omotavanjem. Kada kanala ima manje od 7 (demo ima 4), prikazuju se svi bez centriranja. | `web/js/screens/channel_list.js` |
+| A-56 | Tokom reprodukcije snimka Live se **ne prikazuje** (Shaka učitava snimak). Live se ponovo učitava posle izlaska, a OSD reprodukcije se gasi posle 4 s bez tastera. | `web/js/screens/playback.js` |
+| A-57 | Podešavanje „Rezolucija 1280×720” smanjuje **prozor UI-ja**, ne strim; strim ostaje 1080p. Osvetljenje i kontrast su CSS `filter`, a Mono je downmix preko Web Audio API-ja. | `web/js/main.js` |
+| A-58 | „Izlaz zvuka” je samo informativan (`Speaker`). Izbor uređaja nije implementiran. | `web/js/screens/settings.js` |
+| A-59 | Dijalog za čuvanje posle `R` se otvara samo kada je snimanje zaustavio korisnik (`reason: user`). Kod zakazanog kraja, odjave ili malo prostora pojavljuje se samo kratko obaveštenje. `ESC` u dijalogu zadržava podrazumevani naziv. | `web/js/main.js` |
+
+## 7. Testovi
+
+| # | Pretpostavka |
+| :--- | :--- |
+| A-60 | Automatski testovi traže pokrenut sistem (`scripts/run_demo.sh --no-browser`). Oni **brišu i menjaju** stanje: odjavljuju korisnika, prave i brišu snimke, a admin simulacije uključuju i isključuju. Ne pokretati ih neposredno pre demonstracije bez ponovnog pokretanja. |
+| A-61 | E2E test koristi `puppeteer-core` (`tests/e2e/`, `npm ci`) i instalirani Chrome. Screenshotovi se čuvaju u `tests/evidence/e2e/`. |
+
+## 8. Održavanje pretpostavki
+
+1. Pretpostavka nije dokaz da je odgovarajuća funkcionalnost implementirana ili proverena.
+2. Kada se pretpostavka potvrdi kroz kod, dokumentaciju ili test, rezultat treba evidentirati u odgovarajućoj specifikaciji ili izveštaju o verifikaciji.
+3. Ako se pretpostavka pokaže netačnom, proceniti uticaj na zahteve, arhitekturu, implementaciju i testove.
+4. Promene pretpostavki i povezanih zahteva evidentirati i usaglasiti; ne menjati ih prećutno.
