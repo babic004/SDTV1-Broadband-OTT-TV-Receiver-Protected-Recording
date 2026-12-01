@@ -29,6 +29,9 @@ struct LiveReceiver::Session {
   ChannelInfo channel;
   int64_t requestId = 0;
   std::atomic<bool> running{true};
+  // Sledeći segment koji će radna nit preuzeti (ide samo napred). Segmente ispod ove granice nit više
+  // neće doneti, pa mediaSegment() na njih ne čeka. -1 = nit još nije počela (čeka se).
+  std::atomic<int64_t> nextNumber{-1};
 
   std::mutex mutex;                       // štiti sve ispod
   std::condition_variable segmentReady;
@@ -317,7 +320,8 @@ void LiveReceiver::run(std::shared_ptr<Session> session) {
   if (!s.running) return;
   if (s.channel.encrypted) refreshKeys(s);
 
-  int64_t next = liveEdge(s) - config_.liveDelaySegments;
+  std::atomic<int64_t>& next = s.nextNumber;            // vidljivo i mediaSegment()-u
+  next = liveEdge(s) - config_.liveDelaySegments;
   auto lastGood = Clock::now();
 
   while (s.running) {
@@ -391,9 +395,13 @@ std::optional<std::string> LiveReceiver::mediaSegment(const std::string& channel
     return track == "video" ? it->second.first : it->second.second;
   };
   {
-    // Ako nit upravo preuzima ovaj segment, sačekaj ga kratko.
+    // Ako nit tek treba da preuzme ovaj segment (on je ispred nje ili ga upravo preuzima), sačekaj ga kratko.
+    // Segment iza niti (npr. Shaka posle zapa traži jedan raniji) nit nikad neće doneti — ne čekamo 1,5 s
+    // uzalud, nego ga odmah preuzimamo na zahtev (ispod).
     std::unique_lock<std::mutex> lock(s->mutex);
-    s->segmentReady.wait_for(lock, std::chrono::milliseconds(1500), [&] { return s->cache.count(number) || !s->running; });
+    if (number >= s->nextNumber)
+      s->segmentReady.wait_for(lock, std::chrono::milliseconds(1500),
+                               [&] { return s->cache.count(number) || !s->running; });
     if (auto found = lookup()) return found;
     if (s->state != LiveState::Playing) return std::nullopt;      // "No Signal": plejer dobija 404
   }

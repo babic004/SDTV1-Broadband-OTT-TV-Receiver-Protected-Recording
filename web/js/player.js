@@ -9,6 +9,9 @@ export class Player {
     this.shaka.attach(this.video);
     this.shaka.configure({
       streaming: {
+        // Naš head-end generiše tačan MPD (vremena u manifestu = vremena u segmentima), pa nije potrebna
+        // Shaka tolerancija od 2 s — sa njom bi posle zapa prvo tražio segment PRE onog koji MW priprema.
+        inaccurateManifestTolerance: 0,
         bufferingGoal: 10,
         rebufferingGoal: 2,
         retryParameters: { maxAttempts: 3, baseDelay: 500, backoffFactor: 1.5, timeout: 8000 },

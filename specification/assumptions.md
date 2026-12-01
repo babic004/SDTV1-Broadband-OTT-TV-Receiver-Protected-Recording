@@ -40,7 +40,7 @@ Odluke koje je tim već doneo nalaze se u `open-questions.md`, `interfaces.md` (
 | :--- | :--- | :--- |
 | A-20 | Postoji **jedan proces** sa dva HTTP servera: `8090` (Web UI, REST, SSE) i `8091` (lokalni DASH za Shaka). Oba slušaju samo na `127.0.0.1`. | `main.cpp` |
 | A-21 | Svaki zap otvara **novu sesiju** sa sopstvenom niti; stara sesija se gasi. Ključevi se ne keširaju između zapova (odluka tima). | `mw/live_receiver.cpp` |
-| A-22 | Segmenti se dekriptuju **na zahtev pregledača**, uz keš poslednjih 40 segmenata. Kada segment još nije stigao, MW ga čeka najviše 1,5 s, a zatim ga sam preuzima. | `mw/live_receiver.cpp` |
+| A-22 | Segmenti se dekriptuju **na zahtev pregledača**, uz keš poslednjih 40 segmenata. Kada segment još nije stigao, MW čeka najviše 1,5 s **samo na segment koji radna nit tek treba da preuzme**, a zatim ga sam preuzima; segment iza radne niti preuzima odmah, bez čekanja. | `mw/live_receiver.cpp` |
 | A-23 | Pogrešan ključ se prepoznaje po potpisu: posle dekripcije segment mora početi sa `styp`/`moof`, a sadržati `mdat`. Ako ne prođe, MW traži nov par ključeva svakih 2 s. Kada **poslednji** pristigli segment ponovo prođe proveru, Live se nastavlja od ivice (Q-108). | `mw/live_receiver.cpp`, `util/mp4.cpp` |
 | A-24 | „No Signal” zbog mreže se javlja posle **5 s** bez uspešnog segmenta (`signal_lost_after`), sa ponovnim pokušajem na 500 ms. | `config/receiver.json` |
 | A-25 | Podešavanja (jačina zvuka, video, audio, podrazumevana lokacija, poslednji kanal) su **zajednička za uređaj**, a ne po korisniku. **[!]** | `mw/setup.cpp` |
