@@ -5,6 +5,7 @@ import { Router } from './router.js';
 import { toast } from './ui.js';
 import { LoginScreen } from './screens/login.js';
 import { LiveScreen } from './screens/live.js';
+import { ChannelListScreen } from './screens/channel_list.js';
 import { PlaybackScreen } from './screens/playback.js';
 import { SaveDialog, ReminderDialog } from './screens/dialogs.js';
 import { RecordingsScreen } from './screens/recordings.js';
@@ -202,6 +203,21 @@ class App {
     });
     m.on('OP_FAILED', (d) => toast(d.message || 'Operacija nije uspela', true, 4000));
     m.on('SCHEDULE_REMINDER', (d) => this.router.push(new ReminderDialog(this, d)));
+    m.on('CHANNELS_UPDATED', (d) => {
+      if (!Array.isArray(d.channels)) return;
+      const currentId = this.currentChannel() ? this.currentChannel().channel_id : null;
+      this.state.channels = d.channels;
+      if (currentId) {
+        const idx = this.state.channels.findIndex((c) => c.channel_id === currentId);
+        if (idx >= 0) this.state.currentIndex = idx;
+      }
+      this.router.stack.forEach((s) => {
+        if (s instanceof ChannelListScreen) {
+          s.focus = Math.min(s.focus, Math.max(0, this.state.channels.length - 1));
+          s.draw();
+        }
+      });
+    });
   }
 }
 

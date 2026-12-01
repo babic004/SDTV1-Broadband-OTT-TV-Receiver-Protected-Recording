@@ -124,9 +124,23 @@ OpResult Receiver::logout() {
   return OpResult::ok();
 }
 
-json Receiver::channels() const {
+json Receiver::channels() {
+  if (!currentUser().empty()) loadChannels();
   std::lock_guard<std::mutex> lock(mutex_);
   return {{"channels", services_.toJson()}, {"from_cache", !online_}};
+}
+
+OpResult Receiver::refreshChannels() {
+  if (auto r = requireLogin(); r.status != 200) return r;
+  auto source = loadChannels();
+  if (source == ChannelSource::Online) epg_.refreshNow();
+  json payload;
+  {
+    std::lock_guard<std::mutex> lock(mutex_);
+    payload = {{"channels", services_.toJson()}, {"from_cache", !online_}};
+  }
+  events_.publish("CHANNELS_UPDATED", payload);
+  return OpResult::ok(payload);
 }
 
 OpResult Receiver::zap(int64_t requestId, const std::string& channelId) {

@@ -21,18 +21,30 @@ import json
 import os
 import re
 import shutil
-import struct
 import subprocess
 import sys
 import tempfile
 import urllib.parse
 import urllib.request
+from pathlib import Path
 
-ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), ".."))
-CHANNELS_FILE = os.path.join(ROOT, "headend", "channels.json")
-MEDIA_ROOT = os.path.join(ROOT, "headend", "media")
+SCRIPT_DIR = Path(__file__).resolve().parent
+if str(SCRIPT_DIR) not in sys.path:
+    sys.path.insert(0, str(SCRIPT_DIR))
 
-SEGMENT_SECONDS = 2
+from media_utils import (
+    check_ffmpeg_tools,
+    collect_dash_segments,
+    load_headend_config,
+    probe_media,
+)
+
+CFG = load_headend_config()
+ROOT = str(CFG["repo_root"])
+CHANNELS_FILE = str(CFG["channels_file"])
+MEDIA_ROOT = str(CFG["media_dir"])
+
+SEGMENT_SECONDS = CFG["segment_seconds"]
 MAX_SECONDS = 180          # najviše 3 min po kanalu (izvori su 1–3 min)
 TARGET_W, TARGET_H, FPS = 1920, 1080, 25
 
@@ -62,47 +74,14 @@ def pick_variant(url):
 
 
 def probe(url):
-    out = subprocess.run(
-        ["ffprobe", "-v", "error", "-show_entries", "stream=codec_type:format=duration", "-of", "json", url],
-        capture_output=True, text=True, timeout=120)
-    info = json.loads(out.stdout or "{}")
-    kinds = {s.get("codec_type") for s in info.get("streams", [])}
-    duration = float(info.get("format", {}).get("duration") or 0)
-    return ("audio" in kinds), duration
-
-
-# ---------------------------------------------------------------- MP4 pomoćne funkcije
-def iter_boxes(data, start=0, end=None):
-    end = len(data) if end is None else end
-    offset = start
-    while offset + 8 <= end:
-        size, kind = struct.unpack(">I4s", data[offset:offset + 8])
-        header = 8
-        if size == 1:
-            size = struct.unpack(">Q", data[offset + 8:offset + 16])[0]
-            header = 16
-        elif size == 0:
-            size = end - offset
-        yield kind.decode("latin1"), offset, size, header
-        offset += size
-
-
-def strip_sidx(data):
-    return b"".join(data[off:off + size] for kind, off, size, _ in iter_boxes(data) if kind != "sidx")
-
-
-def read_timescale(init_data):
-    """timescale iz 'mdhd' kutije (moov/trak/mdia/mdhd)."""
-    i = init_data.find(b"mdhd")
-    version = init_data[i + 4]
-    pos = i + 4 + 4 + (16 if version == 1 else 8)
-    return struct.unpack(">I", init_data[pos:pos + 4])[0]
+    info = probe_media(url)
+    return info["has_audio"], info["duration"]
 
 
 # ---------------------------------------------------------------- transkodiranje
 def transcode(channel, force):
-    out_dir = os.path.join(MEDIA_ROOT, channel["channel_id"])
-    if os.path.exists(os.path.join(out_dir, "info.json")) and not force:
+    out_dir = Path(MEDIA_ROOT) / channel["channel_id"]
+    if (out_dir / "info.json").exists() and not force:
         print(f"[{channel['channel_id']}] već pripremljeno — preskačem (--force za ponovo)")
         return
     print(f"[{channel['channel_id']}] izvor: {channel['source']}")
@@ -112,62 +91,52 @@ def transcode(channel, force):
     print(f"[{channel['channel_id']}] varijanta: {variant}\n"
           f"[{channel['channel_id']}] trajanje {duration:.1f} s → koristi se {seconds} s, audio: {has_audio}")
 
-    tmp = tempfile.mkdtemp(prefix="o03_prep_")
-    cmd = ["ffmpeg", "-hide_banner", "-loglevel", "error", "-y", "-i", variant]
-    if not has_audio:                                   # tišina, da svaki kanal ima istu strukturu
-        cmd += ["-f", "lavfi", "-i", "anullsrc=r=48000:cl=stereo"]
-    cmd += ["-t", str(seconds), "-map", "0:v:0", "-map", "0:a:0" if has_audio else "1:a:0",
-            "-vf", f"scale={TARGET_W}:{TARGET_H}:force_original_aspect_ratio=decrease,"
-                   f"pad={TARGET_W}:{TARGET_H}:(ow-iw)/2:(oh-ih)/2,fps={FPS},setsar=1",
-            "-c:v", "libx264", "-profile:v", "main", "-preset", "veryfast", "-pix_fmt", "yuv420p",
-            "-b:v", "4500k", "-maxrate", "5000k", "-bufsize", "9000k",
-            "-g", str(FPS * SEGMENT_SECONDS), "-keyint_min", str(FPS * SEGMENT_SECONDS), "-sc_threshold", "0",
-            "-c:a", "aac", "-b:a", "128k", "-ar", "48000", "-ac", "2",
-            "-f", "dash", "-seg_duration", str(SEGMENT_SECONDS), "-use_template", "1", "-use_timeline", "0",
-            "-init_seg_name", "init-$RepresentationID$.mp4",
-            "-media_seg_name", "$RepresentationID$-$Number%05d$.m4s",
-            "-adaptation_sets", "id=0,streams=v id=1,streams=a",
-            os.path.join(tmp, "manifest.mpd")]
-    subprocess.run(cmd, check=True)
+    tmp = Path(tempfile.mkdtemp(prefix="o03_prep_"))
+    staging = Path(MEDIA_ROOT) / f".staging_{channel['channel_id']}_{os.getpid()}"
+    try:
+        cmd = ["ffmpeg", "-hide_banner", "-loglevel", "error", "-y", "-i", variant]
+        if not has_audio:                                   # tišina, da svaki kanal ima istu strukturu
+            cmd += ["-f", "lavfi", "-i", "anullsrc=r=48000:cl=stereo"]
+        cmd += ["-t", str(seconds), "-map", "0:v:0", "-map", "0:a:0" if has_audio else "1:a:0",
+                "-vf", f"scale={TARGET_W}:{TARGET_H}:force_original_aspect_ratio=decrease,"
+                       f"pad={TARGET_W}:{TARGET_H}:(ow-iw)/2:(oh-ih)/2,fps={FPS},setsar=1",
+                "-c:v", "libx264", "-profile:v", "main", "-preset", "veryfast", "-pix_fmt", "yuv420p",
+                "-b:v", "4500k", "-maxrate", "5000k", "-bufsize", "9000k",
+                "-g", str(FPS * SEGMENT_SECONDS), "-keyint_min", str(FPS * SEGMENT_SECONDS), "-sc_threshold", "0",
+                "-c:a", "aac", "-b:a", "128k", "-ar", "48000", "-ac", "2",
+                "-f", "dash", "-seg_duration", str(SEGMENT_SECONDS), "-use_template", "1", "-use_timeline", "0",
+                "-init_seg_name", "init-$RepresentationID$.mp4",
+                "-media_seg_name", "$RepresentationID$-$Number%05d$.m4s",
+                "-adaptation_sets", "id=0,streams=v id=1,streams=a",
+                str(tmp / "manifest.mpd")]
+        subprocess.run(cmd, check=True)
 
-    mpd = open(os.path.join(tmp, "manifest.mpd")).read()
-    codecs = re.findall(r'codecs="([^"]+)"', mpd)
-    if os.path.exists(out_dir):
-        shutil.rmtree(out_dir)
-    for track in ("video", "audio"):
-        os.makedirs(os.path.join(out_dir, track))
-
-    shutil.copy(os.path.join(tmp, "init-0.mp4"), os.path.join(out_dir, "init-video.mp4"))
-    shutil.copy(os.path.join(tmp, "init-1.mp4"), os.path.join(out_dir, "init-audio.mp4"))
-    counts = {}
-    for rep_id, track in (("0", "video"), ("1", "audio")):
-        names = sorted(f for f in os.listdir(tmp) if f.startswith(rep_id + "-") and f.endswith(".m4s"))
-        for index, name in enumerate(names):
-            data = strip_sidx(open(os.path.join(tmp, name), "rb").read())
-            open(os.path.join(out_dir, track, f"{index:05d}.m4s"), "wb").write(data)
-        counts[track] = len(names)
-    shutil.rmtree(tmp)
-
-    segments = min(counts.values())                      # video i audio moraju imati isti broj
-    info = {
-        "channel_id": channel["channel_id"],
-        "segments": segments,
-        "segment_seconds": SEGMENT_SECONDS,
-        "video_timescale": read_timescale(open(os.path.join(out_dir, "init-video.mp4"), "rb").read()),
-        "audio_timescale": read_timescale(open(os.path.join(out_dir, "init-audio.mp4"), "rb").read()),
-        "video_codec": codecs[0] if codecs else "avc1.4d4028",
-        "audio_codec": codecs[1] if len(codecs) > 1 else "mp4a.40.2",
-        "width": TARGET_W, "height": TARGET_H, "fps": FPS,
-        "source": channel["source"], "variant": variant,
-    }
-    json.dump(info, open(os.path.join(out_dir, "info.json"), "w"), indent=2)
-    print(f"[{channel['channel_id']}] gotovo: {segments} segmenata ({segments * SEGMENT_SECONDS} s) → {out_dir}")
+        info = collect_dash_segments(
+            tmp,
+            staging,
+            channel["channel_id"],
+            SEGMENT_SECONDS,
+            TARGET_W,
+            TARGET_H,
+            FPS,
+            extra_info={"source": channel["source"], "variant": variant},
+        )
+        out_dir.parent.mkdir(parents=True, exist_ok=True)
+        if out_dir.exists():
+            shutil.rmtree(out_dir)
+        os.replace(staging, out_dir)
+        print(f"[{channel['channel_id']}] gotovo: {info['segments']} segmenata ({info['segments'] * SEGMENT_SECONDS} s) → {out_dir}")
+    finally:
+        shutil.rmtree(tmp, ignore_errors=True)
+        shutil.rmtree(staging, ignore_errors=True)
 
 
 def main():
+    check_ffmpeg_tools()
     args = [a for a in sys.argv[1:] if not a.startswith("--")]
     force = "--force" in sys.argv
-    channels = json.load(open(CHANNELS_FILE))["channels"]
+    with open(CHANNELS_FILE, encoding="utf-8") as f:
+        channels = json.load(f)["channels"]
     for channel in channels:
         if channel.get("type", "prepared") != "prepared":
             continue

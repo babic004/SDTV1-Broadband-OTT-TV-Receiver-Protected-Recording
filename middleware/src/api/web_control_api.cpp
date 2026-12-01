@@ -57,6 +57,9 @@ void WebControlApi::registerRoutes(httplib::Server& s) {
 
   // ---- kanali, zap, EPG, stanje
   s.Get("/api/channels", [this](const Request&, Response& res) { sendJson(res, 200, receiver_.channels()); });
+  s.Post("/api/channels/refresh", [this](const Request&, Response& res) {
+    sendResult(res, receiver_.refreshChannels());
+  });
   s.Post("/api/zap", [this](const Request& req, Response& res) {
     auto b = bodyOf(req);
     sendResult(res, receiver_.zap(b.value("request_id", 0), b.value("channel_id", "")));

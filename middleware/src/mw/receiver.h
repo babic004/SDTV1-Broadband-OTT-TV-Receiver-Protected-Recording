@@ -33,7 +33,8 @@ class Receiver {
   std::string currentUser() const;
 
   // ---- UC-02 / UC-03: kanali, zap, EPG
-  nlohmann::json channels() const;
+  nlohmann::json channels();
+  OpResult refreshChannels();
   OpResult zap(int64_t requestId, const std::string& channelId);
   nlohmann::json epg(const std::string& channelId) const;
   nlohmann::json status() const;
