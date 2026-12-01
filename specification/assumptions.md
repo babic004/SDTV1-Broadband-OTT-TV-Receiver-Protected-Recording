@@ -1,4 +1,4 @@
-# Pretpostavke prve radne verzije (v0.1)
+# Pretpostavke projekta O03
 
 | Stavka | Vrednost |
 | :--- | :--- |
@@ -23,15 +23,16 @@ Odluke koje je tim već doneo nalaze se u `open-questions.md`, `interfaces.md` (
 
 | # | Pretpostavka | Gde u kodu |
 | :--- | :--- | :--- |
-| A-10 | Head-end je napisan u **Python-u, samo standardna biblioteka** (`ThreadingHTTPServer`), bez dodatnih paketa. | `headend/headend.py` |
-| A-11 | Mediji se pripremaju **unapred** (`scripts/prepare_media.py`): iz svakog HLS izvora se uzima najbolja varijanta ≤ 1080p, a zatim se transkodira u 1920×1080, 25 fps, H.264 Main i AAC-LC 48 kHz stereo, uz segmente od 2 s. Dužina petlje se razlikuje po kanalu, a maksimum je 180 s (CH1 100 s, CH2 60 s, CH3 180 s, CH4 140 s). Izvori niže rezolucije od 1080p se **uvećavaju** (upscale) — ovo je odgovor na Q-79. **[!]** | `scripts/prepare_media.py` |
+| A-10 | Head-end je napisan u **Python-u, samo standardna biblioteka** (`ThreadingHTTPServer`), bez dodatnih paketa. Za razvoj i demo koristi se lokalni simulirani servis kada zvanični OTT Middleware ili laboratorijski server nisu dostupni; to ne potvrđuje da stvarni servis ima identičan API. | `headend/headend.py` |
+| A-11 | Mediji se pripremaju **unapred** (`scripts/prepare_media.py`): iz svakog HLS izvora se uzima najbolja varijanta ≤ 1080p, a zatim se transkodira u 1920×1080, 25 fps, H.264 Main i AAC-LC 48 kHz stereo, uz segmente od 2 s. Ulazni izvori ne moraju imati istu rezoluciju, jer se svi transkodiraju u zajednički izlazni profil. Dužina petlje se razlikuje po kanalu, a maksimum je 180 s (CH1 100 s, CH2 60 s, CH3 180 s, CH4 140 s). Izvori niže rezolucije od 1080p se **uvećavaju** (upscale) — ovo je odgovor na Q-79. **[!]** | `scripts/prepare_media.py` |
 | A-12 | Live se simulira **beskonačnom petljom** pripremljenih segmenata: segment `n` = fajl `n mod N`, uz pomeren `tfdt`. Svi kanali počinju u trenutku pokretanja head-end-a (`availabilityStartTime`). | `headend/headend.py` |
 | A-13 | Head-end drži prozor od **30 segmenata** (60 s). Zahtevi izvan prozora `[ivica − 30, ivica]` dobijaju `404`. | `headend/headend_config.json` |
-| A-14 | Rotacija ključa je na svakih **8 segmenata (16 s)**: `key_id = n // 8 + 1`. „Trenutni” ključ je ključ segmenta koji klijent sada gleda (ivica − 3), a „budući” je sledeći. | `headend/headend.py` |
+| A-14 | Rotacija ključa je podesiva preko `rotation_segments`; demo koristi **8 segmenata (16 s)**: `key_id = n // 8 + 1`. To omogućava ponovljivu proveru promene ključa u testovima. „Trenutni” ključ je ključ segmenta koji klijent sada gleda (ivica − 3), a „budući” je sledeći. | `headend/headend.py`, `headend/headend_config.json` |
 | A-15 | XOR-128 pokriva **sve bajtove segmenta** (uključujući `styp`/`moof`). Ključ kreće ispočetka na bajtu 0 svakog segmenta. Init segmenti (`init-*.mp4`) se **ne kriptuju**. | `headend/headend.py` |
 | A-16 | EPG se generiše deterministički: blokovi od 15 min za 24 h, sa izmišljenim naslovima (Vesti, Film, Kviz …) koji su različito raspoređeni po kanalu. | `headend/headend.py`, `headend_config.json` |
 | A-17 | Korisnici head-end-a su `user_a / pass_a` i `user_b / pass_b` (`headend/users.json`). Novi korisnik se dodaje sa `headend/add_user.py`. Token je deterministički HMAC-SHA256 (Q-12). | `headend/users.json` |
 | A-18 | Simulacije su admin rute bez autentifikacije, dostupne samo na `127.0.0.1`: `POST /admin/corrupt-key` (pogrešan **i** trenutni i budući ključ), `POST /admin/outage` (svi zahtevi → `503`) i `GET /admin/status`. | `headend/headend.py` |
+| A-19 | Lokalni head-end implementira testni API za prijavu, listu kanala, EPG, ključeve i DASH medije. Strukture zahteva i odgovora opisane su lokalnim interfejsom; ne pretpostavlja se da ih zvanični OTT servis koristi bez prilagođavanja. Integracija sa stvarnim servisom zahteva potvrdu njegovog ugovora i odgovarajuće integracione testove. | `headend/headend.py`, `specification/interfaces.md` |
 
 ## 3. Middleware (C++)
 
@@ -52,7 +53,7 @@ Odluke koje je tim već doneo nalaze se u `open-questions.md`, `interfaces.md` (
 | :--- | :--- | :--- |
 | A-30 | Snimak je **direktorijum** `data_root/<lokacija>/<naziv>/`. Sadrži `recording.json` (metapodaci, periodi) i `pNNN/{init-video.mp4, init-audio.mp4, video/NNNNNN.m4s, audio/NNNNNN.m4s}`. Novi period počinje pri promeni kanala, posle pauze, pri SIGNAL LOST-u i posle povratka signala. | `mw/pvr_control.cpp` |
 | A-31 | Podrazumevani naziv je `YYYY:MM:DD_HH:MM_<Kanal>`. Razmaci i specijalni znakovi se zamenjuju sa `_`; dvotačke ostaju jer ih Linux dozvoljava u imenima fajlova. | `mw/pvr_control.cpp` |
-| A-32 | Na disku ostaju **originalni šifrovani bajtovi sa head-end-a**: MW ih ne dešifruje i ponovo ne šifruje. U `sys_mem/keys/<id>.keys.json` se upisuje `key_id` i ključ za opseg segmenata. | `pal/system_crypto_pal.cpp` |
+| A-32 | Na disku ostaju **originalni šifrovani bajtovi sa head-end-a**: MW ih ne dešifruje i ponovo ne šifruje. U `sys_mem/keys/<id>.keys.json` se upisuje `key_id` i ključ za opseg segmenata. `sys_mem` je softverska simulacija zaštićenog dela memorije kroz izolovan direktorijum i kontrolisani pristup preko `SystemCryptoPAL`; ne predstavlja hardverski bezbednosni modul, fizički zaštićenu memoriju niti komercijalni DRM. | `pal/system_crypto_pal.cpp` |
 | A-33 | Snimci nekriptovanog CH4 se šifruju **lokalno generisanim slučajnim ključem**. Za svaki neprekidni blok (posle pauze, promene kanala ili prekida) pravi se nov ključ sa negativnim `key_id` (−1, −2, …). | `pal/system_crypto_pal.cpp` |
 | A-34 | SIGNAL LOST segment je unapred napravljen klip od 2 s (`assets/signal_lost/`). U snimku se ponavlja svake 2 s dok nema signala, sa prepisanim `tfdt`, i upisuje se sa `key_id 0`. Ključ 0 je 16 nultih bajtova, pa je slate na disku praktično **nešifrovan** — on i ne nosi zaštićen sadržaj. **[!]** | `mw/pvr_control.cpp` |
 | A-35 | Pauza snimanja ne upisuje ništa. Nastavak otvara novi period, pa reprodukcija ide bez praznine: pauzirani deo jednostavno ne postoji u snimku. | `mw/pvr_control.cpp` |
@@ -91,4 +92,11 @@ Odluke koje je tim već doneo nalaze se u `open-questions.md`, `interfaces.md` (
 | # | Pretpostavka |
 | :--- | :--- |
 | A-60 | Automatski testovi traže pokrenut sistem (`scripts/run_demo.sh --no-browser`). Oni **brišu i menjaju** stanje: odjavljuju korisnika, prave i brišu snimke, a admin simulacije uključuju i isključuju. Ne pokretati ih neposredno pre demonstracije bez ponovnog pokretanja. |
-| A-61 | E2E test koristi `puppeteer-core` (`tests/e2e/`, `npm install`) i instalirani Chrome. Screenshotovi se čuvaju u `tests/evidence/e2e/`. |
+| A-61 | E2E test koristi `puppeteer-core` (`tests/e2e/`, `npm ci`) i instalirani Chrome. Screenshotovi se čuvaju u `tests/evidence/e2e/`. |
+
+## 8. Održavanje pretpostavki
+
+1. Pretpostavka nije dokaz da je odgovarajuća funkcionalnost implementirana ili proverena.
+2. Kada se pretpostavka potvrdi kroz kod, dokumentaciju ili test, rezultat treba evidentirati u odgovarajućoj specifikaciji ili izveštaju o verifikaciji.
+3. Ako se pretpostavka pokaže netačnom, proceniti uticaj na zahteve, arhitekturu, implementaciju i testove.
+4. Promene pretpostavki i povezanih zahteva evidentirati i usaglasiti; ne menjati ih prećutno.
