@@ -3,7 +3,7 @@
 **Dokument:** Slučajevi korišćenja (*Use Cases*)  
 **Oznaka projekta:** O03 | **Grupa:** G7 (Grupa 7)  
 **Članovi tima:** Obradović Duško (RA 40/2023), Stevanović Siniša (RA 58/2023), Babić Nikola (RA 94/2023)  
-**Datum:** 26.11.2026. | **Verzija:** 1.2
+**Datum:** 01.12.2026. | **Verzija:** 1.3
 
 ---
 
@@ -86,15 +86,16 @@
   2. Sistem odmah na početku kreira enkriptovanu datoteku na podrazumevanoj lokalnoj lokaciji sa podrazumevanim nazivom `YYYY:MM:DD_HH:MM_CHANNEL` i poseban fajl sa **tabelom ključeva** u **sistemskom delu memorije**, započinje upis enkriptovanih paketa, beleži aktivni ključ kanala sa pripadajućim periodom/opsegom paketa i prikazuje indikator `● REC`.
   3. Pri svakoj periodičnoj promeni ključa aktivnog kanala sistem dopunjava tabelu ključeva novim unosom za naredni opseg paketa.
   4. Po potrebi, gledalac pritiskom na `SPACE` pauzira snimanje (`⏸ PAUZA`; live program ide dalje, dok se pauzirani segmenti ne čuvaju) i ponovnim `SPACE` nastavlja upis u isti fajl (uz dopunu tabele ključeva ako se ključ promenio tokom pauze).
-  5. Ponovnim pritiskom na `R` gledalac prekida/završava snimanje; sistem zaustavlja upis, zaključuje tabelu ključeva i otvara dijalog u kojem korisnik može da izmeni naziv datoteke (podrazumevano `YYYY:MM:DD_HH:MM_CHANNEL`) i izabere drugu internu lokaciju na uređaju (podrazumevano lokacija iz podešavanja).
-  6. Gledalac potvrđuje unos (`ENTER`); sistem bezbedno finalizuje i čuva snimak sa metapodacima pod izabranim nazivom na izabranoj lokaciji uređaja, ažurira referencu ka tabeli ključeva u sistemskom delu memorije i prikazuje potvrdu o čuvanju.
+  5. Ponovnim pritiskom na `R` gledalac prekida/završava snimanje; sistem zaustavlja upis, zaključuje tabelu ključeva i otvara dijalog u kojem korisnik može da izmeni naziv datoteke (podrazumevano `YYYY:MM:DD_HH:MM_CHANNEL`) i izabere drugu internu lokaciju na uređaju (podrazumevano lokacija iz podešavanja). Ispod polja su dugmad `Sačuvaj` i `Odustani`.
+  6. Gledalac potvrđuje unos (`ENTER` ili dugme `Sačuvaj`); sistem bezbedno finalizuje i čuva snimak sa metapodacima pod izabranim nazivom na izabranoj lokaciji uređaja, ažurira referencu ka tabeli ključeva u sistemskom delu memorije i prikazuje potvrdu o čuvanju.
 * **Alternativni tokovi:**
   * **A1 — Zatvaranje dijaloga (`ESC`) pri završetku snimanja:** Dijalog se zatvara bez izmena, a snimak i njegova tabela ključeva ostaju sačuvani pod podrazumevanim nazivom `YYYY:MM:DD_HH:MM_CHANNEL` i podrazumevanom lokacijom.
   * **A2 — Nestanak struje / nagli prekid rada tokom snimanja:** Pošto se datoteka od samog početka upisuje na podrazumevanu lokaciju sa podrazumevanim nazivom `YYYY:MM:DD_HH:MM_CHANNEL`, a tabela ključeva se paralelno održava u sistemskom delu memorije, do tog trenutka snimljeni sadržaj ostaje sačuvan i spreman za reprodukciju.
   * **A3 — Promena kanala tokom snimanja:** Snimanje se ne prekida, već se u isti snimak nastavlja snimanje novog kanala, a u tabelu ključeva se upisuje novi unos sa ključem promenjenog kanala.
   * **A4 — Nedovoljno prostora (< 500 MB):** Pre pokretanja snimanje se odbija; ako prostor padne ispod 500 MB tokom snimanja, snimanje se automatski zaustavlja, dotadašnji snimak i njegova tabela ključeva ostaju sačuvani pod podrazumevanim nazivom i lokacijom i prikazuje se obaveštenje.
   * **A5 — Pokušaj snimanja tokom reprodukcije snimka ili izbor eksterne/USB lokacije:** Zahtev se odbija (snimanje radi isključivo nad Live TV kanalom i čuva se isključivo na internom skladištu uređaja).
-* **Postuslov:** Enkriptovani snimak je sačuvan na uređaju sa pripadajućom tabelom ključeva u sistemskom delu memorije i dostupan u listi snimaka vlasnika.
+  * **A6 — Odustajanje od snimka:** U dijalogu iz koraka 5 gledalac bira dugme `Odustani`. Sistem traži potvrdu (*"Snimak `<naziv>` neće biti sačuvan i biće trajno obrisan. Nastaviti?"*). Na `ENTER` sistem trajno briše snimak, njegove metapodatke i tabelu ključeva iz sistemskog dela memorije (kao brisanje u `UC-07`) i prikazuje poruku *"Snimak je odbačen"*. Na `ESC` se vraća dijalog za čuvanje, a snimak ostaje.
+* **Postuslov:** Enkriptovani snimak je sačuvan na uređaju sa pripadajućom tabelom ključeva u sistemskom delu memorije i dostupan u listi snimaka vlasnika. Izuzetak je A6: odbačeni snimak i njegova tabela ključeva više ne postoje.
 
 ---
 

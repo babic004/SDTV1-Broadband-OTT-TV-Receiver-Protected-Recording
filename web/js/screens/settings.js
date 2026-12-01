@@ -33,7 +33,7 @@ export class SettingsScreen extends Screen {
       case 'Audio': return [
         { label: 'Audio profil', value: (s.audio || {}).profile === 'mono' ? 'Mono' : 'Stereo',
           adjust: () => this.app.saveSettings({ audio: { profile: (s.audio || {}).profile === 'mono' ? 'stereo' : 'mono' } }).then(() => this.draw()) },
-        { label: 'Jačina zvuka', value: `${s.volume}%`, adjust: (d) => this.app.saveSettings({ volume: clamp(s.volume + 5 * d, 0, 100), muted: false }).then(() => this.draw()) },
+        { label: 'Jačina zvuka', value: `${s.volume}%${s.muted ? ' · Mute' : ''}`, adjust: (d) => this.app.saveSettings({ volume: clamp(s.volume + 5 * d, 0, 100), muted: false }).then(() => this.draw()) },
         { label: 'Izlaz zvuka', value: 'Speaker' },
       ];
       case 'Recordings': {
@@ -77,6 +77,11 @@ export class SettingsScreen extends Screen {
 
   onKey(key) {
     const items = this.items();
+    if (key === 'm') {                       // Mute radi i dok su Podešavanja otvorena
+      this.app.toggleMute().then(() => this.draw());
+      this.draw();
+      return true;
+    }
     if (this.item < 0) {
       if (key === 'up' || key === 'down') { this.cat = (this.cat + (key === 'down' ? 1 : -1) + 4) % 4; this.draw(); return true; }
       if (key === 'enter' || key === 'right') { this.item = 0; this.draw(); return true; }

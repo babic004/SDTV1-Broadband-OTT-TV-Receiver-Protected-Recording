@@ -1,7 +1,7 @@
 # SEQ-4 — Ručno zaštićeno snimanje: start, pauza, promena kanala, stop i čuvanje
 
-`R` odmah pokreće snimanje u podrazumevani direktorijum. Segmenti se upisuju enkriptovani uz `fsync`; CH4 se šifruje lokalno (`key_id < 0`). Pauza, promena kanala i nastavak otvaraju novi Period. Dijalog za naziv se otvara tek pri zaustavljanju.  
-Sledljivost: `UC-04`; `REQ-20`–`REQ-27`; `TR-SW-10`–`TR-SW-15`, `TR-SW-19`; `TC-20`–`TC-27`, `TC-50`. Opis: [sequence_state_diagrams.md](../sequence_state_diagrams.md).
+`R` odmah pokreće snimanje u podrazumevani direktorijum. Segmenti se upisuju enkriptovani uz `fsync`; CH4 se šifruje lokalno (`key_id < 0`). Pauza, promena kanala i nastavak otvaraju novi Period. Dijalog za naziv se otvara tek pri zaustavljanju; iz njega se snimak može i odbaciti (`Odustani` + potvrda = isto brisanje kao `Delete`).  
+Sledljivost: `UC-04`; `REQ-20`–`REQ-27`; `TR-SW-10`–`TR-SW-15`, `TR-SW-19`, `TR-SW-23`; `TC-20`–`TC-27`, `TC-50`. Opis: [sequence_state_diagrams.md](../sequence_state_diagrams.md).
 
 ```mermaid
 sequenceDiagram
@@ -66,7 +66,7 @@ sequenceDiagram
   PVR-)API: REC_STATUS stopped
   API-)M: SSE REC_STATUS stopped
   M-->>P: dijalog za naziv i lokaciju
-  alt ENTER
+  alt ENTER ili Sačuvaj
     K->>P: naziv, lokacija
     M->>API: POST /api/record/save {recording_id, name, location}
     API->>STO: resolveInternalPath(location) — realpath unutar data_root
@@ -80,5 +80,11 @@ sequenceDiagram
     end
   else ESC
     M-->>P: zatvori, snimak ostaje pod podrazumevanim nazivom
+  else Odustani, potvrda ENTER
+    M->>API: DELETE /api/recordings/{recording_id}
+    API->>PVR: remove(recording_id, owner)
+    PVR->>STO: ukloni direktorijum snimka i recording.json
+    PVR->>CRY: deleteKeyTable(recording_id)
+    API-->>M: 200, poruka "Snimak je odbačen"
   end
 ```

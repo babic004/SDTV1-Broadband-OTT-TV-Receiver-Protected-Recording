@@ -115,6 +115,16 @@ class App {
     }
     this.player.setVolume(s.volume ?? 50, !!s.muted);
     if ((s.audio || {}).profile === 'mono' || this.player.audioCtx) this.player.setMono((s.audio || {}).profile === 'mono');
+    if (this.live) this.live.updateMuteOsd();
+  }
+
+  // Mute (REQ-16) — taster M radi sa Live ekrana i iz Podešavanja. Zvuk se gasi odmah, pa se čuva na MW.
+  toggleMute() {
+    const s = this.state.settings;
+    s.muted = !s.muted;
+    this.player.setVolume(s.volume ?? 50, s.muted);
+    if (this.live) this.live.updateMuteOsd();
+    return this.saveSettings({ muted: s.muted });
   }
 
   async saveSettings(changes) {
@@ -135,6 +145,9 @@ class App {
   }
 
   setRecIndicator(state) {
+    // REC_STATUS "stopped" je događaj, ne stanje: MW posle njega prelazi u Idle. Bez ovoga bi UI ostao u
+    // "stopped", pa bi sledeći R slao stop umesto start ("Snimanje nije u toku").
+    if (state === 'stopped') state = 'idle';
     this.state.rec.state = state;
     const node = document.getElementById('rec-indicator');
     node.className = '';

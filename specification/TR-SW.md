@@ -3,7 +3,7 @@
 **Dokument:** Tehnički i softverski zahtevi, postulati arhitekture i interfejsa (*Technical & Software Requirements — TR-SW*)  
 **Oznaka projekta:** O03 | **Grupa:** G7 (Grupa 7)  
 **Članovi tima:** Obradović Duško (RA 40/2023), Stevanović Siniša (RA 58/2023), Babić Nikola (RA 94/2023)  
-**Datum:** 30.11.2026. | **Verzija:** 2.8
+**Datum:** 01.12.2026. | **Verzija:** 2.9
 
 ---
 
@@ -185,7 +185,7 @@ Ova sekcija definiše konkretne softverske i tehničke zahteve izvedene iz funkc
 | **TR-SW-20** | Filtriranje liste snimaka i HTTP `403` kontrola vlasništva | REST endpoint za listu snimaka i operacije `Play`/`Copy`/`Cut`/`Delete` filtriraju zapise prema `owner` polju aktivnog lokalnog identiteta korisnika. Pokušaj direktnog API pristupa snimku drugog vlasnika middleware odbija sa HTTP `403`. | `REQ-28` \| `NFR-08` |
 | **TR-SW-21** | Interno kopiranje snimka i kloniranje tabele ključeva (`Copy`) | Nakon `realpath` i `statvfs` provere odredišne interne putanje, `PVR Control` kopira enkriptovanu datoteku snimka bez dekripcije, kreira novi `recording_id` i metapodatke za kopiju, a preko `I_SystemCryptoPAL` kopira pripadajući `.keys.json` fajl u sistemskoj memoriji pod novim `recording_id`. | `REQ-36` \| `NFR-06`, `NFR-07`, `NFR-13` |
 | **TR-SW-22** | Enkriptovano skraćivanje (`Cut`) i reindeksiranje `.keys.json` | Pri operaciji `Cut` sa početka ili kraja, `PVR Control` poravnava rez na granicu enkriptovanog fMP4 segmenta (I-frejm / GOP), izdvaja zadržane enkriptovane segmente direktno bez zapisivanja dešifrovanog videa na disk, reindeksira `segment_start`/`segment_end` u `.keys.json` (uklanjajući suvišne unose ključeva) i ažurira trajanje u metapodacima. Rezultujući snimak mora biti verifikabilan preko `ffprobe` nakon dekripcije. | `REQ-37`, `REQ-38` \| `NFR-06`, `NFR-11`, `NFR-15` |
-| **TR-SW-23** | Atomično uklanjanje snimka, metapodataka i `.keys.json` (`Delete`) | Potvrdom brisanja `PVR Control` uklanja datoteku enkriptovanog snimka i metapodatke preko `I_StoragePAL`, te poziva `I_SystemCryptoPAL` za trajno brisanje pripadajućeg `./sys_mem/keys/<recording_id>.keys.json` fajla. | `REQ-34` \| `NFR-08` |
+| **TR-SW-23** | Atomično uklanjanje snimka, metapodataka i `.keys.json` (`Delete`) | Potvrdom brisanja iz liste snimaka (`Delete`) ili potvrdom odustajanja u dijalogu čuvanja posle zaustavljanja snimanja (`Odustani`, `REQ-26`) `PVR Control` uklanja datoteku enkriptovanog snimka i metapodatke preko `I_StoragePAL`, te poziva `I_SystemCryptoPAL` za trajno brisanje pripadajućeg `./sys_mem/keys/<recording_id>.keys.json` fajla. Oba toka koriste istu komandu `DELETE /api/recordings/{id}`: snimak koji se još snima ne može se obrisati (`409 RECORDING_ACTIVE`), a posle zaustavljanja je već finalizovan, pa se odbacuje kao i svaki drugi sopstveni snimak (Q-127). | `REQ-26`, `REQ-34` \| `NFR-08` |
 
 ---
 

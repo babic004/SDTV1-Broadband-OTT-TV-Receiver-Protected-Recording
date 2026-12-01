@@ -3,7 +3,7 @@
 **Dokument:** Korisničke priče (*User Stories*)  
 **Oznaka projekta:** O03 | **Grupa:** G7 (Grupa 7)  
 **Članovi tima:** Obradović Duško (RA 40/2023), Stevanović Siniša (RA 58/2023), Babić Nikola (RA 94/2023)  
-**Datum:** 26.11.2026. | **Verzija:** 2.3
+**Datum:** 01.12.2026. | **Verzija:** 2.4
 
 ---
 
@@ -49,7 +49,7 @@ Krajnji korisnik (pretplatnik / TV gledalac) koji koristi prijemnik povezan na e
   Kao gledalac koji snima program, želim da privremeno pauziram i nastavim snimanje, kako bih preskočio neželjene delove programa bez pravljenja više odvojenih snimaka.
 
 * **US-10 — Zaustavljanje i čuvanje snimka:**  
-  Kao gledalac koji snima program, želim da u svakom trenutku zaustavim snimanje, po želji izmenim naziv i lokaciju čuvanja snimka na uređaju i dobijem potvrdu, kako bih uredno sačuvao i organizovao svoj snimak.
+  Kao gledalac koji snima program, želim da u svakom trenutku zaustavim snimanje, po želji izmenim naziv i lokaciju čuvanja snimka na uređaju i dobijem potvrdu, ili da snimak odmah odbacim ako mi nije potreban, kako bih uredno sačuvao i organizovao svoje snimke.
 
 * **US-11 — Lista snimaka i izbor akcije:**  
   Kao prijavljeni gledalac, želim da vidim listu isključivo svojih snimaka sa osnovnim podacima i dostupnim radnjama nad svakim snimkom, kako bih lako pronašao i upravljao sopstvenim snimcima.

@@ -3,7 +3,7 @@
 **Dokument:** UML sekvencijalni dijagrami i dijagrami stanja (*Specifikacija dizajna, Faza 5*)  
 **Oznaka projekta:** O03 | **Grupa:** G7 (Grupa 7)  
 **Članovi tima:** Obradović Duško (RA 40/2023), Stevanović Siniša (RA 58/2023), Babić Nikola (RA 94/2023)  
-**Datum:** 30.11.2026. | **Verzija:** 1.0
+**Datum:** 01.12.2026. | **Verzija:** 1.1
 
 ---
 
@@ -20,11 +20,11 @@ Dokument zatvara Fazu 5 (dizajn) pre implementacije. Predavanja 5–7 traže sek
 | SEQ-1 | Pokretanje, prijava, lista kanala i EPG | `UC-01`; `REQ-01`, `REQ-02`, `REQ-03`, `REQ-07`; `TR-SW-01`–`TR-SW-03`, `TR-SW-09` |
 | SEQ-2 | Promena kanala: debounce, otkazivanje, ključ i pokretanje Live-a | `UC-02`; `REQ-03`, `REQ-08`, `REQ-09`, `REQ-13`; `TR-SW-05`–`TR-SW-08`, `TR-SW-25` |
 | SEQ-3 | Rotacija ključa, prekid mreže i pogrešan ključ | `UC-01` A3; `REQ-04`, `REQ-06`; `TR-SW-07`, `TR-SW-09`, `TR-SW-13`; `TC-04`, `TC-06`, `TC-49` |
-| SEQ-4 | Ručno zaštićeno snimanje: start, pauza, promena kanala, stop i čuvanje | `UC-04`; `REQ-20`–`REQ-27`; `TR-SW-10`–`TR-SW-15`, `TR-SW-19`; `TC-20`–`TC-27`, `TC-50` |
+| SEQ-4 | Ručno zaštićeno snimanje: start, pauza, promena kanala, stop i čuvanje | `UC-04`; `REQ-20`–`REQ-27`; `TR-SW-10`–`TR-SW-15`, `TR-SW-19`, `TR-SW-23`; `TC-20`–`TC-27`, `TC-50` |
 | SEQ-5 | Lista i reprodukcija snimka sa tri scenarija ključa | `UC-06`; `REQ-28`–`REQ-33`; `TR-SW-16`–`TR-SW-18`; `TC-28`–`TC-33` |
 | SEQ-6 | Zakazano snimanje (proširenje) | `UC-05`; `REQ-43`–`REQ-47`; `TR-SW-28`; `TC-43`–`TC-47` |
 | ST-1 | Stanja aplikacije (ekrani i tasteri) | `REQ-19` i svi UI zahtevi; `TR-SW-26` |
-| ST-2 | Stanja snimanja (PVR Control) | `REQ-20`–`REQ-26`; `TR-SW-10`–`TR-SW-15` |
+| ST-2 | Stanja snimanja (PVR Control) | `REQ-20`–`REQ-26`; `TR-SW-10`–`TR-SW-15`, `TR-SW-23` |
 | ST-3 | Stanja Live signala (Player & Route Manager) | `REQ-03`–`REQ-06`; `TR-SW-06`, `TR-SW-07`, `TR-SW-09` |
 
 ---
@@ -268,9 +268,9 @@ Slika za slajd: [`diagrams/seq_SEQ-3.png`](./diagrams/seq_SEQ-3.png)
 
 ## 5. SEQ-4 — Ručno zaštićeno snimanje: start, pauza, promena kanala, stop i čuvanje
 
-`R` odmah pokreće snimanje u podrazumevani direktorijum. Segmenti se upisuju enkriptovani uz `fsync`; CH4 se šifruje lokalno (`key_id < 0`). Pauza, promena kanala i nastavak otvaraju novi Period. Dijalog za naziv se otvara tek pri zaustavljanju.
+`R` odmah pokreće snimanje u podrazumevani direktorijum. Segmenti se upisuju enkriptovani uz `fsync`; CH4 se šifruje lokalno (`key_id < 0`). Pauza, promena kanala i nastavak otvaraju novi Period. Dijalog za naziv se otvara tek pri zaustavljanju; iz njega se snimak može i odbaciti (`Odustani` + potvrda = isto brisanje kao `Delete`).
 
-Sledljivost: `UC-04`; `REQ-20`–`REQ-27`; `TR-SW-10`–`TR-SW-15`, `TR-SW-19`; `TC-20`–`TC-27`, `TC-50`.
+Sledljivost: `UC-04`; `REQ-20`–`REQ-27`; `TR-SW-10`–`TR-SW-15`, `TR-SW-19`, `TR-SW-23`; `TC-20`–`TC-27`, `TC-50`.
 
 ```mermaid
 sequenceDiagram
@@ -335,7 +335,7 @@ sequenceDiagram
   PVR-)API: REC_STATUS stopped
   API-)M: SSE REC_STATUS stopped
   M-->>P: dijalog za naziv i lokaciju
-  alt ENTER
+  alt ENTER ili Sačuvaj
     K->>P: naziv, lokacija
     M->>API: POST /api/record/save {recording_id, name, location}
     API->>STO: resolveInternalPath(location) — realpath unutar data_root
@@ -349,6 +349,12 @@ sequenceDiagram
     end
   else ESC
     M-->>P: zatvori, snimak ostaje pod podrazumevanim nazivom
+  else Odustani, potvrda ENTER
+    M->>API: DELETE /api/recordings/{recording_id}
+    API->>PVR: remove(recording_id, owner)
+    PVR->>STO: ukloni direktorijum snimka i recording.json
+    PVR->>CRY: deleteKeyTable(recording_id)
+    API-->>M: 200, poruka "Snimak je odbačen"
   end
 ```
 
@@ -501,7 +507,10 @@ stateDiagram-v2
   LiveTV --> EPG_grid : G
   EPG_grid --> LiveTV : ENTER (zap) / ESC / G
   LiveTV --> Dijalog_cuvanja : R (zaustavljanje snimanja)
-  Dijalog_cuvanja --> LiveTV : ENTER (200) / ESC
+  Dijalog_cuvanja --> LiveTV : ENTER / Sačuvaj (200) / ESC
+  Dijalog_cuvanja --> Potvrda_odbacivanja : Odustani
+  Potvrda_odbacivanja --> Dijalog_cuvanja : ESC
+  Potvrda_odbacivanja --> LiveTV : ENTER (DELETE 200)
   Dijalog_cuvanja --> Dijalog_cuvanja : 409 / 400 poruka
 
   LiveTV --> Settings : S
@@ -516,6 +525,7 @@ stateDiagram-v2
     Recordings --> Kategorije : ESC
     Kategorije --> Potvrda_odjave : Log Out
     Potvrda_odjave --> Kategorije : ESC
+    Kategorije --> Kategorije : M (Mute, globalni taster)
   }
   Settings --> LiveTV : ESC (iz Kategorije)
   Potvrda_odjave --> Login : ENTER
@@ -556,7 +566,7 @@ Slika za slajd: [`diagrams/state_ST-1.png`](./diagrams/state_ST-1.png)
 
 Svaki prelaz koji menja kanal, ključ ili prekida tok otvara novi Period i novi unos u `.keys.json`.
 
-Sledljivost: `REQ-20`–`REQ-26`; `TR-SW-10`–`TR-SW-15`.
+Sledljivost: `REQ-20`–`REQ-26`; `TR-SW-10`–`TR-SW-15`, `TR-SW-23`.
 
 ```mermaid
 stateDiagram-v2
@@ -574,6 +584,7 @@ stateDiagram-v2
   NoSignal_Recording --> Stopping : R / manje od 500 MB
   Stopping --> AwaitSave : closeKeyEntry, recording.json
   AwaitSave --> Idle : ENTER (save) / ESC (podrazumevani naziv)
+  AwaitSave --> Idle : Odustani + potvrda (delete snimka i keys.json)
 
   note right of NoSignal_Recording
     upisuje se SIGNAL LOST segment

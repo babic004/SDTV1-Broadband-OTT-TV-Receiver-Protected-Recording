@@ -3,7 +3,7 @@
 **Dokument:** Matrica sledljivosti (*Traceability Matrix*)  
 **Oznaka projekta:** O03 | **Grupa:** G7 (Grupa 7)  
 **Članovi tima:** Obradović Duško (RA 40/2023), Stevanović Siniša (RA 58/2023), Babić Nikola (RA 94/2023)  
-**Datum:** 30.11.2026. | **Verzija:** 1.2
+**Datum:** 01.12.2026. | **Verzija:** 1.3
 
 ---
 
@@ -30,7 +30,7 @@ Povezani dokumenti specifikacije:
 | :--- | :--- | :--- | :--- | :--- | :--- | :--- | :--- |
 | **HLR-01** | Obavezno | `US-01`, `US-14` | `UC-01`, `UC-08` | `REQ-01`, `REQ-02`, `REQ-35` | `NFR-05`, `NFR-08` | `TR-SW-01`, `TR-SW-02`, `TR-SW-04`, `TR-SW-24` | `TC-01`, `TC-02`, `TC-35` |
 | **HLR-02** | Obavezno | `US-01`–`US-07` | `UC-01`, `UC-02`, `UC-03` | `REQ-03`–`REQ-18` | `NFR-02`, `NFR-03`, `NFR-05`, `NFR-10` | `TR-SW-03`, `TR-SW-05`–`TR-SW-09`, `TR-SW-24`–`TR-SW-26` | `TC-03`–`TC-18`, `TC-49` |
-| **HLR-03** | Obavezno | `US-08`, `US-09`, `US-10` | `UC-02`, `UC-04`, `UC-08` | `REQ-20`–`REQ-26`, `REQ-35` | `NFR-06`, `NFR-09`, `NFR-13` | `TR-SW-04`, `TR-SW-10`–`TR-SW-15`, `TR-SW-19`, `TR-SW-24` | `TC-20`–`TC-26`, `TC-35`, `TC-50` |
+| **HLR-03** | Obavezno | `US-08`, `US-09`, `US-10` | `UC-02`, `UC-04`, `UC-08` | `REQ-20`–`REQ-26`, `REQ-35` | `NFR-06`, `NFR-09`, `NFR-13` | `TR-SW-04`, `TR-SW-10`–`TR-SW-15`, `TR-SW-19`, `TR-SW-23`, `TR-SW-24` | `TC-20`–`TC-26`, `TC-35`, `TC-50` |
 | **HLR-04** | Obavezno | `US-11`, `US-12`, `US-13`, `US-15`, `US-16` | `UC-01`, `UC-06`, `UC-07` | `REQ-28`–`REQ-34` | `NFR-04`, `NFR-07`, `NFR-08`, `NFR-12` | `TR-SW-08`, `TR-SW-16`–`TR-SW-18`, `TR-SW-20`, `TR-SW-23`, `TR-SW-24`, `TR-SW-26` | `TC-28`–`TC-34` |
 | **HLR-05** | Proširenje | `US-17`, `US-18` | `UC-06`, `UC-07` | `REQ-29`, `REQ-36`, `REQ-37`, `REQ-38` | `NFR-06` | `TR-SW-19`, `TR-SW-21`, `TR-SW-22`, `TR-SW-24`–`TR-SW-26` | `TC-29`, `TC-36`, `TC-37`, `TC-38` |
 | **HLR-06** | Proširenje | `US-19`, `US-20` | `UC-05`, `UC-08` | `REQ-39`–`REQ-47` | `NFR-03`, `NFR-13` | `TR-SW-03`, `TR-SW-19`, `TR-SW-24`, `TR-SW-26`–`TR-SW-28` | `TC-39`–`TC-47` |
@@ -73,7 +73,7 @@ Napomena: `NFR-15` (nezavisna verifikacija medija i formalna evidencija provere)
 | **REQ-23** | Kontinuitet snimanja pri promeni kanala | Obavezno | `US-08` | `UC-04` | `HLR-03`, `HLR-11` | `NFR-11` | `TR-SW-13`, `TR-SW-24` | `TC-23` | Sistemski |
 | **REQ-24** | Nadzor slobodnog prostora na uređaju (prag $500\text{ MB}$) | Obavezno | `US-08` | `UC-04` | `HLR-03`, `HLR-08` | `NFR-13` | `TR-SW-14`, `TR-SW-24` | `TC-24` | Jedinični + Sistemski |
 | **REQ-25** | Pauziranje i nastavljanje snimanja (`SPACE`) | Obavezno | `US-09` | `UC-04` | `HLR-03`, `HLR-07`, `HLR-10` | — | `TR-SW-13`, `TR-SW-24` | `TC-25` | Sistemski |
-| **REQ-26** | Zaustavljanje snimanja i izmena naziva i interne lokacije | Obavezno | `US-10` | `UC-04` | `HLR-03`, `HLR-07`, `HLR-08` | `NFR-06` | `TR-SW-15`, `TR-SW-19`, `TR-SW-24` | `TC-26` | Integracioni + Prihvatanje |
+| **REQ-26** | Zaustavljanje snimanja i izmena naziva i interne lokacije | Obavezno | `US-10` | `UC-04` | `HLR-03`, `HLR-07`, `HLR-08` | `NFR-06` | `TR-SW-15`, `TR-SW-19`, `TR-SW-23`, `TR-SW-24` | `TC-26` | Integracioni + Prihvatanje |
 | **REQ-27** | Zabrana upisa i kopiranja snimaka na eksterne medijume | Obavezno | `US-10`, `US-17` | `UC-04`, `UC-07` | `HLR-08`, `HLR-10` | `NFR-06` | `TR-SW-19`, `TR-SW-24` | `TC-27` | Jedinični |
 | **REQ-28** | Lista snimaka izolovana po korisniku (online i offline) | Obavezno | `US-11`, `US-13` | `UC-06` | `HLR-04`, `HLR-07`, `HLR-10` | `NFR-08`, `NFR-12` | `TR-SW-20`, `TR-SW-24` | `TC-28` | Integracioni + Sistemski |
 | **REQ-29** | Kontekstni padajući meni akcija nad snimkom | Obavezno | `US-11` | `UC-06`, `UC-07` | `HLR-04`, `HLR-05`, `HLR-07` | — | `TR-SW-24`, `TR-SW-26` | `TC-29` | Integracioni |
@@ -146,7 +146,7 @@ Napomena: `NFR-15` (nezavisna verifikacija medija i formalna evidencija provere)
 | **TR-SW-20** | Filtriranje liste snimaka i HTTP `403` kontrola vlasništva | MW (`PVR Control`, `I_WebControlAPI`) | `REQ-28` | `NFR-08` | `TC-28` |
 | **TR-SW-21** | Interno kopiranje snimka i kloniranje `.keys.json` (`Copy`) | MW (`PVR Control`) + PAL (`I_StoragePAL`, `I_SystemCryptoPAL`) | `REQ-36` | `NFR-06`, `NFR-07`, `NFR-13` | `TC-36` |
 | **TR-SW-22** | Enkriptovano skraćivanje (`Cut`) i reindeksiranje `.keys.json` | MW (`PVR Control`) + PAL (`I_SystemCryptoPAL`) | `REQ-37`, `REQ-38` | `NFR-06`, `NFR-11`, `NFR-15` | `TC-37`, `TC-38` |
-| **TR-SW-23** | Atomično uklanjanje snimka, metapodataka i `.keys.json` (`Delete`) | MW (`PVR Control`) + PAL (`I_StoragePAL`, `I_SystemCryptoPAL`) | `REQ-34` | `NFR-08` | `TC-34` |
+| **TR-SW-23** | Atomično uklanjanje snimka, metapodataka i `.keys.json` (`Delete`) | MW (`PVR Control`) + PAL (`I_StoragePAL`, `I_SystemCryptoPAL`) | `REQ-26`, `REQ-34` | `NFR-08` | `TC-26`, `TC-34` |
 | **TR-SW-24** | Lokalni REST/SSE most (`I_WebControlAPI`) i CORS | MW (`Local HTTP/SSE Bridge`) | `REQ-01`–`REQ-47` | `NFR-01` | `TC-01`–`TC-50` |
 | **TR-SW-25** | Asinhrono izvršavanje u nitima i otkazivanje (`request_id`) | MW (`Service Control`, `PVR Control`, `OS/Threading`) | `REQ-09`, `REQ-12`, `REQ-36`, `REQ-38` | `NFR-01`, `NFR-02` | `TC-09`, `TC-12`, `TC-36`, `TC-38`, `TC-48` |
 | **TR-SW-26** | MVP Web UI, `KeyboardEvent` ruter i OSD tajmeri | Web App (`View` / `Presenter` / `Model`) | `REQ-08`–`REQ-19`, `REQ-29`, `REQ-32`, `REQ-33`, `REQ-39` | `NFR-01`, `NFR-02`, `NFR-03`, `NFR-04` | `TC-08`–`TC-19`, `TC-29`, `TC-32`, `TC-33`, `TC-39`, `TC-48` |

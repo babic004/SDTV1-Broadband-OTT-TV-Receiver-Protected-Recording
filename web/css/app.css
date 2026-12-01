@@ -108,6 +108,10 @@ html, body {
 .dialog { left: 50%; top: 50%; transform: translate(-50%, -50%); width: 820px; }
 .choice-row { display: flex; gap: 16px; margin-top: 18px; }
 .choice-row .choice { padding: 10px 26px; border-radius: 8px; background: #1e293b; }
+.choice.save, .choice.discard { font: inherit; color: var(--text); border: 2px solid #334155; cursor: pointer; }
+.choice.save:focus { border-color: var(--accent); outline: none; background: var(--accent-soft); }
+.choice-row.spread { justify-content: space-between; }   /* prvo dugme u levom, poslednje u desnom uglu */
+.choice.discard:focus { border-color: var(--danger); outline: none; color: var(--danger); }
 .playback-osd { left: 48px; right: 48px; bottom: 48px; background: var(--bg); }
 .playback-osd .top { display: flex; justify-content: space-between; }
 .countdown { font-size: 2em; font-weight: 700; color: var(--warn); }

@@ -1,6 +1,6 @@
 # Grupa 7 — O03 — Otvorena pitanja za implementaciju
 
-**Datum:** 30.11.2026. | **Verzija:** 1.7
+**Datum:** 01.12.2026. | **Verzija:** 1.8
 
 Spisak pitanja na koja trenutna dokumentacija (`specification/*.md` posle `TR-SW.md` v2.2, `test_specification.md` v1.1, `architecture_design.md`, `dataflow_signal_path.md`) **ne daje odgovor**, a od kojih zavisi implementacija.
 
@@ -220,7 +220,7 @@ Od 91 otvorenog pitanja, za **UML sekvence, dijagram stanja i demo program** pot
 | **Sekvence: head-end / OTT MW API** | Q-10, Q-11, Q-12, Q-13, Q-15, Q-17, Q-28, Q-30 |
 | **Sekvence: UI ↔ middleware** | Q-44, Q-45, Q-46, Q-34 |
 | **Sekvence i stanja: prekid mreže** | Q-33, Q-35, Q-37, Q-38, Q-108 |
-| **Sekvence i stanja: snimanje i reprodukcija** | Q-53, Q-54, Q-64, Q-65, Q-66, Q-67, Q-89, Q-122 |
+| **Sekvence i stanja: snimanje i reprodukcija** | Q-53, Q-54, Q-64, Q-65, Q-66, Q-67, Q-89, Q-122, Q-127 |
 | **Head-end implementacija** | Q-05, Q-07, Q-22, Q-23, Q-24, Q-25, Q-26 |
 | **Demo scenario** | Q-03, Q-04, Q-08, Q-09, Q-58, Q-59, Q-60, Q-118 |
 | **Okruženje i tim** | Q-42, Q-43, Q-47, Q-49, Q-79, Q-82, Q-84, Q-93, Q-94, Q-95, Q-96 |
@@ -234,3 +234,8 @@ Od 91 otvorenog pitanja, za **UML sekvence, dijagram stanja i demo program** pot
 | Q-125 | P1 | Odakle middleware dobija **video „No Signal”** koji upisuje u snimak? Npr. unapred pripremljeni segmenti od 2 s u istom profilu kao kanali, sa tišinom u audiju. Ko ih pravi? | PVR, priprema medija | ✅ Odluka dizajna (delegirano 30.11.2026): pripremljeni „SIGNAL LOST” segment (`scripts/make_signal_lost.sh`), upisuje se uz prepravku `tfdt` — `interfaces.md` Sek. 5.1. |
 | Q-126 | P2 | Lista kanala na disku važi 30 min: da li se, kao EPG, **osvežava na svakih 30 min** dok ima mreže? Šta se prikazuje ako se prijemnik pokrene bez mreže **posle** isteka 30 min? | `TR-SW-02`, `TC-02` | ✅ Bez mreže se lista ne može ni preuzeti; posle isteka keša → „No Signal”. |
 
+## Q. Odluke iz implementacije (01.12.2026)
+
+| ID | P | Pitanje | Zašto je bitno / gde utiče | Odgovor |
+| :--- | :--- | :--- | :--- | :--- |
+| Q-127 | P2 | Da li korisnik posle zaustavljanja snimanja može da **odbaci** snimak direktno iz dijaloga za čuvanje, umesto da ga briše naknadno iz liste snimaka? Do sada je `REQ-26` naglašavao da odustajanje (`ESC`) nikad ne gubi snimak. | `REQ-26`, `UC-04`, `US-10`, `TR-SW-23`, `TC-26`, SEQ-4, ST-1, ST-2 | ✅ **Da.** Dijalog ima dugmad `Sačuvaj` i `Odustani`. `Odustani` traži potvrdu (`ENTER` = trajno brisanje snimka, metapodataka i `.keys.json` preko istog `DELETE /api/recordings/{id}` kao `Delete`; `ESC` = povratak u dijalog). `ESC` u samom dijalogu i dalje čuva snimak pod podrazumevanim nazivom. |

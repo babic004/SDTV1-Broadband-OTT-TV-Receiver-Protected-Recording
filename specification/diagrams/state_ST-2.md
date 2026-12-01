@@ -1,7 +1,7 @@
 # ST-2 — Stanja snimanja (PVR Control)
 
 Svaki prelaz koji menja kanal, ključ ili prekida tok otvara novi Period i novi unos u `.keys.json`.  
-Sledljivost: `REQ-20`–`REQ-26`; `TR-SW-10`–`TR-SW-15`. Opis: [sequence_state_diagrams.md](../sequence_state_diagrams.md).
+Sledljivost: `REQ-20`–`REQ-26`; `TR-SW-10`–`TR-SW-15`, `TR-SW-23`. Opis: [sequence_state_diagrams.md](../sequence_state_diagrams.md).
 
 ```mermaid
 stateDiagram-v2
@@ -19,6 +19,7 @@ stateDiagram-v2
   NoSignal_Recording --> Stopping : R / manje od 500 MB
   Stopping --> AwaitSave : closeKeyEntry, recording.json
   AwaitSave --> Idle : ENTER (save) / ESC (podrazumevani naziv)
+  AwaitSave --> Idle : Odustani + potvrda (delete snimka i keys.json)
 
   note right of NoSignal_Recording
     upisuje se SIGNAL LOST segment

@@ -199,10 +199,7 @@ export class LiveScreen extends Screen {
   }
 
   toggleMute() {
-    const s = this.app.state.settings;
-    s.muted = !s.muted;
-    this.app.saveSettings({ muted: s.muted });
-    this.updateMuteOsd();
+    this.app.toggleMute();
     return true;
   }
 

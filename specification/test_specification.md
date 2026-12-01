@@ -3,7 +3,7 @@
 **Dokument:** Specifikacija i plan provere (*Test Specification & Verification Plan*)  
 **Oznaka projekta:** O03 | **Grupa:** G7 (Grupa 7)  
 **Članovi tima:** Obradović Duško (RA 40/2023), Stevanović Siniša (RA 58/2023), Babić Nikola (RA 94/2023)  
-**Datum:** 30.11.2026. | **Verzija:** 1.8
+**Datum:** 01.12.2026. | **Verzija:** 1.9
 
 ---
 
@@ -230,7 +230,8 @@ Ključ se menja na svakih $16\text{ s}$ (8 segmenata od 2 s; Q-22). Slučajevi k
 * **Koraci:**
   1. Pritisnuti `M`, proveriti zvuk i OSD indikator `Mute`, zatim ponovo `M`.
   2. Ponovo pritisnuti `M` (pri $40\%$), a zatim pritisnuti `+` (i ponoviti sa `-`).
-* **Očekivani rezultat:** `M` utišava i vraća $40\%$; pritisak `+` iz Mute stanja automatski gasi Mute i postavlja jačinu na **$45\%$** (a `-` na **$35\%$**), ne od $0\%$.
+  3. Otvoriti Podešavanja (`S`), pritisnuti `M`, otvoriti *Audio* i proveriti stavku *Jačina zvuka*, pa ponovo pritisnuti `M`.
+* **Očekivani rezultat:** `M` utišava i vraća $40\%$; pritisak `+` iz Mute stanja automatski gasi Mute i postavlja jačinu na **$45\%$** (a `-` na **$35\%$**), ne od $0\%$; `M` je globalni taster i radi i dok su otvorena Podešavanja: zvuk se gasi i vraća, indikator `Mute` se ažurira, a *Jačina zvuka* prikazuje `40% · Mute` dok je Mute uključen.
 * **Stvarni rezultat i dokaz:** *Očekivani dokazi:* Audio/UI log + screenshot. | **Status:** `nije izvršeno`
 
 #### TC-17 — Prikaz elektronskog programskog vodiča (EPG) (`G`)
@@ -330,13 +331,14 @@ Ključ se menja na svakih $16\text{ s}$ (8 segmenata od 2 s; Q-22). Slučajevi k
 * **Stvarni rezultat i dokaz:** *Očekivani dokazi:* Metapodaci trajanja + `.keys.json` + screenshot `⏸ PAUZA`. | **Status:** `nije izvršeno`
 
 #### TC-26 — Zaustavljanje snimanja i dijalog za izmenu naziva i interne lokacije
-* **Tip testa:** Integracioni + Prihvatanje | **Zahtevi:** `REQ-26`, `NFR-06`, `TR-SW-15`, `TR-SW-19`
+* **Tip testa:** Integracioni + Prihvatanje | **Zahtevi:** `REQ-26`, `NFR-06`, `TR-SW-15`, `TR-SW-19`, `TR-SW-23`
 * **Preduslovi i ulaz:** Aktivno snimanje na `CH1`.
 * **Koraci:**
   1. Pritisnuti `R`, izmeniti naziv u `vest_test` i internu putanju u `./recordings/sub/`, pa potvrditi sa `ENTER`.
   2. Ponoviti snimanje, na `R` uneti eksternu putanju `/media/usb/test` → `ENTER`, zatim prazan naziv → `ENTER`, zatim `ESC`.
-* **Očekivani rezultat:** (1) Snimak je premešten/preimenovan, veza ka `.keys.json` očuvana, prikazana poruka **"Snimanje završeno. Snimak je sačuvan: `vest_test`."** i `Play` radi; (2) eksterna putanja odbijena (*"Dozvoljene su samo interne lokacije uređaja"*), prazan naziv odbijen, `ESC` čuva snimak pod podrazumevanim `YYYY:MM:DD_HH:MM_CHANNEL`.
-* **Stvarni rezultat i dokaz:** *Očekivani dokazi:* `ls` izlaz, screenshot poruke i `Play` potvrda. | **Status:** `nije izvršeno`
+  3. Ponoviti snimanje, na `R` sa `Tab` doći do dugmadi, sa `→` izabrati `Odustani` i pritisnuti `ENTER`; u potvrdi pritisnuti `ESC`. Zatim ponovo izabrati `Odustani` i potvrditi sa `ENTER`.
+* **Očekivani rezultat:** (1) Snimak je premešten/preimenovan, veza ka `.keys.json` očuvana, prikazana poruka **"Snimanje završeno. Snimak je sačuvan: `vest_test`."** i `Play` radi; (2) eksterna putanja odbijena (*"Dozvoljene su samo interne lokacije uređaja"*), prazan naziv odbijen, `ESC` čuva snimak pod podrazumevanim `YYYY:MM:DD_HH:MM_CHANNEL`; (3) posle `ESC` u potvrdi dijalog za čuvanje ostaje otvoren i snimak postoji; posle `ENTER` prikazana je poruka **"Snimak je odbačen"**, direktorijum snimka i `./sys_mem/keys/<recording_id>.keys.json` više ne postoje, a snimak se ne vidi u listi snimaka (`P`). Novo snimanje (`R`) odmah posle toga radi.
+* **Stvarni rezultat i dokaz:** *Očekivani dokazi:* `ls` izlaz (i pre/posle odbacivanja), screenshot poruka i `Play` potvrda. | **Status:** `nije izvršeno`
 
 #### TC-27 — Zabrana upisa/kopiranja na eksterne medijume i path-traversal zaštita
 * **Tip testa:** Jedinični | **Zahtevi:** `REQ-27`, `NFR-06`, `TR-SW-19`
