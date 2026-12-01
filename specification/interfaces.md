@@ -3,7 +3,7 @@
 **Dokument:** Ugovori interfejsa, formati, portovi i konfiguracija (*Interfaces & Configuration*)  
 **Oznaka projekta:** O03 | **Grupa:** G7 (Grupa 7)  
 **Članovi tima:** Obradović Duško (RA 40/2023), Stevanović Siniša (RA 58/2023), Babić Nikola (RA 94/2023)  
-**Datum:** 30.11.2026. | **Verzija:** 0.2
+**Datum:** 30.11.2026. | **Verzija:** 0.3
 
 ---
 
@@ -156,13 +156,13 @@ Format: `event: <IME>` + `data: <JSON>`.
 | Povratak | Uvek **live**: nastavlja se od poslednjeg pristiglog ispravno dešifrovanog segmenta, nedešifrovani se preskaču | Q-108 |
 | Promena kanala tokom „No Signal” | Dozvoljena | Q-37 |
 | `GET CHANNEL KEY` ne uspe pri promeni kanala tokom snimanja | Isto kao „No Signal” | Q-36 |
-| **Snimanje dok je „No Signal” (iz bilo kog razloga)** | Snimanje se ne prekida; na pozicije bez signala upisuje se **„SIGNAL LOST” segment** (Sek. 5.1), a u `.keys.json` unos sa `key_id = 0` i `key_hex` = 32 nule. XOR sa nultim ključem ne menja bajtove, pa je slate na disku čitljiv bez ključa. To ne narušava `NFR-06`, jer slate nije zaštićeni program. | Q-35, Q-124 |
+| **Snimanje dok je „No Signal” (iz bilo kog razloga)** | **Otvoreno:** očekivani sadržaj snimka nije utvrđen. Opis segmenta ispod je raniji tehnički predlog i nije kriterijum prihvatanja dok se ne razreše Q-35 i Q-124. | Q-35, Q-124 |
 | Povratak signala tokom snimanja | Nastavlja se u isti snimak, sa novim unosom u `.keys.json` | Q-116 |
 | Internet head-end-a se vrati (pass-through kanal) | Automatski oporavak, isti mehanizam od 0,5 s | Q-119 |
 
-### 5.1 „SIGNAL LOST” segment (Q-125)
+### 5.1 Predlog „SIGNAL LOST” segmenta (Q-125; odluka o upotrebi otvorena)
 
-* OSD sloj se ne snima: snima se tok podataka, a OSD se iscrtava u pregledaču. Zato middleware upisuje poseban **„SIGNAL LOST” segment**.
+* Predlog: OSD sloj se ne snima; middleware upisuje poseban **„SIGNAL LOST” segment**. Ovaj predlog ne određuje očekivani sadržaj snimka dok su Q-35 i Q-124 otvoreni.
 * Sadržaj: 2 s videa 1920×1080, 25 fps, H.264 Main (crna podloga i beli tekst „SIGNAL LOST”) + 2 s AAC tišine, 48 kHz stereo. Fajlovi: `init-video.mp4`, `init-audio.mp4`, `video.m4s`, `audio.m4s`.
 * Priprema: jednokratno skriptom [`scripts/make_signal_lost.sh`](../scripts/make_signal_lost.sh) (`FFmpeg`); fajlovi idu u `assets/signal_lost/` pored middleware-a.
 * Upis: za svaki segment od 2 s bez signala middleware upisuje kopiju slate segmenta i ažurira `tfdt` (*baseMediaDecodeTime*) i `mfhd` (*sequence_number*), da vremenska osa bude rastuća. Svaki interval bez signala je **zaseban Period** u MPD-u snimka (AD-04), sa slate `init-*.mp4`.
@@ -219,7 +219,7 @@ Sve putanje, portovi i vremenske konstante middleware-a nalaze se u **jednom faj
 | Pitanje | Odluka |
 | :--- | :--- |
 | Q-03 Demo ključeva nad snimkom | Skripta `scripts/demo_keys.sh`: `missing <id>` preimenuje `.keys.json` u `.bak`, `corrupt <id>` menja `key_hex` prvog unosa, `restore <id>` vraća original |
-| Q-04 Minimalni obim | Sve **Obavezne** REQ (`REQ-01`–`REQ-35`) + `Copy` i `Cut` (`REQ-36`–`REQ-38`, u demo koraku 5). Puna podešavanja (`REQ-39`–`REQ-42`) i zakazivanje (`REQ-43`–`REQ-47`) — ako ostane vremena |
+| Q-04 Minimalni obim | Sve **Obavezne** REQ (`REQ-01`–`REQ-35`, `REQ-48`–`REQ-51`, `REQ-63`–`REQ-64`, `REQ-66`–`REQ-67`) + `Copy` i `Cut` (`REQ-36`–`REQ-38`, u demo koraku 5). Proširenja ostaju opciona. |
 | Q-06 XOR-128 | Ostaje; preporuka: kratko potvrditi na konsultacijama |
 | Q-39 Neuspelo osvežavanje EPG-a | Ponovni pokušaj na 60 s do uspeha, zatim redovno na 30 min |
 | Q-40 Zastareo EPG | Ako u kešu nema emisije za trenutno vreme → `available: false` za `now` (poruka iz `REQ-14`) |

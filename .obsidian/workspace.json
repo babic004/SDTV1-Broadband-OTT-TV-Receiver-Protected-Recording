@@ -13,12 +13,12 @@
             "state": {
               "type": "markdown",
               "state": {
-                "file": "README.md",
+                "file": "specification/TR-SW.md",
                 "mode": "source",
                 "source": false
               },
               "icon": "lucide-file",
-              "title": "README"
+              "title": "TR-SW"
             }
           }
         ]
@@ -190,17 +190,22 @@
   },
   "active": "800370f78b710a73",
   "lastOpenFiles": [
-    "specification/assumptions.md",
-    "build/o03_tests[1]_tests.cmake",
-    "build/o03_tests",
+    "specification/FR.md",
+    "specification/HLR.md",
+    "specification/NFR.md",
+    "specification/interfaces.md",
+    "specification/TR-SW.md",
+    "build/CMakeFiles/Progress/20",
+    "build/CMakeFiles/Progress/25",
+    "build/CMakeFiles/Progress/24",
+    "build/CMakeFiles/Progress/23",
+    "build/CMakeFiles/Progress/22",
     "build/CMakeFiles/Progress/26",
-    "build/CMakeFiles/o03_tests.dir/tests/test_pvr_naming.cpp.o",
-    "build/CMakeFiles/o03_tests.dir/tests/test_pvr_naming.cpp.o.d",
-    "build/o03_receiver",
     "build/CMakeFiles/Progress/21",
-    "build/CMakeFiles/o03_receiver.dir/src/main.cpp.o",
-    "build/CMakeFiles/o03_receiver.dir/src/main.cpp.o.d",
-    "build/CMakeFiles/o03_tests.dir/tests/test_crypto.cpp.o",
+    "build/CMakeFiles/o03_tests.dir/compiler_depend.internal",
+    "build/CMakeFiles/o03_receiver.dir/compiler_depend.internal",
+    "build/CMakeFiles/Progress/18",
+    "specification/assumptions.md",
     "tests/e2e/node_modules/puppeteer-core/README.md",
     "tests/e2e/node_modules/chromium-bidi/README.md",
     "tests/e2e/node_modules/puppeteer-core/src/bidi/core/README.md",
@@ -221,11 +226,6 @@
     "tests/e2e/node_modules/socks/README.md",
     "tests/e2e/node_modules/ast-types/README.md",
     "tests/e2e/node_modules/pac-resolver/README.md",
-    "tests/e2e/node_modules/source-map/CHANGELOG.md",
-    "tests/e2e/node_modules/ws/README.md",
-    "tests/e2e/node_modules/get-uri/README.md",
-    "tests/e2e/node_modules/socks/docs/examples/typescript/connectExample.md",
-    "tests/e2e/node_modules/socks/docs/examples/typescript/bindExample.md",
     "tests/evidence/e2e/16_settings_recordings.png",
     "tests/evidence/e2e/15_outage_no_signal.png",
     "tests/evidence/e2e/14_wrong_key_no_signal.png",
