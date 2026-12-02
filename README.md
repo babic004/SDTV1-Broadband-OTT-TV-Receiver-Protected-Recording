@@ -127,7 +127,7 @@ Integracioni i E2E testovi traže pokrenut sistem (`scripts/run_demo.sh --no-bro
 ├── assets/signal_lost/   # segment „SIGNAL LOST” za snimanje bez signala
 ├── scripts/              # install_deps, run_demo, stop_demo, check_env, prepare_media, yt_dl, media_utils, make_signal_lost, demo_keys
 ├── tests/                # integration/, e2e/, evidence/
-├── specification/        # HLR, FR, NFR, TR-SW, arhitektura, interfejsi, dijagrami, testovi, pretpostavke
+├── specification/        # HLR, FR, NFR, TR-SW, arhitektura, interfejsi, dijagrami, testovi, pretpostavke, nacin rada i postupak
 ├── AI_CONTEXT/           # kontekst projekta za nastavak rada
 └── open-questions.md     # pitanja i odluke tima
 ```
