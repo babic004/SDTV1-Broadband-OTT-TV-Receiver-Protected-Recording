@@ -13,12 +13,12 @@
             "state": {
               "type": "markdown",
               "state": {
-                "file": "specification/TR-SW.md",
+                "file": "specification/workflow_and_team_division.md",
                 "mode": "source",
                 "source": false
               },
               "icon": "lucide-file",
-              "title": "TR-SW"
+              "title": "workflow_and_team_division"
             }
           }
         ]
@@ -83,7 +83,7 @@
       }
     ],
     "direction": "horizontal",
-    "width": 300
+    "width": 250.32421875
   },
   "right": {
     "id": "479cfbe666b5d919",
@@ -190,11 +190,13 @@
   },
   "active": "800370f78b710a73",
   "lastOpenFiles": [
-    "specification/FR.md",
+    "tok.md",
+    "specification/workflow_and_team_division.md",
     "specification/HLR.md",
+    "specification/TR-SW.md",
+    "specification/FR.md",
     "specification/NFR.md",
     "specification/interfaces.md",
-    "specification/TR-SW.md",
     "build/CMakeFiles/Progress/20",
     "build/CMakeFiles/Progress/25",
     "build/CMakeFiles/Progress/24",
@@ -224,8 +226,6 @@
     "tests/e2e/node_modules/semver/README.md",
     "tests/e2e/node_modules/ip-address/README.md",
     "tests/e2e/node_modules/socks/README.md",
-    "tests/e2e/node_modules/ast-types/README.md",
-    "tests/e2e/node_modules/pac-resolver/README.md",
     "tests/evidence/e2e/16_settings_recordings.png",
     "tests/evidence/e2e/15_outage_no_signal.png",
     "tests/evidence/e2e/14_wrong_key_no_signal.png",
