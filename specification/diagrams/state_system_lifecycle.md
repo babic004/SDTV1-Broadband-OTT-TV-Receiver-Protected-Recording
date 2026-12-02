@@ -1,4 +1,4 @@
-# Objedinjeni dijagram stanja sistema (v2.1)
+# Objedinjeni dijagram stanja sistema (v2.2)
 
 ```mermaid
 %%{init: {"state": {"dividerMargin": 12, "padding": 10, "fontSize": 13}, "themeVariables": {"fontFamily": "Ubuntu, Noto Sans, DejaVu Sans, sans-serif", "fontSize": "13px"}}}%%
@@ -36,6 +36,8 @@ stateDiagram-v2
       [*] --> Kategorije
       Kategorije --> Podmeni : ENTER / →
       Podmeni --> Kategorije : ESC
+      Podmeni --> ExtendDialog : ENTER (snima se)
+      ExtendDialog --> Podmeni : ENTER / ESC
     }
     Settings --> LiveTV : ESC / S
     Settings --> Potvrda_odj : Log Out (ESC nazad)

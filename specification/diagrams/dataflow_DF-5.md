@@ -15,7 +15,7 @@ flowchart LR
     REC["<b>Receiver</b><br/>session · login · logout · quality<br/>channels · zap · record · schedule"]
     MODS["<b>ServiceControl · Setup · AbrCtrl</b><br/><b>EpgControl · Reminder · PvrControl</b><br/>poslovna logika i stanja"]
     OTTC["<b>OttClient + HttpClient</b><br/>libcurl · Bearer · 5 s / 2,5 s ABR"]
-    BUS["<b>EventBus</b><br/>11 SSE tipova događaja"]
+    BUS["<b>EventBus</b><br/>13 SSE tipova događaja"]
   end
 
   subgraph MEM["SHARED MEMORY — Disk (data_root/state/)"]

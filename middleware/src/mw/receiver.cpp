@@ -13,7 +13,11 @@ Receiver::Receiver(const Config& config, Setup& setup, OttClient& ott, ServiceCo
     : config_(config), setup_(setup), ott_(ott), services_(services), epg_(epg), live_(live), pvr_(pvr),
       reminder_(reminder), storage_(storage), events_(events) {
   reminder_.setCallbacks([this](const ScheduleItem& i) { return startScheduled(i); },
-                         [this](const ScheduleItem& i) { stopScheduled(i); }, [this] { return currentUser(); });
+                         [this](const ScheduleItem& i) { stopScheduled(i); }, [this] { return currentUser(); },
+                         [this](const ScheduleItem&) {
+                           std::lock_guard<std::mutex> lock(mutex_);
+                           return !scheduledRecordingId_.empty() && pvr_.activeRecordingId() == scheduledRecordingId_;
+                         });
   applyQualitySetting(setup_.settings());
 }
 
@@ -280,6 +284,9 @@ json Receiver::scheduleList() const { return {{"schedule", reminder_.list(curren
 OpResult Receiver::scheduleCancel(const std::string& id) { return reminder_.cancel(id, currentUser()); }
 OpResult Receiver::scheduleDecide(const std::string& id, const std::string& action) {
   return reminder_.decide(id, currentUser(), action);
+}
+OpResult Receiver::scheduleExtend(const std::string& id, const std::string& end) {
+  return reminder_.extend(id, currentUser(), end);
 }
 
 bool Receiver::startScheduled(const ScheduleItem& item) {

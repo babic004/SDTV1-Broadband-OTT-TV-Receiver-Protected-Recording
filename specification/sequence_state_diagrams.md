@@ -3,30 +3,30 @@
 **Dokument:** UML dijagrami sekvence i stanja sistema (objedinjeni + pojedinačni `SEQ-1`–`SEQ-8`, `ST-1`–`ST-3`)  
 **Oznaka projekta:** O03 | **Grupa:** G7 (Grupa 7)  
 **Članovi tima:** Obradović Duško (RA 40/2023), Stevanović Siniša (RA 58/2023), Babić Nikola (RA 94/2023)  
-**Datum:** 02.12.2026. | **Verzija:** 2.1
+**Datum:** 02.12.2026. | **Verzija:** 2.2
 
 ---
 
 ## 1. Svrha i konvencije
 
-Dokument sadrži **dva objedinjena dijagrama za PDF pregled** (`uml_sequence_full` i `state_system_lifecycle`) i **jedanaest pojedinačnih dijagrama za slajdove i detaljan uvid** (`SEQ-1`–`SEQ-8` i `ST-1`–`ST-3`), usklađene sa implementacijom v1.1 i dokumentima [interfaces.md](./interfaces.md) (v0.6) i [TR-SW.md](./TR-SW.md) (v4.1).
+Dokument sadrži **dva objedinjena dijagrama za PDF pregled** (`uml_sequence_full` i `state_system_lifecycle`) i **jedanaest pojedinačnih dijagrama za slajdove i detaljan uvid** (`SEQ-1`–`SEQ-8` i `ST-1`–`ST-3`), usklađene sa implementacijom v1.1 i dokumentima [interfaces.md](./interfaces.md) (v0.7) i [TR-SW.md](./TR-SW.md) (v4.2).
 
 * **Konvencije sekvence:** puna strelica = sinhroni poziv/HTTP zahtev · isprekidana = odgovor · otvoreni vrh (`-)`) = asinhroni poziv / SSE događaj (`EventBus`).
 * Izvori su u [`diagrams/`](./diagrams/), uz `.png` i `.svg` eksport.
 
 | ID | Dijagram | Sledljivost | Izvor / slika |
 | :--- | :--- | :--- | :--- |
-| **uml_sequence_full** | Objedinjena UML sekvenca (svih 5 životnih faza sistema) | `UC-01`–`UC-09`, `REQ-01`–`76` (`REQ-23`–`25`, `65` plan.), `TR-SW-01`–`50`, `TC-01`–`54` | [`uml_sequence_full.md`](./diagrams/uml_sequence_full.md) / [`.png`](./diagrams/uml_sequence_full.png) |
-| **state_system_lifecycle** | Objedinjeni dijagram stanja (`Router`, `LiveState`, `RecState`) | `REQ-01`–`22`, `26`–`71`, `73`–`76`; `TR-SW-06`–`22`, `35`–`43`, `48`–`50` | [`state_system_lifecycle.md`](./diagrams/state_system_lifecycle.md) / [`.png`](./diagrams/state_system_lifecycle.png) |
+| **uml_sequence_full** | Objedinjena UML sekvenca (svih 5 životnih faza sistema) | `UC-01`–`UC-09`, `REQ-01`–`76` (`REQ-23`–`25` plan.), `TR-SW-01`–`50`, `TC-01`–`55` | [`uml_sequence_full.md`](./diagrams/uml_sequence_full.md) / [`.png`](./diagrams/uml_sequence_full.png) |
+| **state_system_lifecycle** | Objedinjeni dijagram stanja (`Router`, `LiveState`, `RecState`) | `REQ-01`–`22`, `26`–`71`, `73`–`76`; `TR-SW-06`–`22`, `35`–`43`, `46`, `48`–`50` | [`state_system_lifecycle.md`](./diagrams/state_system_lifecycle.md) / [`.png`](./diagrams/state_system_lifecycle.png) |
 | **SEQ-1** | Pokretanje, prijava, lista kanala i EPG | `UC-01`; `REQ-01`–`03`, `08`, `71`; `TR-SW-02`–`05`, `13`, `31`, `36`; `TC-01`, `02`, `47` | [`seq_SEQ-1.md`](./diagrams/seq_SEQ-1.md) / [`.png`](./diagrams/seq_SEQ-1.png) |
 | **SEQ-2** | Promena kanala: debounce, otkazivanje, ključ i Live TV (`abr=off`) | `UC-02`; `REQ-03`, `04`, `08`–`10`, `14`, `15`; `TR-SW-05`, `07`–`09`, `13`, `32`, `37`, `38`, `49`; `TC-03`–`14` | [`seq_SEQ-2.md`](./diagrams/seq_SEQ-2.md) / [`.png`](./diagrams/seq_SEQ-2.png) |
 | **SEQ-3** | Rotacija ključa, prekid mreže i pogrešan ključ | `UC-01` A3; `REQ-03`, `05`–`07`, `28`; `TR-SW-10`–`12`, `19`, `20`, `49`; `TC-04`, `06`, `22`, `49` | [`seq_SEQ-3.md`](./diagrams/seq_SEQ-3.md) / [`.png`](./diagrams/seq_SEQ-3.png) |
 | **SEQ-4** | Ručno zaštićeno snimanje: start, pauza, zap, stop i čuvanje/odbacivanje | `UC-04`; `REQ-26`–`36`, `76`; `TR-SW-15`–`22`, `27`, `30`, `42`, `50`; `TC-20`–`27`, `50` | [`seq_SEQ-4.md`](./diagrams/seq_SEQ-4.md) / [`.png`](./diagrams/seq_SEQ-4.png) |
 | **SEQ-5** | Lista i reprodukcija snimka (online/offline) i greške ključa | `UC-06`; `REQ-37`–`43`; `TR-SW-23`–`26`, `43`, `50`; `TC-28`–`33` | [`seq_SEQ-5.md`](./diagrams/seq_SEQ-5.md) / [`.png`](./diagrams/seq_SEQ-5.png) |
-| **SEQ-6** | Zakazano snimanje *(proširenje; produženje `REQ-65` planirano u `TR-SW-46`)* | `UC-05`; `REQ-62`–`64`, `66`–`71`; `TR-SW-34`, `35`, `42`; `TC-43`–`47` | [`seq_SEQ-6.md`](./diagrams/seq_SEQ-6.md) / [`.png`](./diagrams/seq_SEQ-6.png) |
+| **SEQ-6** | Zakazano snimanje i produženje *(proširenje)* | `UC-05`; `REQ-62`–`71`; `TR-SW-34`, `35`, `42`, `46`; `TC-43`–`47`, `55` | [`seq_SEQ-6.md`](./diagrams/seq_SEQ-6.md) / [`.png`](./diagrams/seq_SEQ-6.png) |
 | **SEQ-7** | Osvežavanje liste kanala tokom rada (`yt_dl.py` ABR + `CHANNELS_UPDATED`) | `UC-09`; `REQ-72`; `TR-SW-04`, `07`, `14`, `31`, `47`; `TC-51` | [`seq_SEQ-7.md`](./diagrams/seq_SEQ-7.md) / [`.png`](./diagrams/seq_SEQ-7.png) |
 | **SEQ-8** | Adaptive streaming (ABR): pad mreže, oporavak i ručna granica | `UC-02` A-Q1–A-Q3, `UC-08`; `REQ-14`, `55`, `73`–`76`; `TR-SW-40`, `47`–`50`; `TC-40`, `52`–`54` | [`seq_SEQ-8.md`](./diagrams/seq_SEQ-8.md) / [`.png`](./diagrams/seq_SEQ-8.png) |
-| **ST-1** | Stanja aplikacije (`Router` stek, ekrani i tasteri) | `REQ-01`–`22`, `33`–`71`, `74`, `75`; `TR-SW-36`–`43`, `49` | [`state_ST-1.md`](./diagrams/state_ST-1.md) / [`.png`](./diagrams/state_ST-1.png) |
+| **ST-1** | Stanja aplikacije (`Router` stek, ekrani i tasteri) | `REQ-01`–`22`, `33`–`71`, `74`, `75`; `TR-SW-36`–`43`, `46`, `49` | [`state_ST-1.md`](./diagrams/state_ST-1.md) / [`.png`](./diagrams/state_ST-1.png) |
 | **ST-2** | Stanja snimanja (`PvrControl::RecState`) | `REQ-26`–`35`, `46`, `68`–`70`, `76`; `TR-SW-15`–`22`, `35`, `50` | [`state_ST-2.md`](./diagrams/state_ST-2.md) / [`.png`](./diagrams/state_ST-2.png) |
 | **ST-3** | Stanja Live signala (`LiveReceiver::LiveState`) | `REQ-03`–`07`, `28`, `45`, `46`, `73`–`75`; `TR-SW-06`–`12`, `48`, `49` | [`state_ST-3.md`](./diagrams/state_ST-3.md) / [`.png`](./diagrams/state_ST-3.png) |
 
@@ -106,7 +106,11 @@ sequenceDiagram
     end
     loop Tokom snimanja (Live reprodukcija ostaje neprekinuta)
       RX->>PVR: enkr. segment → pvrQueue(16) → writer_ fsync (CH4 lokalni ključ)
-      Note over PVR: Zap, pauza (SPACE), promena ABR ili NoSignal (slate 2 s) otvara Period p00x
+      Note over PVR: Zap, pauza (SPACE), promena ABR ili NoSignal (slate 2 s) → Period p00x, ispod 60 min → REC_SPACE_LOW
+    end
+    opt Produženje zakazanog (-60 s SCHEDULE_END_REMINDER ili lista snima se)
+      UI->>API: POST /api/schedule/{id}/extend {end}
+      API-->>UI: 200 novi kraj (ili 400 preklapanje)
     end
     K->>UI: R stop (ili istek zakazanog termina)
     API-->>UI: SSE REC_STOPPED → SaveDialog (save ili Potvrda_odbacivanja DELETE)
@@ -140,7 +144,7 @@ sequenceDiagram
 | **Faza 1 — Prijava, EPG i osvežavanje** | `UC-01`, `UC-09` | `REQ-01`, `02`, `08`, `15`, `18`, `19`, `71`, `72` | `TR-SW-01`–`05`, `13`, `14`, `31`, `36`; `TC-01`, `02`, `47`, `51` |
 | **Faza 2 — Zap, ključ, rotacija, `NoSignal`** | `UC-02`, `UC-01` A3 | `REQ-03`–`07`, `09`–`14`, `20`–`22`, `28` | `TR-SW-07`–`12`, `32`, `37`–`39`, `49`; `TC-03`–`16`, `49` |
 | **Faza 3 — ABR adaptacija i granica** | `UC-02` A-Q1–Q3, `UC-08` | `REQ-14`, `55`, `73`–`75` | `TR-SW-40`, `47`–`49`; `TC-40`, `52`–`54` |
-| **Faza 4 — PVR, zakazivanje, `Cut`/`Copy`** | `UC-04`, `UC-05`, `UC-07` | `REQ-26`–`36`, `44`–`49`, `58`–`64`, `66`–`71`, `76` | `TR-SW-15`–`22`, `27`–`30`, `33`–`35`, `42`, `50`; `TC-20`–`27`, `35`, `36`, `43`–`47`, `50` |
+| **Faza 4 — PVR, zakazivanje, `Cut`/`Copy`** | `UC-04`, `UC-05`, `UC-07` | `REQ-26`–`36`, `44`–`49`, `58`–`71`, `76` | `TR-SW-15`–`22`, `27`–`30`, `33`–`35`, `42`, `46`, `50`; `TC-20`–`27`, `35`, `36`, `43`–`47`, `50`, `55` |
 | **Faza 5 — Offline reprodukcija, `KEY_ERROR`, odjava** | `UC-06`, `UC-08` | `REQ-08`, `37`–`43`, `50`–`57` | `TR-SW-06`, `23`–`26`, `40`, `41`, `43`; `TC-28`–`34`, `38`–`42` |
 
 ---
@@ -187,6 +191,8 @@ stateDiagram-v2
       [*] --> Kategorije
       Kategorije --> Podmeni : ENTER / →
       Podmeni --> Kategorije : ESC
+      Podmeni --> ExtendDialog : ENTER (snima se)
+      ExtendDialog --> Podmeni : ENTER / ESC
     }
     Settings --> LiveTV : ESC / S
     Settings --> Potvrda_odj : Log Out (ESC nazad)
@@ -255,7 +261,7 @@ stateDiagram-v2
 
 | Kontekst | Dozvoljeni tasteri / prelazi i napomene |
 | :--- | :--- |
-| **`LiveTV` (`Gledanje` / `No_Signal`)** | `↑`/`↓` (`500 ms`), `0–9` (`2000 ms`), `+`/`-`/`M`, `L` (lista), `G` (EPG), `I` (Banner trajno), `R` (Start/Stop REC), `SPACE` (Pauza REC), `S` (Settings), `P` (Snimci). `SCHEDULE_REMINDER` otvara `ReminderDialog` iznad vrha steka. |
+| **`LiveTV` (`Gledanje` / `No_Signal`)** | `↑`/`↓` (`500 ms`), `0–9` (`2000 ms`), `+`/`-`/`M`, `L` (lista), `G` (EPG), `I` (Banner trajno), `R` (Start/Stop REC), `SPACE` (Pauza REC), `S` (Settings), `P` (Snimci). `SCHEDULE_REMINDER` otvara `ReminderDialog`, a `SCHEDULE_END_REMINDER` otvara `ExtendDialog` iznad vrha steka (gde god je aktivno zakazano snimanje). |
 | **`PlaybackScreen` (`Reprodukcija`)** | `SPACE` (pauza/nastavak), `←`/`→` (`±5 s`, `250 ms`), `+`/`-`/`M`, `ESC` (povratak na listu i nastavak Live TV-a). U `Greska_klj` kontrole premotavanja su blokirane. `LiveReceiver` ostaje aktivan u pozadini zbog snimanja (`Q-66`). |
 | **`Live_FSM` (`LiveState`)** | U `Playing`, `AbrController` menja `{rep}` bez gašenja sesije (`QUALITY_CHANGED`); rotacija promoviše `nextKey` i traži sledeći ključ. Svaki `zap()` gasi staru `Session.running` zastavicu i briše ključeve prethodnog kanala. |
 | **`Pvr_FSM` (`RecState`)** | U `Recording`, promena kanala, ABR kvaliteta, pauza ili oporavak otvaraju novi `<Period>` (`p00x/`). U `Paused`, `onLiveSegment()` odbacuje segmente. U `Rec_NoSig`, `slate_` nit svake `2 s` upisuje `SIGNAL LOST` (`key_id = 0`). |
@@ -673,17 +679,17 @@ Slika za slajd: [`diagrams/seq_SEQ-5.png`](./diagrams/seq_SEQ-5.png) ([`.svg`](.
 
 ---
 
-## 9. SEQ-6 — Zakazano snimanje *(proširenje)*
+## 9. SEQ-6 — Zakazano snimanje i produženje *(proširenje)*
 
-Validacija svih `5` pravila pri dodavanju (`POST /api/schedule`), sekundni nadzor u `Reminder::run()`, podsetnik `60 s` unapred (`SCHEDULE_REMINDER` + `POST /api/schedule/{id}/decision`), razrešenje sukoba sa ručnim snimanjem i evidencija propuštenog termina. *(Produženje termina `REQ-65` je planirano u `TR-SW-46`.)*
+Validacija svih `5` pravila pri dodavanju (`POST /api/schedule`, uključujući datume preko ponoći), sekundni nadzor u `Reminder::run()`, podsetnik `60 s` pre početka (`SCHEDULE_REMINDER` + `POST /api/schedule/{id}/decision`), razrešenje sukoba sa ručnim snimanjem, podsetnik `60 s` pre kraja (`SCHEDULE_END_REMINDER`) ili ručno iz liste (`● snima se`) za produženje (`POST /api/schedule/{id}/extend`) i evidencija propuštenog termina.
 
-Sledljivost: `UC-05`; `REQ-62`–`64`, `REQ-66`–`71`; `TR-SW-34`, `TR-SW-35`, `TR-SW-42`; `TC-43`–`47`.
+Sledljivost: `UC-05`; `REQ-62`–`71`; `TR-SW-34`, `TR-SW-35`, `TR-SW-42`, `TR-SW-46`; `TC-43`–`47`, `TC-55`.
 
 ```mermaid
 sequenceDiagram
   autonumber
   actor K as Korisnik
-  participant UI as UI Settings / ReminderDialog
+  participant UI as UI Settings / Dijalozi
   participant M as UI Model
   participant API as MW WebControlApi
   participant REM as MW Reminder
@@ -724,7 +730,26 @@ sequenceDiagram
         end
         REC->>REC: LiveReceiver::zap(ch, 0) + Setup::updateSettings(last_channel)
         REC->>PVR: start(owner, ch, program, location, name)
-        Note over REM: kada now >= end
+        opt Produženje tokom snimanja ili 60 s pre kraja (REQ-65)
+          alt 60 s pre kraja (ako nije ručno zaustavljen)
+            REM-)API: EventBus SCHEDULE_END_REMINDER {end, seconds_left 60}
+            API-)UI: SSE SCHEDULE_END_REMINDER → ExtendDialog (+15/+30/+60 ili HH:MM)
+          else Ručno iz Zakazana snimanja (● snima se → ENTER)
+            K->>UI: izabere ● snima se → ExtendDialog (manual)
+          end
+          opt korisnik potvrdi produženje (ENTER)
+            UI->>M: scheduleExtend(id, end)
+            M->>API: POST /api/schedule/{id}/extend {end}
+            API->>REM: extend(id, owner, end)
+            alt nema preklapanja i active
+              REM->>STO: novi end, endReminded=false, atomicWrite()
+              API-->>M: 200 ažuriran termin (ponavlja 60 s podsetnik)
+            else preklapanje ili već završeno
+              API-->>M: 400 SCHEDULE_INVALID / 409 NOT_RECORDING
+            end
+          end
+        end
+        Note over REM: kada now >= end (eventualno produženi)
         REM->>REC: stopScheduled(item)
         opt activeRecordingId() == scheduledRecordingId_ (nije ručno prekinut na R, A-48)
           REC->>PVR: stop("schedule_end")
@@ -836,9 +861,9 @@ Slika za slajd: [`diagrams/seq_SEQ-8.png`](./diagrams/seq_SEQ-8.png) ([`.svg`](.
 
 ## 12. ST-1 — Stanja aplikacije (`Router` stek, ekrani i tasteri)
 
-Stek ruter (`router.js`) šalje tastere isključivo gornjem ekranu (`ESC` zatvara tačno jedan nivo). `SCHEDULE_REMINDER` otvara `ReminderDialog` iznad aktivnog stanja, dok je iz `Neispravna_sesija` dozvoljen pristup podešavanjima (`S`) za odjavu i snimcima (`P`) za offline reprodukciju (`live.js`).
+Stek ruter (`router.js`) šalje tastere isključivo gornjem ekranu (`ESC` zatvara tačno jedan nivo). `SCHEDULE_REMINDER` otvara `ReminderDialog`, a `SCHEDULE_END_REMINDER` otvara `ExtendDialog` iznad aktivnog stanja, dok je iz `Neispravna_sesija` dozvoljen pristup podešavanjima (`S`) za odjavu i snimcima (`P`) za offline reprodukciju (`live.js`).
 
-Sledljivost: `REQ-01`–`22`, `REQ-33`–`71`, `REQ-74`, `REQ-75`; `TR-SW-36`–`43`, `TR-SW-49`.
+Sledljivost: `REQ-01`–`22`, `REQ-33`–`71`, `REQ-74`, `REQ-75`; `TR-SW-36`–`43`, `TR-SW-46`, `TR-SW-49`.
 
 ```mermaid
 stateDiagram-v2
@@ -886,6 +911,8 @@ stateDiagram-v2
     Zakazi_termin --> Recordings_kat : ENTER / ESC
     Recordings_kat --> Zakazana_lista : Termini
     Zakazana_lista --> Recordings_kat : ESC
+    Zakazana_lista --> Extend_dijalog : ENTER (snima se)
+    Extend_dijalog --> Zakazana_lista : ENTER / ESC
   }
   Settings --> LiveTV : ESC / S (Kategorije)
   Potvrda_odjave --> Login : ENTER (logout)
@@ -917,6 +944,7 @@ stateDiagram-v2
     QUALITY_CHANGED: banner + 3 s donje obaveštenje
     No Signal: ↑ ↓ · cifre · + - · M · S · P
     SCHEDULE_REMINDER otvara ReminderDialog iznad svega
+    SCHEDULE_END_REMINDER otvara ExtendDialog iznad svega
   end note
   note right of Reprodukcija
     ← → (±5 s, 250 ms) · + - · M rade u Pusta i Pauza

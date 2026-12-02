@@ -396,7 +396,8 @@ class Handler(BaseHTTPRequestHandler):
                 STATE.link.wait(len(chunk))
                 self.wfile.write(chunk)
         except (BrokenPipeError, ConnectionResetError):
-            return
+            # Prijemnik je prekinuo preuzimanje (npr. ABR odustaje od sporog segmenta) — očekivano, bez traceback-a.
+            self.close_connection = True
 
     def read_json(self):
         length = int(self.headers.get("Content-Length") or 0)

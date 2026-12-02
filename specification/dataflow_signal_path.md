@@ -3,7 +3,7 @@
 **Dokument:** Dataflow / Signal Path dijagrami (objedinjeni + pojedinačni `DF-1`–`DF-6`)  
 **Oznaka projekta:** O03 | **Grupa:** G7 (Grupa 7)  
 **Članovi tima:** Obradović Duško (RA 40/2023), Stevanović Siniša (RA 58/2023), Babić Nikola (RA 94/2023)  
-**Datum:** 02.12.2026. | **Verzija:** 2.1
+**Datum:** 02.12.2026. | **Verzija:** 2.2
 
 ---
 
@@ -20,10 +20,10 @@ Dokument prikazuje putanje medijskog signala (*Data path*) i komandi/metapodatak
 | :--- | :--- | :--- | :--- |
 | **Objedinjeni (`dataflow_signal_path`)** | Sve Data (`1`–`8`) i C&C (`A`–`D`) putanje sistema (uklj. ABR i PVR) | `REQ-01`–`76`, `TR-SW-01`–`50`, `NFR-01`–`16` | [`dataflow_signal_path.md`](./diagrams/dataflow_signal_path.md) / [`.png`](./diagrams/dataflow_signal_path.png) |
 | **DF-1** | Live TV na zaštićenom kanalu, ABR (`AbrController`), rotacija i greška ključa | `REQ-03`–`07`, `09`, `10`, `14`, `28`, `55`, `72`–`75`; `TR-SW-07`–`12`, `47`–`49` | [`dataflow_DF-1.md`](./diagrams/dataflow_DF-1.md) / [`.png`](./diagrams/dataflow_DF-1.png) |
-| **DF-2** | Live TV + paralelno zaštićeno snimanje, `SIGNAL LOST`, pauza, ABR Multi-Period, disk prag | `REQ-26`–`32`, `72`, `76`; `TR-SW-15`–`21`, `50` | [`dataflow_DF-2.md`](./diagrams/dataflow_DF-2.md) / [`.png`](./diagrams/dataflow_DF-2.png) |
+| **DF-2** | Live TV + paralelno zaštićeno snimanje, `SIGNAL LOST`, pauza, ABR Multi-Period, pragovi diska | `REQ-26`–`32`, `72`, `76`; `TR-SW-15`–`21`, `50` | [`dataflow_DF-2.md`](./diagrams/dataflow_DF-2.md) / [`.png`](./diagrams/dataflow_DF-2.png) |
 | **DF-3** | Reprodukcija snimka (online i offline) + nedostajući / neispravan ključ | `REQ-39`–`43`, `76`; `TR-SW-24`–`26`, `43`, `50` | [`dataflow_DF-3.md`](./diagrams/dataflow_DF-3.md) / [`.png`](./diagrams/dataflow_DF-3.png) |
 | **DF-4** | Bez-dekripcijsko skraćivanje snimka (`Cut`) | `REQ-48`, `49`; `TR-SW-29`, `50` | [`dataflow_DF-4.md`](./diagrams/dataflow_DF-4.md) / [`.png`](./diagrams/dataflow_DF-4.png) |
-| **DF-5** | Komande i metapodaci (C&C / Metadata): prijava, lista, `Kvalitet slike`, `11` SSE događaja | `REQ-01`–`04`, `08`–`22`, `50`–`76`; `TR-SW-01`–`06`, `31`–`42`, `48`, `49` | [`dataflow_DF-5.md`](./diagrams/dataflow_DF-5.md) / [`.png`](./diagrams/dataflow_DF-5.png) |
+| **DF-5** | Komande i metapodaci (C&C / Metadata): prijava, lista, `Kvalitet slike`, `13` SSE događaja | `REQ-01`–`04`, `08`–`22`, `50`–`76`; `TR-SW-01`–`06`, `31`–`42`, `46`, `48`, `49` | [`dataflow_DF-5.md`](./diagrams/dataflow_DF-5.md) / [`.png`](./diagrams/dataflow_DF-5.png) |
 | **DF-6** | EPG: dobavljanje sa OTT MW REST servera, keš (`30 min`/`60 s`) i prikaz | `REQ-02`, `14`, `15`, `18`, `19`, `72`; `TR-SW-13`, `31`, `38` | [`dataflow_DF-6.md`](./diagrams/dataflow_DF-6.md) / [`.png`](./diagrams/dataflow_DF-6.png) |
 
 ---
@@ -74,7 +74,7 @@ flowchart LR
   %% C&C / Metadata (isprekidane strelice)
   SRV -. "A: HTTP/JSON<br/>+ Bearer" .-> MWC
   MWC <-. "čita/piše" .-> STATE
-  MWC <-. "B: :8090 REST<br/>/ 11 SSE" .-> UI
+  MWC <-. "B: :8090 REST<br/>/ 13 SSE" .-> UI
   SRV -. "C: GET key<br/>(zap/rot./2 s)" .-> RX
   MWC -. "D: zap / cap<br/>/ rec" .-> RX
   UI -. "load /<br/>selectVariantTrack" .-> SH
@@ -126,7 +126,7 @@ Slika za PDF / slajdove: [`diagrams/dataflow_signal_path.png`](./diagrams/datafl
 | **5** | Shaka/MSE → `VDEC/ADEC` → HDMI/Audio | `YUV` + `PCM` (`Mono`/`Stereo` Web Audio downmix) | A/V sinhronizacija $\le 150\text{ ms}$ (`NFR-11`). |
 | **6** | `LiveReceiver` → `PvrControl` + Disk (`ext4`) | `pvrQueue = 16`, `p00x/`, `recording.json`, `writeDurable` | Šifrovani segmenti se ne dekriptuju pri snimanju (`CH4` dobija lokalni ključ `key_id < 0`); `NoSignal` pokreće `slate_` nit (`2 s` crni segment); promena kanala/ABR kvaliteta/pauza otvara novi `p00x` (`TR-SW-16`–`20`, `TR-SW-50`). `Copy`/`Cut` rade direktno na enkriptovanom disku (`TR-SW-28`, `TR-SW-29`). |
 | **7–8** | Disk + `SystemCryptoPal` → `:8091` → Shaka/MSE | `.keys.json` (`0600`) + `/media/playback/{id}/p00x/*.m4s` | Offline i online reprodukcija bez head-end-a; nedostajući ili neispravan `.keys.json` → HTTP `403` + SSE `KEY_ERROR` (`TR-SW-24`–`26`). |
-| **A–D** | OTT MW REST ↔ `MW Kontrolni moduli` / `RX` ↔ `UI` | `:8080` JSON+Bearer, `:8090` REST + `11` SSE događaja | `C&C` i `Metadata` potpuno odvojeni od `:8091` Data putanje. EPG se kešira `24 h` (`30 min` / `60 s` retry); `QUALITY_CHANGED` pokreće `selectVariantTrack` i `#notice` na `3000 ms`. |
+| **A–D** | OTT MW REST ↔ `MW Kontrolni moduli` / `RX` ↔ `UI` | `:8080` JSON+Bearer, `:8090` REST + `13` SSE događaja | `C&C` i `Metadata` potpuno odvojeni od `:8091` Data putanje. EPG se kešira `24 h` (`30 min` / `60 s` retry); `QUALITY_CHANGED` pokreće `selectVariantTrack` i `#notice` na `3000 ms`, `REC_SPACE_LOW` prikazuje `6 s` upozorenje, `SCHEDULE_END_REMINDER` otvara `ExtendDialog`. |
 
 ### 4.2 Baferi i zaštite u putanji signala
 
@@ -134,7 +134,7 @@ Slika za PDF / slajdove: [`diagrams/dataflow_signal_path.png`](./diagrams/datafl
 | :--- | :--- | :--- |
 | `LiveReceiver` RAM keš | `40` segmenata `(n, rep)` | Besprekidno napajanje `:8091` i brza promena ABR kvaliteta bez ponovnog skidanja istog segmenta |
 | `PvrControl::pvrQueue` | `16` elemenata (`~32 s`) | Producer–Consumer odvajanje sporog `fsync` diska od Live toka (`NFR-10`, `TR-SW-15`) |
-| Prag slobodnog prostora | `500 MB` (`StoragePal`) | Sprečava punjenje diska pri startu (`507`) i tokom snimanja (`REC_STOPPED space`) |
+| Pragovi slobodnog prostora | `500 MB` stop / `60 min` upozorenje (`StoragePal`) | Upozorenje (`REC_SPACE_LOW`) kad oprezna `1080p` procena padne ispod `60 min` uz nastavak; stop (`507` / `REC_DISK_LOW`) ispod `500 MB` (`NFR-13`) |
 | Izolacija ključeva | `sys_mem/keys/` (`0700`/`0600`) | Ključevi za Live žive samo u RAM-u sesije, a za snimke isključivo u `SystemCryptoPal` (`NFR-07`) |
 
 ---
@@ -239,8 +239,8 @@ flowchart LR
     PVRW["<b>PvrControl::writer_</b><br/>CH1–3 bez dekripcije · ABR p00x<br/>CH4 → xorInPlace (key_id &lt; 0)<br/>SPACE pauza → odbacuje"]
     SLATE["<b>PvrControl::slate_ (2 s)</b><br/>NoSignal: uklanja sidx,<br/>tfdt/mfhd → SIGNAL LOST"]
     CRY["<b>SystemCryptoPal</b><br/>recordSegmentKey()"]
-    FIL["<b>StoragePal + util/files</b><br/>statvfs ≥500 MB · fsync"]
-    BUS["<b>EventBus → SSE</b><br/>REC_STATUS · REC_DISK_LOW"]
+    FIL["<b>StoragePal + util/files</b><br/>statvfs ≥500 MB / 60 min · fsync"]
+    BUS["<b>EventBus → SSE</b><br/>REC_STATUS · REC_DISK_LOW · REC_SPACE_LOW"]
   end
 
   subgraph MEM["SHARED MEMORY — Disk (data_root)"]
@@ -263,7 +263,7 @@ flowchart LR
   SLATE -.->|"B' · key_id = 0"| CRY
   CRY -.->|"C · atomicWrite"| KT
   PVRW -.->|"D · p00x u recording.json"| META
-  FIL -.->|"E · &lt;500 MB stop"| BUS
+  FIL -.->|"E · &lt;60 min / &lt;500 MB"| BUS
 
   class RX,PVRW,SLATE,CRY,FIL,BUS impl
   class LIVE lib
@@ -288,7 +288,7 @@ Slika za slajd: [`diagrams/dataflow_DF-2.png`](./diagrams/dataflow_DF-2.png) ([`
 | 5–6 | `writer_` / `slate_` → `util/files::writeDurable` → disk | `p00x/init-{video,audio}.mp4` i `p00x/{video,audio}/NNNNNN.m4s` + `fsync` | Segment se upisuje trajno pre ažuriranja indeksa radi otpornosti na `SIGKILL` (`TR-SW-18`, `NFR-09`) |
 | 5', B' | `PvrControl::slate_` (`2 s`) → disk i `.keys.json` | ISO BMFF segment bez `sidx`, sa novim `tfdt`/`mfhd` i `key_id = 0` | U stanju `NoSignal` upisuje `"SIGNAL LOST"` sekvencu umesto programa (`TR-SW-20`) |
 | A–D | Promena kanala / **ABR kvaliteta** / rotacija / pauza | Novi `<Period>` (`p001/`, ...) sa `init`, `PTO` i `video_rep`/`width`/`height`/`bandwidth` u `recording.json`; `recordSegmentKey()` | Promena ABR kvaliteta otvara nov `Period` sa novim `init-video.mp4` (`TR-SW-50`, `REQ-76`); susedni segmenti istog ključa spajaju se u `.keys.json` (`TR-SW-17`, `TR-SW-19`) |
-| E | `StoragePal::freeMegabytes()` | POSIX `statvfs() < 500 MB` | Odbija start sa `507 LOW_SPACE` ili zaustavlja aktivno snimanje razlogom `"disk_low"` uz SSE `REC_DISK_LOW` (`TR-SW-21`, `NFR-13`) |
+| E | `StoragePal::freeMegabytes()` | POSIX `statvfs()` (< `60 min` / < `500 MB`) | Ispod `60 min` oprezne `1080p` procene jednom po snimku emituje `REC_SPACE_LOW` (`6 s` toast) uz nastavak snimanja; ispod `500 MB` odbija start sa `507 LOW_SPACE` ili zaustavlja aktivno snimanje razlogom `"disk_low"` uz SSE `REC_DISK_LOW` (`TR-SW-21`, `NFR-13`) |
 
 ---
 
@@ -443,7 +443,7 @@ flowchart LR
     REC["<b>Receiver</b><br/>session · login · logout · quality<br/>channels · zap · record · schedule"]
     MODS["<b>ServiceControl · Setup · AbrCtrl</b><br/><b>EpgControl · Reminder · PvrControl</b><br/>poslovna logika i stanja"]
     OTTC["<b>OttClient + HttpClient</b><br/>libcurl · Bearer · 5 s / 2,5 s ABR"]
-    BUS["<b>EventBus</b><br/>11 SSE tipova događaja"]
+    BUS["<b>EventBus</b><br/>13 SSE tipova događaja"]
   end
 
   subgraph MEM["SHARED MEMORY — Disk (data_root/state/)"]
@@ -498,7 +498,7 @@ Slika za slajd: [`diagrams/dataflow_DF-5.png`](./diagrams/dataflow_DF-5.png) ([`
 | 3–5 | `Model` → `WebControlApi (:8090)` → `Receiver` → MW moduli | HTTP/1.1 + JSON (`ThreadPool(16)`); `202 + request_id` za `zap`/`copy`/`cut`, `200`/`201` za ostale komande | Potpuna tabela ruta u [interfaces.md](./interfaces.md) Sek. 4 (`TR-SW-31`, `TR-SW-32`); `PUT /api/settings` `video.quality` odmah postavlja ABR granicu (`TR-SW-40`, `Q-132`) |
 | 6–8 | MW moduli → `OttClient` → OTT MW REST server | HTTP/JSON (`libcurl`, timeout `5000 ms`, `Authorization: Bearer`) | Parsiranje JSON-a obavlja C++ MW (`nlohmann/json`), nikad UI (`TR-SW-02`, `TR-SW-04`); `/admin/bandwidth` podešava `LinkShaper` |
 | 9a–9d | `Setup` / `Reminder` → `state/` na disku | `atomicWrite`: `session.token` (`0600`), `settings.json` (`video.quality="auto"`), `channels_cache.json`, `schedule.json` | Podešavanja uređaja su zajednička za naloge na uređaju (`A-25`, `TR-SW-05`, `TR-SW-34`) |
-| 10–14 | `LiveReceiver`/`PvrControl`/`Reminder`/`Receiver` → `EventBus` → SSE → UI | Svih **11** SSE događaja (`ZAP_READY`, `SIGNAL_LOST`, `SIGNAL_RESTORED`, `QUALITY_CHANGED`, `REC_STATUS`, `REC_DISK_LOW`, `KEY_ERROR`, `OP_DONE`, `OP_FAILED`, `SCHEDULE_REMINDER`, `CHANNELS_UPDATED`) | `QUALITY_CHANGED (network)` prikazuje `#notice` na `3000 ms`; UI odbacuje zastarele `ZAP_READY` odgovore na osnovu `lastZapRequest` (`TR-SW-32`, `TR-SW-49`) |
+| 10–14 | `LiveReceiver`/`PvrControl`/`Reminder`/`Receiver` → `EventBus` → SSE → UI | Svih **13** SSE događaja (`ZAP_READY`, `SIGNAL_LOST`, `SIGNAL_RESTORED`, `QUALITY_CHANGED`, `REC_STATUS`, `REC_DISK_LOW`, `REC_SPACE_LOW`, `KEY_ERROR`, `OP_DONE`, `OP_FAILED`, `SCHEDULE_REMINDER`, `SCHEDULE_END_REMINDER`, `CHANNELS_UPDATED`) | `QUALITY_CHANGED (network)` prikazuje `#notice` na `3000 ms`; `REC_SPACE_LOW` prikazuje `6 s` upozorenje; `SCHEDULE_END_REMINDER` otvara `ExtendDialog`; UI odbacuje zastarele `ZAP_READY` odgovore na osnovu `lastZapRequest` (`TR-SW-32`, `TR-SW-46`, `TR-SW-49`) |
 
 ---
 
@@ -581,4 +581,4 @@ Zahtev `GET CHANNEL KEY` **ne** šalje se pri prijavi i **ne** šalje se za svak
 
 ## 12. Sledljivost dokumenta
 
-Obuhvaćeni opsezi: `REQ-01`–`REQ-76`, `TR-SW-01`–`TR-SW-50` (`47` implementiranih u v1.1; planirani `TR-SW-44`–`TR-SW-46` za `REQ-23`–`25`, `REQ-65` nisu deo toka v1.1) i `NFR-01`–`NFR-16` (vidi [traceability-matrix.md](./traceability-matrix.md) v1.7).
+Obuhvaćeni opsezi: `REQ-01`–`REQ-76`, `TR-SW-01`–`TR-SW-50` (`48` implementiranih u v1.1; planirani `TR-SW-44`–`TR-SW-45` za `REQ-23`–`25` nisu deo toka v1.1) i `NFR-01`–`NFR-16` (vidi [traceability-matrix.md](./traceability-matrix.md) v1.8).

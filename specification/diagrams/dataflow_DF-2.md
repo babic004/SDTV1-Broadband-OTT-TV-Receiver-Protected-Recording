@@ -18,8 +18,8 @@ flowchart LR
     PVRW["<b>PvrControl::writer_</b><br/>CH1–3 bez dekripcije · ABR p00x<br/>CH4 → xorInPlace (key_id &lt; 0)<br/>SPACE pauza → odbacuje"]
     SLATE["<b>PvrControl::slate_ (2 s)</b><br/>NoSignal: uklanja sidx,<br/>tfdt/mfhd → SIGNAL LOST"]
     CRY["<b>SystemCryptoPal</b><br/>recordSegmentKey()"]
-    FIL["<b>StoragePal + util/files</b><br/>statvfs ≥500 MB · fsync"]
-    BUS["<b>EventBus → SSE</b><br/>REC_STATUS · REC_DISK_LOW"]
+    FIL["<b>StoragePal + util/files</b><br/>statvfs ≥500 MB / 60 min · fsync"]
+    BUS["<b>EventBus → SSE</b><br/>REC_STATUS · REC_DISK_LOW · REC_SPACE_LOW"]
   end
 
   subgraph MEM["SHARED MEMORY — Disk (data_root)"]
@@ -42,7 +42,7 @@ flowchart LR
   SLATE -.->|"B' · key_id = 0"| CRY
   CRY -.->|"C · atomicWrite"| KT
   PVRW -.->|"D · p00x u recording.json"| META
-  FIL -.->|"E · &lt;500 MB stop"| BUS
+  FIL -.->|"E · &lt;60 min / &lt;500 MB"| BUS
 
   class RX,PVRW,SLATE,CRY,FIL,BUS impl
   class LIVE lib

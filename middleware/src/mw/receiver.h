@@ -65,6 +65,7 @@ class Receiver {
   nlohmann::json scheduleList() const;
   OpResult scheduleCancel(const std::string& id);
   OpResult scheduleDecide(const std::string& id, const std::string& action);
+  OpResult scheduleExtend(const std::string& id, const std::string& end);
 
  private:
   enum class ChannelSource { Online, Cache, None, Unauthorized };

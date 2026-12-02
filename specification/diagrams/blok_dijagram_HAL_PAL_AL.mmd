@@ -22,10 +22,10 @@ subgraph HOST["HOST SW — PC · Ubuntu 24.04.5 LTS (Predavanje 5, Slika 3)"]
     abr["<b>AbrController</b><br/>EWMA 0.5/0.15 · cap_height"]
     pvr["<b>PvrControl</b><br/>pvrQueue 16 · Multi-Period ABR<br/>writer_/slate_ · Copy/Cut/Delete"]
     epg["<b>EpgControl</b><br/>24 h keš · 30 min / 60 s"]
-    rem["<b>Reminder</b><br/>1 s nadzor · 60 s podsetnik"]
+    rem["<b>Reminder</b><br/>1 s nadzor · ±60 s podsetnici · extend"]
     setup["<b>Setup</b><br/>session.token · settings.json · cache"]
     ottc["<b>OttClient</b><br/>REST / MPD · libcurl"]
-    bus["<b>EventBus</b><br/>Observer → 11 SSE događaja"]
+    bus["<b>EventBus</b><br/>Observer → 13 SSE događaja"]
   end
 
   subgraph PAL["PLATFORM / PAL / OS — Šta programer želi? (Glue sloj ≈ Comedia CHAL)"]

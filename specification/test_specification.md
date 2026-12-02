@@ -3,13 +3,13 @@
 **Dokument:** Specifikacija i plan provere (*Test Specification & Verification Plan*)  
 **Oznaka projekta:** O03 | **Grupa:** G7 (Grupa 7)  
 **Članovi tima:** Obradović Duško (RA 40/2023), Stevanović Siniša (RA 58/2023), Babić Nikola (RA 94/2023)  
-**Datum:** 02.12.2026. | **Verzija:** 2.3
+**Datum:** 02.12.2026. | **Verzija:** 2.5
 
 ---
 
 ## 1. Svrha dokumenta, metodologija i testno okruženje
 
-Ovaj dokument definiše formalni plan provere za projekat **O03** (*Broadband OTT TV prijemnik: Zaštićeno snimanje*) u skladu sa desnom stranom V-modela i projektnim smernicama. Svaki test slučaj (`TC-01`–`TC-54`) direktno je vezan za funkcionalne ([FR.md](./FR.md)), nefunkcionalne ([NFR.md](./NFR.md)) i tehničko-softverske zahteve ([TR-SW.md](./TR-SW.md)), sa potpunom sledljivošću u [traceability-matrix.md](./traceability-matrix.md).
+Ovaj dokument definiše formalni plan provere za projekat **O03** (*Broadband OTT TV prijemnik: Zaštićeno snimanje*) u skladu sa desnom stranom V-modela i projektnim smernicama. Svaki test slučaj (`TC-01`–`TC-55`) direktno je vezan za funkcionalne ([FR.md](./FR.md)), nefunkcionalne ([NFR.md](./NFR.md)) i tehničko-softverske zahteve ([TR-SW.md](./TR-SW.md)), sa potpunom sledljivošću u [traceability-matrix.md](./traceability-matrix.md).
 
 ### 1.1 Nivoi verifikacije
 * **Jedinični testovi (*Unit*):** Automatizovani C++ testovi (`CTest`) za izolovane module (`I_SystemCryptoPAL` XOR-128 i `.keys.json` validacija, `I_StoragePAL` `realpath` Storage Guard i `statvfs` prag, `Setup` perzistencija, `Cut` reindeksiranje, `Reminder` validacija 5 pravila, `AbrController` izbor kvaliteta).
@@ -51,7 +51,7 @@ sha256sum <fajl>
 | ~~`MEDIA-PUB-5`~~ | `https://content.uplynk.com/channel/3353345690554b0e8de31bcd6b73fc37.m3u8` | — | **Nedostupno: HTTP 404 (30.11.2026); ne koristi se** (Q-102) | — |
 | **`MEDIA-REC-CUT`** | Enkriptovani snimak trajanja $\ge 60\text{ s}$ sa $\ge 2$ rotacije ključa (`TC-30`, `TC-33`, `TC-38`) | Enkriptovani fMP4 + `.keys.json` | Nad enkriptovanim fajlom `ffprobe` mora javiti grešku čitanja; nad dešifrovanim izlazom validni H.264/AAC tokovi i PTS/DTS kontinuitet ($\le 150\text{ ms}$) | *Popuniti nakon generisanja u iteraciji PVR* |
 
-**Demo konfiguracija kanala (odluke tima 30.11.2026, Q-109–Q-113):** 4 kanala, pripremljena jednokratno na disku head-end-a iz izvora `MEDIA-PUB-1`–`4`, transkodovana `FFmpeg`-om na profil 1920×1080, 25 fps, H.264 Main, zatvoreni GOP 2 s, AAC-LC 48 kHz stereo, segmenti 2 s, i isporučena kao MPEG-DASH. Lista kanala se nalazi u `channels.json` na head-end-u. Ovi kanali **zamenjuju** `MEDIA-CH1`, `MEDIA-CH2` i `MEDIA-PUB` u test slučajevima.
+**Demo konfiguracija kanala (odluke tima 30.11.–02.12.2026, Q-109–Q-113, Q-130, Q-132):** 4 kanala, pripremljena jednokratno na disku head-end-a iz izvora `MEDIA-PUB-1`–`4`, transkodovana `FFmpeg`-om u zajedničku ABR lestvicu (`v1080` `1920×1080`, `v720` `1280×720`, `v540` `960×540`, `v360` `640×360`; `25 fps`, H.264 Main, zatvoreni GOP 2 s, AAC-LC 48 kHz stereo) i isporučena kao MPEG-DASH. Lista kanala se nalazi u `channels.json` na head-end-u. Ovi kanali **zamenjuju** `MEDIA-CH1`, `MEDIA-CH2` i `MEDIA-PUB` u test slučajevima.
 
 | Kanal | Izvor | Zaštita |
 | :--- | :--- | :--- |
@@ -64,7 +64,7 @@ Ključ se menja na svakih $16\text{ s}$ (8 segmenata od 2 s; Q-22). Slučajevi k
 
 ---
 
-## 3. Detaljni test slučajevi (`TC-01`–`TC-51`)
+## 3. Detaljni test slučajevi (`TC-01`–`TC-55`)
 
 ### 3.1 Autentifikacija, sesija i Live TV prijem (`TC-01`–`TC-07`)
 
@@ -310,13 +310,14 @@ Ključ se menja na svakih $16\text{ s}$ (8 segmenata od 2 s; Q-22). Slučajevi k
 * **Očekivani rezultat:** Snimanje se ne prekida pri promeni kanala; oba dela su u jednoj datoteci; `.keys.json` ima unose za oba `channel_id`; reprodukcija glatko prelazi sa CH1 na CH2 uz lipsync $\le 150\text{ ms}$.
 * **Stvarni rezultat i dokaz:** *Očekivani dokazi:* `.keys.json` struktura + `ffprobe` izveštaj dešifrovanog izlaza. | **Status:** `nije izvršeno`
 
-#### TC-24 — Nadzor slobodnog prostora na disku (prag $500\text{ MB}$)
-* **Tip testa:** Jedinični + Sistemski | **Zahtevi:** `REQ-30`, `REQ-31`, `NFR-13`, `TR-SW-21`
-* **Preduslovi i ulaz:** Mock `statvfs` u jediničnom testu i mali loopback fajl sistem (ili ograničena particija) za sistemski test.
+#### TC-24 — Nadzor slobodnog prostora na disku (prag $500\text{ MB}$) i rano upozorenje (`60 min`)
+* **Tip testa:** Jedinični + Sistemski | **Zahtevi:** `REQ-30`, `REQ-31`, `NFR-03`, `NFR-13`, `TR-SW-21`
+* **Preduslovi i ulaz:** Mock `statvfs` u jediničnom testu i mali loopback fajl sistem (ili podešavanje `storage.min_free_mb` u test konfiguraciji).
 * **Koraci:**
   1. Postaviti raspoloživi prostor na $499\text{ MB}$ i pritisnuti `R`.
   2. Postaviti prostor na $505\text{ MB}$, pokrenuti snimanje (`R`) i tokom snimanja popuniti prostor tako da padne ispod $500\text{ MB}$.
-* **Očekivani rezultat:** (1) Snimanje se odbija uz poruku **"Nedovoljno prostora za snimanje"**; (2) pri padu ispod $500\text{ MB}$ emituje se `REC_DISK_LOW`, snimanje se automatski zaustavlja, dotadašnji snimak i `.keys.json` ostaju sačuvani i prikazuje se **"Snimanje prekinuto: nedovoljno prostora. Snimak je sačuvan do ovog trenutka."**.
+  3. Postaviti prostor tako da *Slobodna memorija* pokazuje oko `30 min` (`< storage.warn_free_minutes`) i pokrenuti snimanje; ponoviti sa oko `120 min`.
+* **Očekivani rezultat:** (1) Snimanje se odbija uz poruku **"Nema dovoljno prostora (potrebno najmanje 500 MB)"**; (2) pri padu ispod $500\text{ MB}$ emituje se `REC_DISK_LOW`, snimanje se automatski zaustavlja, dotadašnji snimak i `.keys.json` ostaju sačuvani i prikazuje se **"Slobodan prostor je ispod 500 MB"** / **"Nema dovoljno prostora — snimanje je zaustavljeno"**; (3) pri `~30 min` odmah po početku snimanja jednom se prikazuje **"Malo prostora za snimanje: ostalo još oko 29 min"** (`6 s`, `REC_SPACE_LOW`) uz nastavak snimanja, dok pri `~120 min` upozorenja nema.
 * **Stvarni rezultat i dokaz:** *Očekivani dokazi:* `CTest` za `I_StoragePAL` + sistemski log i screenshot. | **Status:** `nije izvršeno`
 
 #### TC-25 — Pauziranje i nastavljanje snimanja (`SPACE`)
@@ -337,14 +338,14 @@ Ključ se menja na svakih $16\text{ s}$ (8 segmenata od 2 s; Q-22). Slučajevi k
   1. Pritisnuti `R`, izmeniti naziv u `vest_test` i internu putanju u `./recordings/sub/`, pa potvrditi sa `ENTER`.
   2. Ponoviti snimanje, na `R` uneti eksternu putanju `/media/usb/test` → `ENTER`, zatim prazan naziv → `ENTER`, zatim `ESC`.
   3. Ponoviti snimanje, na `R` sa `Tab` doći do dugmadi, sa `→` izabrati `Odustani` i pritisnuti `ENTER`; u potvrdi pritisnuti `ESC`. Zatim ponovo izabrati `Odustani` i potvrditi sa `ENTER`.
-* **Očekivani rezultat:** (1) Snimak je premešten/preimenovan, veza ka `.keys.json` očuvana, prikazana poruka **"Snimanje završeno. Snimak je sačuvan: `vest_test`."** i `Play` radi; (2) eksterna putanja odbijena (*"Dozvoljene su samo interne lokacije uređaja"*), prazan naziv odbijen, `ESC` čuva snimak pod podrazumevanim `YYYY:MM:DD_HH:MM_CHANNEL`; (3) posle `ESC` u potvrdi dijalog za čuvanje ostaje otvoren i snimak postoji; posle `ENTER` prikazana je poruka **"Snimak je odbačen"**, direktorijum snimka i `./sys_mem/keys/<recording_id>.keys.json` više ne postoje, a snimak se ne vidi u listi snimaka (`P`). Novo snimanje (`R`) odmah posle toga radi.
+* **Očekivani rezultat:** (1) Snimak je premešten/preimenovan, veza ka `.keys.json` očuvana, prikazana poruka **"Snimak je sačuvan: `vest_test`"** i `Play` radi; (2) eksterna putanja odbijena (*"Lokacija mora biti na internom skladištu uređaja"*), prazan naziv odbijen, `ESC` čuva snimak pod podrazumevanim `YYYY:MM:DD_HH:MM_CHANNEL`; (3) posle `ESC` u potvrdi dijalog za čuvanje ostaje otvoren i snimak postoji; posle `ENTER` prikazana je poruka **"Snimak je odbačen"**, direktorijum snimka i `./sys_mem/keys/<recording_id>.keys.json` više ne postoje, a snimak se ne vidi u listi snimaka (`P`). Novo snimanje (`R`) odmah posle toga radi.
 * **Stvarni rezultat i dokaz:** *Očekivani dokazi:* `ls` izlaz (i pre/posle odbacivanja), screenshot poruka i `Play` potvrda. | **Status:** `nije izvršeno`
 
 #### TC-27 — Zabrana upisa/kopiranja na eksterne medijume i path-traversal zaštita
 * **Tip testa:** Jedinični | **Zahtevi:** `REQ-36`, `NFR-06`, `TR-SW-27`
-* **Preduslovi i ulaz:** `I_StoragePAL` konfigurisan sa internim korenom `./recordings/`. Ulazne putanje: `./recordings/ok`, `/media/usb/a`, `/mnt/flash/b`, `/run/media/user/c`, `./recordings/../../tmp/evil`, symlink unutar `./recordings/` koji pokazuje na `/tmp`.
+* **Preduslovi i ulaz:** `I_StoragePAL` konfigurisan sa internim `data_root`. Ulazne putanje: `./recordings/ok`, `/media/usb/a`, `/mnt/flash/b`, `/run/media/user/c`, `./recordings/../../tmp/evil`, symlink unutar `./recordings/` koji pokazuje na `/tmp`.
 * **Koraci:**
-  1. Pokrenuti `CTest` skup za `StorageGuard::validateInternalPath(...)` nad svim ulaznim putanjama.
+  1. Pokrenuti `CTest` skup za `StoragePal::resolveInternalPath(...)` nad svim ulaznim putanjama (`test_storage.cpp`).
 * **Očekivani rezultat:** Samo `./recordings/ok` prolazi ($100\%$ internih prihvaćeno); svih 5 neovlašćenih/eksternih/symlink putanja odbijeno ($100\%$ blokirano).
 * **Stvarni rezultat i dokaz:** *Očekivani dokazi:* `CTest` izveštaj (`PASS`). | **Status:** `nije izvršeno`
 
@@ -352,15 +353,15 @@ Ključ se menja na svakih $16\text{ s}$ (8 segmenata od 2 s; Q-22). Slučajevi k
 
 ### 3.4 Lista snimaka, reprodukcija (online/offline) i upravljanje (`TC-28`–`TC-38`)
 
-#### TC-28 — Izolacija liste snimaka po korisniku (online i offline) i HTTP `403`
+#### TC-28 — Izolacija liste snimaka po korisniku (online i offline) i HTTP `404`
 * **Tip testa:** Integracioni + Sistemski | **Zahtevi:** `REQ-37`, `NFR-08`, `NFR-12`, `TR-SW-17`, `TR-SW-23`, `TR-SW-42`
 * **Preduslovi i ulaz:** `user_a` ima 2 snimka, `user_b` ima 1 snimak (i novi nalog `user_c` ima 0 snimaka).
 * **Koraci:**
   1. Kao `user_a` otvoriti listu (`P`) u online i offline režimu i proveriti sva polja prikaza.
   2. Kao `user_a` poslati direktan REST zahtev za `Play`/`Delete` ID-ja snimka koji pripada `user_b`.
   3. Prijaviti `user_c` i otvoriti `P`.
-* **Očekivani rezultat:** `user_a` vidi isključivo svoja 2 snimka ($0$ snimaka `user_b`) sa svim traženim metapodacima (`Enkriptovano`, `HH:MM:SS`, itd.) i online i offline; direktan API pristup tuđem snimku vraća **HTTP `403`**; `user_c` vidi **"Nema snimljenih sadržaja"**.
-* **Stvarni rezultat i dokaz:** *Očekivani dokazi:* `curl`/DevTools HTTP `403` log + screenshotovi. | **Status:** `nije izvršeno`
+* **Očekivani rezultat:** `user_a` vidi isključivo svoja 2 snimka ($0$ snimaka `user_b`) sa svim traženim metapodacima (`Enkriptovano`, `HH:MM:SS`, itd.) i online i offline; direktan API pristup tuđem snimku vraća **HTTP `404`** (`NOT_FOUND`); `user_c` vidi **"Nema snimljenih sadržaja"**.
+* **Stvarni rezultat i dokaz:** *Očekivani dokazi:* `curl`/DevTools HTTP `404` log + screenshotovi. | **Status:** `nije izvršeno`
 
 #### TC-29 — Kontekstni padajući meni akcija nad snimkom
 * **Tip testa:** Integracioni | **Zahtevi:** `REQ-38`, `TR-SW-23`, `TR-SW-42`
@@ -479,7 +480,7 @@ Ključ se menja na svakih $16\text{ s}$ (8 segmenata od 2 s; Q-22). Slučajevi k
 * **Tip testa:** Integracioni | **Zahtevi:** `REQ-51`, `REQ-52`, `REQ-53`, `REQ-54`, `REQ-55`, `TR-SW-05`, `TR-SW-40`, `TR-SW-48`
 * **Preduslovi i ulaz:** Otvoreno `Settings → Video`, aktivan ABR kanal u `1080p · Auto`.
 * **Koraci:**
-  1. Promeniti `Brightness`, `Contrast`, `Font Size` i `Kvalitet slike` (`1080p`, zatim `720p`, pa `Auto`).
+  1. Promeniti `Osvetljenje`, `Kontrast`, `Veličina fonta` i `Kvalitet slike` (`1080p`, zatim `720p`, pa `Auto`).
   2. Proveriti Info Banner (`I`), `GET /api/status` i Shaka varijantu pri promeni `Kvaliteta slike` (uključujući `Auto ↔ 1080p` na istom nivou).
   3. Ponovo postaviti `720p`, restartovati aplikaciju i proveriti vrednosti u `Settings → Video`.
 * **Očekivani rezultat:** Stavka „Rezolucija prozora” ne postoji; sve izmene se odmah primenjuju i čuvaju nakon restarta; `Kvalitet slike` menja gornju ABR granicu i oznaku u Info Banneru (`720p` bez `Auto`, odnosno `1080p` / `1080p · Auto`).
@@ -511,7 +512,8 @@ Ključ se menja na svakih $16\text{ s}$ (8 segmenata od 2 s; Q-22). Slučajevi k
 * **Koraci:**
   1. Testirati 5 negativnih slučajeva: (1) početak u prošlosti, (2) kraj pre/jednak početku, (3) prostor $< 500\text{ MB}$, (4) eksterna putanja `/media/usb`, (5) preklapajući termin `18:15–18:45`.
   2. Uneti validan budući termin `19:00–19:10` i potvrditi na `ENTER`.
-* **Očekivani rezultat:** Svih 5 nevalidnih unosa se odbija uz jasnu poruku greške; validan termin se perzistira na disk i pojavljuje u listi zakazanih snimanja.
+  3. Zakazati termin za sutra sa datumom upisanim kao `DD.MM.YYYY.`, `D.M.` i `sutra`; zatim termin `danas 23:00–01:00` (preko ponoći) i termin sa istim početkom i krajem (`22:00–22:00`).
+* **Očekivani rezultat:** Svih 5 nevalidnih unosa se odbija uz jasnu poruku greške; validan termin se perzistira na disk i pojavljuje u listi zakazanih snimanja; (3) svi oblici datuma za sutra se prihvataju; `23:00–01:00` se zakazuje do `01:00` sledećeg dana (`DD.MM. 23:00 – DD.MM. 01:00` u potvrdi, listi i `GET /api/schedule`), a `22:00–22:00` se odbija porukom **"Kraj mora biti posle početka"**.
 * **Stvarni rezultat i dokaz:** *Očekivani dokazi:* `CTest` za 5 pravila `Reminder` modula + screenshot. | **Status:** `nije izvršeno`
 
 #### TC-44 — Lista i otkazivanje zakazanih termina
@@ -633,6 +635,20 @@ Ključ se menja na svakih $16\text{ s}$ (8 segmenata od 2 s; Q-22). Slučajevi k
 * **Očekivani rezultat:** Snimanje se ne prekida; `recording.json` ima više Perioda (`p000`, `p001`, …) sa različitim `video_rep`/`width`/`height`/`bandwidth` (`1080 → 360 → 540…`); reprodukcija i premotavanje rade kroz sve delove bez greške enkripcije i uz lipsync $\le 150\text{ ms}$.
 * **Stvarni rezultat i dokaz:** *Očekivani dokazi:* sadržaj `recording.json`, screenshot reprodukcije. | **Status:** `nije izvršeno`
 
+### 3.10 Produženje zakazanog snimanja (`TC-55`)
+
+#### TC-55 — Produženje zakazanog snimanja pred kraj i ručno tokom snimanja
+* **Tip testa:** Sistemski + Prihvatanje | **Zahtevi:** `REQ-62`, `REQ-63`, `REQ-65`, `REQ-68`, `TR-SW-34`, `TR-SW-35`, `TR-SW-42`, `TR-SW-46`, `NFR-03`
+* **Preduslovi i ulaz:** Prijavljen korisnik; zakazan termin na `CH1` od `T` do `T + 2 min` i drugi termin na `CH2` od `T + 12 min`.
+* **Koraci:**
+  1. Sačekati početak snimanja (`Pređi` ili isticanje odbrojavanja).
+  2. Kada se `60 s` pre kraja pojavi `ExtendDialog`, izabrati `+30 min` (`→`) i pritisnuti `ENTER`.
+  3. Strelicom `↓` preći u polje, uneti kraj `+ 2 min` (`HH:MM`) i pritisnuti `ENTER`.
+  4. Sačekati prvobitni kraj; zatim, kada se `60 s` pre novog kraja ponovo pojavi dijalog, pritisnuti `ESC`.
+  5. Ponoviti zakazivanje (kraj `≥ 5 min` posle početka, sledeći termin `20 min` posle kraja); dok snimanje traje (pre poslednjeg minuta) otvoriti `S` → `Recordings` → `Zakazana snimanja`, izabrati termin u toku i pritisnuti `ENTER`; probati `+30 min`, pa `+15 min`; na budućem terminu pritisnuti `ENTER`.
+* **Očekivani rezultat:** (1) snimanje počinje; dijalog **"Zakazano snimanje ističe za minut"** sa odbrojavanjem, kanalom, nazivom, vremenom kraja, izborima `+15/+30/+60 min` i poljem za tačno vreme pojavljuje se `60 s` pre kraja (`SCHEDULE_END_REMINDER`); (2) `+30 min` se odbija porukom **"Termin se preklapa sa postojećim zakazanim snimanjem."** (`400 SCHEDULE_INVALID`), dijalog ostaje; (3) prikazuje se **"Snimanje je produženo do `HH:MM`"** (`POST /api/schedule/{id}/extend`), `GET /api/schedule` vraća novi `end`; (4) snimanje traje i posle prvobitnog kraja, upozorenje se ponavlja pred novi kraj, `ESC` ga zatvara, a snimanje se završava u novo vreme kraja u jedan snimak bez prekida; (5) termin u toku označen je sa `● snima se`, `ENTER` otvara **"Produži zakazano snimanje"** bez odbrojavanja, `+30 min` se odbija zbog preklapanja, `+15 min` se prihvata i lista odmah prikazuje novi kraj; `ENTER` na budućem terminu i dalje nudi otkazivanje.
+* **Stvarni rezultat i dokaz:** *Očekivani dokazi:* log middleware-a (`SCHEDULE_END_REMINDER`, `produženo: … do …`, `snimanje završeno`), screenshot dijaloga i poruka, trajanje snimka. | **Status:** `nije izvršeno`
+
 ---
 
 ## 4. Scenario za ponovljivu 5-minutnu demonstraciju uživo (HDMI + projektor)
@@ -660,4 +676,5 @@ Pred odbranu (03.12.2026.) izvršava se sledeći provereni redosled bez dodatnog
 | Pogrešan ključ i snimanje neenkriptovanog kanala | `TC-49`–`TC-50` | 2 | 0 | 0 | 2 | 0 |
 | Dodavanje kanala tokom rada | `TC-51` | 1 | 0 | 0 | 1 | 0 |
 | Kvalitet slike (adaptive streaming) | `TC-52`–`TC-54` | 3 | 0 | 0 | 3 | 0 |
-| **UKUPNO** | **`TC-01`–`TC-54`** | **54** | **0** | **0** | **54** | **0** |
+| Produženje zakazanog snimanja | `TC-55` | 1 | 0 | 0 | 1 | 0 |
+| **UKUPNO** | **`TC-01`–`TC-55`** | **55** | **0** | **0** | **55** | **0** |

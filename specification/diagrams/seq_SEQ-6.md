@@ -1,10 +1,10 @@
-# SEQ-6 — Zakazano snimanje (proširenje)
+# SEQ-6 — Zakazano snimanje i produženje (proširenje)
 
 ```mermaid
 sequenceDiagram
   autonumber
   actor K as Korisnik
-  participant UI as UI Settings / ReminderDialog
+  participant UI as UI Settings / Dijalozi
   participant M as UI Model
   participant API as MW WebControlApi
   participant REM as MW Reminder
@@ -45,7 +45,26 @@ sequenceDiagram
         end
         REC->>REC: LiveReceiver::zap(ch, 0) + Setup::updateSettings(last_channel)
         REC->>PVR: start(owner, ch, program, location, name)
-        Note over REM: kada now >= end
+        opt Produženje tokom snimanja ili 60 s pre kraja (REQ-65)
+          alt 60 s pre kraja (ako nije ručno zaustavljen)
+            REM-)API: EventBus SCHEDULE_END_REMINDER {end, seconds_left 60}
+            API-)UI: SSE SCHEDULE_END_REMINDER → ExtendDialog (+15/+30/+60 ili HH:MM)
+          else Ručno iz Zakazana snimanja (● snima se → ENTER)
+            K->>UI: izabere ● snima se → ExtendDialog (manual)
+          end
+          opt korisnik potvrdi produženje (ENTER)
+            UI->>M: scheduleExtend(id, end)
+            M->>API: POST /api/schedule/{id}/extend {end}
+            API->>REM: extend(id, owner, end)
+            alt nema preklapanja i active
+              REM->>STO: novi end, endReminded=false, atomicWrite()
+              API-->>M: 200 ažuriran termin (ponavlja 60 s podsetnik)
+            else preklapanje ili već završeno
+              API-->>M: 400 SCHEDULE_INVALID / 409 NOT_RECORDING
+            end
+          end
+        end
+        Note over REM: kada now >= end (eventualno produženi)
         REM->>REC: stopScheduled(item)
         opt activeRecordingId() == scheduledRecordingId_ (nije ručno prekinut na R, A-48)
           REC->>PVR: stop("schedule_end")

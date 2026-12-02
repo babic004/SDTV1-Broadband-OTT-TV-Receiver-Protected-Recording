@@ -99,11 +99,17 @@ python3 scripts/prepare_media.py --force      # svi kanali iz channels.json (ili
 
 **Izbor kvaliteta radi middleware** (meri stvarno preuzimanje segmenata ka head-end-u; Shaka ima isključen sopstveni ABR i prati ga preko SSE `QUALITY_CHANGED`): kada mreža oslabi, kvalitet odmah pada (npr. 1080p → 360p za ~3,5 s, bez „No Signal”) i na dnu ekrana se na 3 s prikaže „Loša internet konekcija, kvalitet prikaza smanjen”; kada se mreža oporavi, kvalitet raste nivo po nivo. U `Settings → Video → Kvalitet slike` bira se `Auto` ili najviši dozvoljeni kvalitet (gornja granica). Info Banner prikazuje trenutni kvalitet, a snimak prati ono što se gleda (novi Period pri promeni kvaliteta). Demo: `curl -X POST localhost:8080/admin/bandwidth -d '{"kbps":1500}'`, pa `{"kbps":0}`.
 
+### Zakazano snimanje i nadzor prostora
+
+* **Datumi i snimanje preko ponoći (`Q-134`):** forma zakazivanja prihvata `DD.MM.YYYY`, `DD.MM.YYYY.`, `D.M.`, `danas` i `sutra`, a ako je vreme kraja na satu pre početka (npr. `23:00–01:00`), kraj se automatski računa u sledećem danu.
+* **Podsetnici i produženje (`Q-133`):** `60 s` pre početka prikazuje se dijalog *Pređi / Otkaži*, `60 s` pre kraja dijalog *„Zakazano snimanje ističe za minut”* (`+15/+30/+60 min` ili `HH:MM`), a termin koji se trenutno snima označen je sa `● snima se` u *Zakazana snimanja* i može se produžiti bilo kada na `ENTER`.
+* **Rano upozorenje prostora (`Q-135`):** kada procena preostalog snimanja padne ispod praga `storage.warn_free_minutes` (`60 min` u `config/receiver.json`), jednom po snimku prikazuje se upozorenje *„Malo prostora za snimanje: ostalo još oko N min”* dok se snimanje nastavlja; ispod `storage.min_free_mb` (`500 MB`) snimanje se automatski zaustavlja.
+
 ## Testovi
 
 | Nivo | Pokretanje | Šta proverava |
 | :--- | :--- | :--- |
-| Unit (GoogleTest) | `cmake --build build && (cd build && ctest)` | MP4 boksovi, XOR i tabela ključeva, putanje, nazivi snimaka |
+| Unit (GoogleTest) | `cmake --build build && (cd build && ctest)` | MP4 boksovi, XOR i tabela ključeva, putanje, nazivi snimaka, ABR izbor kvaliteta (26 testova) |
 | Integracioni (REST) | `python3 tests/integration/test_api_flow.py` | Snimanje (i CH4 sa lokalnim ključem), SIGNAL LOST, reprodukcija svih segmenata, Copy/Cut/Delete, izolacija korisnika, zakazivanje, odjava |
 | Integracioni (zakazivanje) | `python3 tests/integration/test_schedule.py` | Upozorenje 60 s, automatski zap, snimanje i kraj termina (~4 min) |
 | E2E (Chrome) | `npm --prefix tests/e2e ci && npm --prefix tests/e2e test` | Ceo demo scenario kroz tastaturu, uz screenshotove u `tests/evidence/e2e/` |
@@ -128,4 +134,4 @@ Integracioni i E2E testovi traže pokrenut sistem (`scripts/run_demo.sh --no-bro
 
 Podaci prijemnika (snimci, tabele ključeva, sesija, podešavanja) se čuvaju van repozitorijuma, u `~/.local/share/o03-receiver/`. Čisto stanje se dobija brisanjem tog direktorijuma, uz zaustavljen sistem.
 
-Pretpostavke prve radne verzije su u `specification/assumptions.md`.
+Pretpostavke implementacije su u `specification/assumptions.md`.

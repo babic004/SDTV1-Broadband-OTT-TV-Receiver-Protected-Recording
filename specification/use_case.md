@@ -3,7 +3,7 @@
 **Dokument:** Slučajevi korišćenja (*Use Cases*)  
 **Oznaka projekta:** O03 | **Grupa:** G7 (Grupa 7)  
 **Članovi tima:** Obradović Duško (RA 40/2023), Stevanović Siniša (RA 58/2023), Babić Nikola (RA 94/2023)  
-**Datum:** 02.12.2026. | **Verzija:** 1.5
+**Datum:** 02.12.2026. | **Verzija:** 1.6
 
 ---
 
@@ -111,16 +111,18 @@
 * **Akter:** Prijavljeni gledalac, Sistem (tajmer)
 * **Preduslov:** Korisnik je prijavljen i otvorio je *Settings → Recordings → Zakaži snimanje*.
 * **Osnovni tok:**
-  1. Gledalac ručno unosi kanal, datum, početak, kraj, naziv datoteke i internu lokaciju na uređaju, pa potvrđuje unos.
+  1. Gledalac ručno unosi kanal, datum (npr. `03.12.2026`, `3.12.`, `danas` ili `sutra`), početak, kraj, naziv datoteke i internu lokaciju na uređaju, pa potvrđuje unos. Kraj koji je na satu pre početka označava sledeći dan (snimanje preko ponoći, npr. `23:00`–`01:00`).
   2. Sistem proverava ispravnost termina, slobodan prostor (≥ 500 MB), internu lokaciju i eventualno preklapanje, te čuva termin u listi *Zakazana snimanja*.
   3. Jedan minut pre početka prikazuje se upozorenje sa odbrojavanjem i opcijama **Pređi** i **Otkaži**.
   4. Na **Pređi** (ili istekom tajmera bez izbora) sistem prebacuje na zakazani kanal, započinje zaštićeno snimanje uz vođenje tabele ključeva u sistemskom delu memorije i automatski ga zaustavlja i čuva u zadato vreme kraja.
+  5. Jedan minut pre kraja prikazuje se upozorenje **"Zakazano snimanje ističe za minut"** sa odbrojavanjem i mogućnošću produženja (`REQ-65`); bez izbora ili na `ESC` snimanje se završava u zakazano vreme.
 * **Alternativni tokovi:**
-  * **A1 — Neispravan termin ili preklapanje:** Zakazivanje se odbija (početak u prošlosti, kraj pre početka, nedovoljno prostora, eksterna putanja ili zauzet termin).
+  * **A1 — Neispravan termin ili preklapanje:** Zakazivanje se odbija (početak u prošlosti, kraj pre/jednak početku, nedovoljno prostora, eksterna putanja ili zauzet termin).
   * **A2 — Izbor Otkaži (ili `ESC`) ili otkazivanje iz liste zakazanih termina:** Zakazano snimanje se poništava.
   * **A3 — Sukob sa aktivnim ručnim snimanjem:** Rešava se kroz isto upozorenje minut pre početka.
   * **A4 — Korisnik odjavljen ili uređaj ugašen:** Snimanje se označava kao propušteno, uz obaveštenje pri sledećoj prijavi.
-* **Postuslov:** Emisija je snimljena po rasporedu (sa tabelom ključeva u sistemskoj memoriji), otkazana ili evidentirana kao propuštena.
+  * **A5 — Produženje pred kraj ili tokom snimanja (npr. utakmica ode u produžetke):** U upozorenju iz koraka 5 gledalac bira `+15`, `+30` ili `+60 min` ili unosi tačno vreme kraja (`HH:MM`) i potvrđuje sa `ENTER`. Sistem pomera kraj termina i snimanje se nastavlja bez prekida u isti snimak; minut pre novog kraja upozorenje se ponavlja. Ako se novi kraj preklapa sa sledećim zakazanim terminom, produženje se odbija uz poruku, a gledalac može da izabere ranije vreme. Bilo kada tokom zakazanog snimanja u *Settings → Recordings → Zakazana snimanja* termin označen sa `● snima se` na `ENTER` otvara isti dijalog bez odbrojavanja (`ESC` zatvara dijalog i ne menja kraj).
+* **Postuslov:** Emisija je snimljena po rasporedu, eventualno produženom (sa tabelom ključeva u sistemskoj memoriji), otkazana ili evidentirana kao propuštena.
 
 ---
 

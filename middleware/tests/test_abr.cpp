@@ -100,20 +100,20 @@ TEST(Abr, SingleQualityChannelNeverChanges) {
   EXPECT_EQ(abr.choose(single, 0, kAudio, 1.9, kSeg).index, 0u);
 }
 
-TEST(Abr, QualityLabel) { EXPECT_EQ(qualityLabel(720), "720p"); }
-
-TEST(Abr, ManualModeChangeSameLevelEmitsManual) {
+TEST(Abr, ManualChangeIsReportedEvenAtSameLevel) {
   AbrController abr;
   for (int i = 0; i < 5; ++i) feed(abr, 50000);
-  abr.setCapHeight(1080);
+  abr.setCapHeight(1080);                                      // gleda se 1080p (Auto) → ručno 1080p
   auto d = abr.choose(kLadder, 0, kAudio, 0.1, kSeg);
+  EXPECT_EQ(d.reason, AbrController::Reason::Manual);          // UI mora da skine oznaku „Auto”
   EXPECT_EQ(d.index, 0u);
-  EXPECT_EQ(d.reason, AbrController::Reason::Manual);
 }
 
-TEST(Abr, SlowSegmentWithoutEstimateStepsDown) {
-  AbrController abr;
-  auto d = abr.choose(kLadder, 0, kAudio, 2.5, kSeg);
-  EXPECT_EQ(d.index, 1u);
+TEST(Abr, FirstTimeoutWithoutAnyBytesStepsDown) {
+  AbrController abr;                                           // nema nijednog merenja
+  auto d = abr.choose(kLadder, 0, kAudio, 2.5, kSeg);          // 1080p istekao posle 2,5 s, 0 bajtova
   EXPECT_EQ(d.reason, AbrController::Reason::Network);
+  EXPECT_EQ(d.index, 1u);
 }
+
+TEST(Abr, QualityLabel) { EXPECT_EQ(qualityLabel(720), "720p"); }

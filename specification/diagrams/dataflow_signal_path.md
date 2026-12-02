@@ -1,4 +1,4 @@
-# Objedinjeni Dataflow / Signal Path dijagram (v2.1)
+# Objedinjeni Dataflow / Signal Path dijagram (v2.2)
 
 ```mermaid
 %%{init: {"flowchart": {"nodeSpacing": 18, "rankSpacing": 24, "padding": 18, "subGraphTitleMargin": {"top": 14, "bottom": 22}, "wrappingWidth": 190, "curve": "basis"}, "themeVariables": {"fontFamily": "Ubuntu, Noto Sans, DejaVu Sans, sans-serif", "fontSize": "13px"}}}%%
@@ -33,7 +33,7 @@ flowchart LR
   %% C&C / Metadata (isprekidane strelice)
   SRV -. "A: HTTP/JSON<br/>+ Bearer" .-> MWC
   MWC <-. "čita/piše" .-> STATE
-  MWC <-. "B: :8090 REST<br/>/ 11 SSE" .-> UI
+  MWC <-. "B: :8090 REST<br/>/ 13 SSE" .-> UI
   SRV -. "C: GET key<br/>(zap/rot./2 s)" .-> RX
   MWC -. "D: zap / cap<br/>/ rec" .-> RX
   UI -. "load /<br/>selectVariantTrack" .-> SH

@@ -3,7 +3,7 @@
 **Dokument:** Ugovori interfejsa, formati, portovi i konfiguracija (*Interfaces & Configuration*)  
 **Oznaka projekta:** O03 | **Grupa:** G7 (Grupa 7)  
 **Članovi tima:** Obradović Duško (RA 40/2023), Stevanović Siniša (RA 58/2023), Babić Nikola (RA 94/2023)  
-**Datum:** 02.12.2026. | **Verzija:** 0.6
+**Datum:** 02.12.2026. | **Verzija:** 0.7
 
 ---
 
@@ -148,7 +148,8 @@ Alat upisuje medije u `headend/media/<channel_id>/` u ABR lestvici (`init-<rep>.
 | Delete | `DELETE /api/recordings/{id}` | — | `200` · `404 NOT_FOUND` · `409 RECORDING_ACTIVE` |
 | Podešavanja | `GET /api/settings` · `PUT /api/settings` | parcijalni ili pun objekat (`video.quality`: `"auto"`/`"1080"`/`"720"`/`"540"`/`"360"`) | `200` · `400 EXTERNAL_PATH` |
 | Skladište | `GET /api/storage` | — | `200 {"free_mb","free_minutes","used_total_mb","used_own_mb","used_others_mb"}` |
-| Zakazivanje | `GET /api/schedule` · `POST /api/schedule` · `DELETE /api/schedule/{id}` | `{"channel_id","start","end","name","location"}` | `201` (`POST`) / `200` · `400 SCHEDULE_INVALID` sa razlogom |
+| Zakazivanje | `GET /api/schedule` · `POST /api/schedule` · `DELETE /api/schedule/{id}` | `{"channel_id","start","end","name","location"}` | `201` (`POST`) / `200` (`GET` vraća `"scheduled"` i `"recording"` termine vlasnika) · `400 SCHEDULE_INVALID` sa razlogom |
+| Produženje termina | `POST /api/schedule/{id}/extend` | `{"end":"YYYY-MM-DDTHH:MM"}` (lokalno vreme) | `200` termin sa novim `end` · `400 SCHEDULE_INVALID` (nije posle sadašnjeg kraja, preklapanje) · `409 NOT_RECORDING` (snimanje je završeno) — `REQ-65`, `TR-SW-46` |
 | Odluka podsetnika | `POST /api/schedule/{id}/decision` | `{"action":"switch"/"cancel"}` | `200` · `404 NOT_FOUND` |
 
 ### 4.1 SSE događaji (`GET /api/events`)
@@ -160,12 +161,14 @@ Format: `event: <IME>` + `data: <JSON>`.
 | `ZAP_READY` | `{"request_id","channel_id","manifest":"http://127.0.0.1:8091/media/live/ch2/manifest.mpd","quality":{"auto","cap_height","estimate_kbps","levels","rep_id","width","height","label"}}` |
 | `QUALITY_CHANGED` | `{"channel_id","reason":"network"/"recovered"/"manual","rep_id","width","height","label","auto","cap_height","estimate_kbps","levels"}` |
 | `SIGNAL_LOST` | `{"channel_id","reason":"network"/"wrong_key"}` |
-| `SIGNAL_RESTORED` | `{"channel_id","manifest","quality":{...}}` — prvi segment uspešno dešifrovan i potpis prepoznat (Q-34) |
+| `SIGNAL_RESTORED` | `{"channel_id","manifest","quality":{...}}` — `quality` kao u `QUALITY_CHANGED` (potreban kada je kanal pokrenut tokom prekida, pa `ZAP_READY` nije poslat); prvi segment uspešno dešifrovan i potpis prepoznat (Q-34) |
 | `KEY_ERROR` | `{"recording_id","code":"ERR_KEY_MISSING"/"ERR_KEY_INVALID"}` |
 | `REC_STATUS` | `{"state":"recording"/"paused"/"stopped","recording_id","name","reason"?}` — `"stopped"` je prelazni događaj završetka posle kog MW prelazi u `idle` |
 | `REC_DISK_LOW` | `{"free_mb"}` |
+| `REC_SPACE_LOW` | `{"free_mb","free_minutes"}` — tokom snimanja oprezna `1080p` procena preostalog snimanja pala je ispod `storage.warn_free_minutes` (`60`); emituje se jednom po snimku, UI `6 s` prikazuje „Malo prostora za snimanje: ostalo još oko N min” (`REQ-31`, `TR-SW-21`, Q-135) |
 | `OP_DONE` / `OP_FAILED` | `{"request_id","op","recording_id", ...}` |
-| `SCHEDULE_REMINDER` | `{"schedule_id","channel_id","start","seconds_left":60}` |
+| `SCHEDULE_REMINDER` | `{"schedule_id","channel_id","channel_name","name","start","seconds_left":60}` |
+| `SCHEDULE_END_REMINDER` | `{"schedule_id","channel_id","channel_name","name","end","seconds_left":60}` — `60 s` pre kraja aktivnog termina koji se snima; UI otvara `ExtendDialog` („Zakazano snimanje ističe za minut”) sa opcijom produženja (`REQ-65`, `TR-SW-35`, `TR-SW-46`, Q-133) |
 | `CHANNELS_UPDATED` | `{"channels": [...], "from_cache": false}` — nova lista kanala posle `POST /api/channels/refresh`; UI zadržava tekući kanal (`TR-SW-14`) |
 
 ---
@@ -235,6 +238,8 @@ Sve putanje, portovi i vremenske konstante middleware-a nalaze se u **jednom faj
 | `paths.channel_cache` | `state/channels_cache.json` | Keš liste kanala (30 min) |
 | `paths.schedule` | `state/schedule.json` | Zakazana snimanja |
 | `paths.logs` | `logs/` | `mw.log` (Q-48) |
+| `storage.min_free_mb` | `500` | Prag ispod kog se snimanje ne pokreće / zaustavlja (`REQ-30`, `REQ-31`, `NFR-13`) |
+| `storage.warn_free_minutes` | `60` | Prag ranog upozorenja (`REC_SPACE_LOW`) kada procena preostalog snimanja padne ispod zadatih minuta (Q-135) |
 
 **Interna lokacija (Q-60, Q-61):** svaka putanja čiji `realpath` leži **unutar `data_root`**. Sve van njega (uključujući `/media`, `/run/media`, `/mnt`) smatra se eksternom i odbija se sa `400 EXTERNAL_PATH`. U dijalozima korisnik kuca putanju relativnu u odnosu na `data_root` (npr. `recordings/emisije`).
 
@@ -268,7 +273,7 @@ Sve putanje, portovi i vremenske konstante middleware-a nalaze se u **jednom faj
 | Q-72 Raspoloživi minuti | Konzervativna procena: slobodan prostor iznad praga `500 MB` podeljen sa vršnim bitrate-om `4500k + 128k` b/s (~33 MB/min) |
 | Q-73 Zauzeće po korisnicima | Prikazuje se ukupno, sopstveno i „ostali korisnici” zbirno, bez imena (`NFR-08`) |
 | Q-74 Poruke zakazivanja | „Termin se preklapa sa postojećim zakazanim snimanjem.” · „Propušteno zakazano snimanje: `<naziv>`, `<kanal>`, `<početak>`.” |
-| Q-75 Unos datuma | `DD.MM.YYYY` i `HH:MM`, cifre u poljima, `←`/`→` između polja |
+| Q-75 Unos datuma | Osnovno `DD.MM.YYYY` i `HH:MM`, prošireno na `DD.MM.YYYY.`, `D.M.`, `danas`/`sutra` i termine preko ponoći (Q-134) |
 | Q-76 Upozorenje 60 s | Preko svega (najviši OSD sloj) |
 | Q-77 Zakazivanje bez UI-ja | Middleware izvršava snimanje nezavisno od UI-ja |
 | Q-78 Drugi korisnik prijavljen | Termin se ne izvršava i beleži se kao propušten za vlasnika (`REQ-71`) |
@@ -285,6 +290,9 @@ Sve putanje, portovi i vremenske konstante middleware-a nalaze se u **jednom faj
 | Q-121 Testovi sa drugim brojem kanala | Posebna test konfiguracija `channels.test.json` sa 10 kanala (ponavljanje istih medija) za `TC-08` (b) i `TC-11` (a) |
 | Q-126 Lista kanala | Preuzima se pri pokretanju i na 30 min; posle isteka keša bez mreže lista je prazna → „No Signal” (`REQ-03`) |
 | Q-130, Q-132 ABR | ABR lestvica `v1080`–`v360`; kvalitet bira C++ MW (`AbrController`), Shaka prati preko `QUALITY_CHANGED`; snima se gledani kvalitet sa novim Periodom u `recording.json`; banner prikazuje kvalitet i pri padu zbog mreže `#notice` 3 s |
+| Q-133 Produženje snimanja | `POST /api/schedule/{id}/extend`: `60 s` pre kraja `SCHEDULE_END_REMINDER` otvara `ExtendDialog` (`+15/+30/+60 min` ili `HH:MM`); ručno produženje bilo kada iz liste `● snima se`; preklapanje se odbija uz `400 SCHEDULE_INVALID` (`REQ-65`, `TR-SW-46`) |
+| Q-134 Zakazivanje preko ponoći | `parseDateInput`/`scheduleRange`: `DD.MM.YYYY[.]`, `D.M[.]`, `danas`/`sutra`; kraj pre početka na satu = sledeći dan; `rangeText` prikazuje datum kraja kad prelazi ponoć (`REQ-62`, `REQ-63`) |
+| Q-135 Upozorenje o prostoru | Jednokratni SSE `REC_SPACE_LOW` i `6 s` toast kad oprezna `1080p` procena padne ispod `storage.warn_free_minutes` (`60 min`); snimanje se nastavlja (`REQ-31`, `TR-SW-21`) |
 
 ## 9. Ulaz sa tastature i prikaz (odluke tima)
 

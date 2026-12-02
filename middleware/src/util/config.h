@@ -34,6 +34,7 @@ struct Config {
   int epgRefreshMin = 30;
   int channelListTtlMin = 30;
   int minFreeMb = 500;
+  int warnFreeMinutes = 60;     // upozorenje kada procena preostalog snimanja padne ispod (REQ-24, Q-135)
   int segmentSeconds = 2;
   int liveDelaySegments = 3;   // Q-51: start 3 segmenta iza live ivice
   bool debugLog = false;

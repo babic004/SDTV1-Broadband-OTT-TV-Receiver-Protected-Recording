@@ -46,6 +46,8 @@ stateDiagram-v2
     Zakazi_termin --> Recordings_kat : ENTER / ESC
     Recordings_kat --> Zakazana_lista : Termini
     Zakazana_lista --> Recordings_kat : ESC
+    Zakazana_lista --> Extend_dijalog : ENTER (snima se)
+    Extend_dijalog --> Zakazana_lista : ENTER / ESC
   }
   Settings --> LiveTV : ESC / S (Kategorije)
   Potvrda_odjave --> Login : ENTER (logout)
@@ -77,6 +79,7 @@ stateDiagram-v2
     QUALITY_CHANGED: banner + 3 s donje obaveštenje
     No Signal: ↑ ↓ · cifre · + - · M · S · P
     SCHEDULE_REMINDER otvara ReminderDialog iznad svega
+    SCHEDULE_END_REMINDER otvara ExtendDialog iznad svega
   end note
   note right of Reprodukcija
     ← → (±5 s, 250 ms) · + - · M rade u Pusta i Pauza

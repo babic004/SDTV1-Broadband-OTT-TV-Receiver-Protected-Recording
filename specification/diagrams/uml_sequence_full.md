@@ -1,4 +1,4 @@
-# Objedinjeni UML dijagram sekvence (v2.1)
+# Objedinjeni UML dijagram sekvence (v2.2)
 
 ```mermaid
 %%{init: {"sequence": {"diagramMarginX": 12, "diagramMarginY": 12, "actorMargin": 26, "messageMargin": 24, "boxMargin": 8, "noteMargin": 8, "mirrorActors": true, "useMaxWidth": false}, "themeVariables": {"fontFamily": "Ubuntu, Noto Sans, DejaVu Sans, sans-serif", "fontSize": "13px"}}}%%
@@ -70,7 +70,11 @@ sequenceDiagram
     end
     loop Tokom snimanja (Live reprodukcija ostaje neprekinuta)
       RX->>PVR: enkr. segment → pvrQueue(16) → writer_ fsync (CH4 lokalni ključ)
-      Note over PVR: Zap, pauza (SPACE), promena ABR ili NoSignal (slate 2 s) otvara Period p00x
+      Note over PVR: Zap, pauza (SPACE), promena ABR ili NoSignal (slate 2 s) → Period p00x, ispod 60 min → REC_SPACE_LOW
+    end
+    opt Produženje zakazanog (-60 s SCHEDULE_END_REMINDER ili lista snima se)
+      UI->>API: POST /api/schedule/{id}/extend {end}
+      API-->>UI: 200 novi kraj (ili 400 preklapanje)
     end
     K->>UI: R stop (ili istek zakazanog termina)
     API-->>UI: SSE REC_STOPPED → SaveDialog (save ili Potvrda_odbacivanja DELETE)
