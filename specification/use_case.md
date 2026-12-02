@@ -3,7 +3,7 @@
 **Dokument:** Slučajevi korišćenja (*Use Cases*)  
 **Oznaka projekta:** O03 | **Grupa:** G7 (Grupa 7)  
 **Članovi tima:** Obradović Duško (RA 40/2023), Stevanović Siniša (RA 58/2023), Babić Nikola (RA 94/2023)  
-**Datum:** 01.12.2026. | **Verzija:** 1.4
+**Datum:** 02.12.2026. | **Verzija:** 1.5
 
 ---
 
@@ -41,7 +41,7 @@
 ---
 
 ### UC-02: Promena kanala i pregled programskih informacija
-**Povezane priče:** `US-02`, `US-03`, `US-04`, `US-05`, `US-07`
+**Povezane priče:** `US-02`, `US-03`, `US-04`, `US-05`, `US-07`, `US-22`
 
 * **Akter:** Prijavljeni gledalac
 * **Preduslov:** Korisnik prati Live TV program.
@@ -58,6 +58,11 @@
   * **A2 — Nedostupni EPG podaci:** Info banner prikazuje samo naziv kanala uz status da programske informacije nisu dostupne; EPG prikazuje *"Programska šema nije dostupna"*.
   * **A3 — Manje od 7 kanala u listi:** Prikazuju se svi kanali bez skrolovanja i centriranja.
 * **Postuslov:** Aktivan je izabrani kanal (sa njegovim važećim ključem) ili traženi programski prikaz.
+
+#### Dopuna: kvalitet slike na promenljivoj mreži (proširenje, `US-22`)
+* **A-Q1 — Mreža oslabi tokom gledanja:** Prijemnik meri propusnost i brzo spušta kvalitet slike na nivo koji veza podržava (bez „No Signal”), prikazuje diskretno obaveštenje *"Loša internet konekcija, kvalitet prikaza smanjen"* na 3 s i ažurira Info Banner (npr. `360p · Auto`).
+* **A-Q2 — Mreža se oporavi:** Kvalitet postepeno raste nivo po nivo bez obaveštenja, najviše do ručno izabrane gornje granice (`UC-08`).
+* **A-Q3 — Aktivno snimanje:** Snimanje se ne prekida; snima se kvalitet koji se gleda, a reprodukcija snimka prolazi kroz delove različitog kvaliteta.
 
 ---
 
@@ -161,7 +166,7 @@
 * **Preduslov:** Korisnik je prijavljen u aplikaciji.
 * **Osnovni tok:**
   1. Gledalac pritiskom na `S` otvara meni podešavanja sa **četiri kategorije**:
-     * **Video:** osvetljenje, kontrast, veličina OSD fonta, rezolucija prozora aplikacije (ne menja kvalitet OTT streama).
+     * **Video:** osvetljenje, kontrast, veličina OSD fonta, kvalitet slike (`Auto` ili ručno `1080p`/`720p`/`540p`/`360p` kao gornja granica; zamenjuje raniju rezoluciju prozora, Q-132).
      * **Audio:** profil (*Mono* / *Stereo*), jačina zvuka (%), fiksni izlaz (*Speaker*).
      * **Recordings:** *Počni snimanje*, *Zakaži snimanje*, *Zakazana snimanja*, *Prikaži listu snimljenih videa*, *Slobodna memorija* (MB + procena minuta snimanja), *Zauzeta memorija* (ukupno i po korisnicima), *Podrazumevana lokacija čuvanja* (isključivo interna lokacija na uređaju).
      * **Log Out:** zasebna kategorija za odjavu korisnika sa sistema.
@@ -180,7 +185,7 @@
 * **Preduslov:** Head-end je pokrenut; izvor videa je dostupan (YouTube ili drugi URL koji podržava `yt-dlp`); na računaru head-end-a su instalirani `FFmpeg` i `yt-dlp`.
 * **Osnovni tok:**
   1. Operater pokreće `scripts/yt_dl.py --url <izvor> [--name <naziv>]`.
-  2. Alat preuzima video, prevodi ga u fiksni profil svih kanala (1920×1080, 25 fps, H.264 Main, zatvoreni GOP 2 s, AAC-LC 48 kHz stereo), deli ga na DASH segmente od 2 s i pod sledećim slobodnim ID-jem i brojem kanala (npr. `ch5`, broj 5) atomično upisuje medije i unos u `channels.json`. Kanal je podrazumevano kriptovan.
+  2. Alat preuzima video, prevodi ga u zajedničku ABR lestvicu svih kanala (`1080p`/`720p`/`540p`/`360p`, 25 fps, H.264 Main, zatvoreni GOP 2 s, AAC-LC 48 kHz stereo), deli ga na DASH segmente od 2 s i pod sledećim slobodnim ID-jem i brojem kanala (npr. `ch5`, broj 5) atomično upisuje medije i unos u `channels.json`. Kanal je podrazumevano kriptovan.
   3. Alat traži od head-end-a ponovno učitavanje liste kanala (`POST /admin/reload`); postojeći kanali i ključevi rade bez prekida.
   4. Alat obaveštava prijemnik (`POST /api/channels/refresh`); prijemnik preuzima novu listu kanala i EPG i šalje Web UI-ju događaj `CHANNELS_UPDATED`.
   5. Web UI zamenjuje listu kanala, zadržava tekući kanal i osvežava otvorenu listu kanala; gledalac može odmah da pređe na novi kanal (`UC-02`) i da ga snima (`UC-04`).

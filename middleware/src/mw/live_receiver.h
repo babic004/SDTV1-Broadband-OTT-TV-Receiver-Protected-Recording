@@ -15,6 +15,7 @@
 #include <string>
 #include <thread>
 
+#include "mw/abr_controller.h"
 #include "mw/event_bus.h"
 #include "mw/ott_client.h"
 #include "mw/service_control.h"
@@ -34,6 +35,10 @@ struct LiveSegment {
   std::string plainVideo, plainAudio;           // dešifrovani (za čitanje tfdt)
   std::shared_ptr<const std::string> initVideo, initAudio;
   std::string videoCodec, audioCodec;
+  // Video kvalitet segmenta (adaptive streaming): PVR otvara novi period kada se promeni (Q-132).
+  std::string videoRepId = "video";
+  int videoWidth = 1920, videoHeight = 1080;
+  int64_t videoBandwidth = 4500000;
 };
 
 // PVR Control implementira ovaj interfejs (Observer).
@@ -64,6 +69,9 @@ class LiveReceiver {
   nlohmann::json status() const;
   std::string localManifestUrl(const std::string& channelId) const;
 
+  // Ručni izbor kvaliteta (Settings → Video → Kvalitet slike): visina u pikselima, 0 = Auto (REQ-40).
+  void setQualityCap(int height);
+
   // ---- za I_LocalMediaStream
   std::optional<std::string> manifest(const std::string& channelId);
   std::optional<std::string> initSegment(const std::string& channelId, const std::string& track);
@@ -75,7 +83,11 @@ class LiveReceiver {
 
   void run(std::shared_ptr<Session> session);
   bool prepareSession(Session& s);
-  FetchResult fetchSegment(Session& s, int64_t number);
+  FetchResult fetchSegment(Session& s, int64_t number, const std::string& repId, double* downloadSeconds = nullptr);
+  std::shared_ptr<const std::string> ensureInit(Session& s, const std::string& repId);
+  std::string activeRep(Session& s);
+  void applyDecision(Session& s, const AbrController::Decision& d);
+  nlohmann::json qualityJson(const Session& s) const;
   bool refreshKeys(Session& s);
   std::optional<ChannelKey> keyFor(Session& s, int32_t keyId);
   int64_t liveEdge(const Session& s) const;
@@ -87,6 +99,7 @@ class LiveReceiver {
   SystemCryptoPal& crypto_;
   EventBus& events_;
   LiveSegmentSink* sink_ = nullptr;
+  AbrController abr_;                     // propusnost je ista za sve kanale (isti link)
 
   mutable std::mutex mutex_;
   std::shared_ptr<Session> session_;

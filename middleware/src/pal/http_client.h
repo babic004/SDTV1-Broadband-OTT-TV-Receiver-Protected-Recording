@@ -24,11 +24,13 @@ class HttpClient {
   explicit HttpClient(int timeoutMs) : timeoutMs_(timeoutMs) {}
   static void globalInit();   // jednom, na početku programa
 
-  HttpResponse get(const std::string& url, const std::string& bearerToken = "") const;
+  // timeoutMs > 0: istek samo za ovaj zahtev (npr. kraći za video segment kod adaptive streaming-a).
+  HttpResponse get(const std::string& url, const std::string& bearerToken = "", int timeoutMs = 0) const;
   HttpResponse postJson(const std::string& url, const std::string& jsonBody, const std::string& bearerToken = "") const;
 
  private:
-  HttpResponse perform(const std::string& url, const std::string* postBody, const std::string& bearerToken) const;
+  HttpResponse perform(const std::string& url, const std::string* postBody, const std::string& bearerToken,
+                       int timeoutMs = 0) const;
   int timeoutMs_;
 };
 

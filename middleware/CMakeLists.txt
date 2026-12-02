@@ -34,6 +34,7 @@ add_library(o03_core STATIC
   src/mw/setup.cpp
   src/mw/service_control.cpp
   src/mw/epg_control.cpp
+  src/mw/abr_controller.cpp
   src/mw/live_receiver.cpp
   src/mw/pvr_control.cpp
   src/mw/reminder.cpp
@@ -57,6 +58,7 @@ if(GTest_FOUND)
     tests/test_crypto.cpp
     tests/test_storage.cpp
     tests/test_pvr_naming.cpp
+    tests/test_abr.cpp
   )
   target_link_libraries(o03_tests PRIVATE o03_core GTest::gtest_main)
   include(GoogleTest)

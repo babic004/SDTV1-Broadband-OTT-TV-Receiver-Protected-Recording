@@ -1,66 +1,59 @@
 # SEQ-2 — Promena kanala: debounce, otkazivanje, ključ i pokretanje Live-a
 
-UI odmah ažurira OSD, a `POST /api/zap` šalje tek posle 500 ms tišine. `request_id` otkazuje starije zahteve. Ključ se uvek ponovo traži (nema keširanja između kanala). `Stream RX` je *Producer*, dekripcija je *Consumer*; Shaka Player dobija samo lokalni MPD.  
-Sledljivost: `UC-02`; `REQ-03`, `REQ-08`, `REQ-09`, `REQ-13`; `TR-SW-05`–`TR-SW-08`, `TR-SW-25`. Opis: [sequence_state_diagrams.md](../sequence_state_diagrams.md).
-
 ```mermaid
 sequenceDiagram
   autonumber
   actor K as Korisnik
-  participant P as UI ZapperPresenter
+  participant LIVE as UI LiveScreen
   participant M as UI Model
-  participant SH as Shaka Player MSE
-  participant API as MW I_WebControlAPI
-  participant SC as MW Service Control
-  participant PRM as MW Player and Route Mgr
-  participant OC as MW I_OttMiddlewareClient
-  participant RX as MW Stream RX
-  participant CRY as PAL I_SystemCryptoPAL
-  participant LMS as MW I_LocalMediaStream
+  participant PL as UI Player (Shaka abr=off)
+  participant API as MW WebControlApi
+  participant REC as MW Receiver
+  participant RX as MW LiveReceiver + ABR
+  participant OC as MW OttClient
+  participant CRY as PAL SystemCryptoPal
+  participant LMS as MW LocalMediaStream
   participant HE as Head-end
 
-  K->>P: ↑ (kanal 2)
-  P->>P: OSD broj i naziv, start tajmer 500 ms
-  K->>P: ↑ (kanal 3) pre isteka 500 ms
-  P->>P: OSD ažuriran, tajmer ponovo 500 ms
-  Note over P: istekao debounce 500 ms
-  P->>M: zap(ch3)
-  M->>M: request_id = 3
-  M->>API: POST /api/zap {request_id 3, channel_id ch3}
-  API->>SC: changeChannel(ch3, 3)
-  SC->>SC: otkaži zahteve sa request_id manjim od 3
-  API-->>M: 202 {request_id 3}
-  SC->>PRM: startLive(ch3)
-  PRM->>RX: stop()
-  PRM->>CRY: clearLiveKeys()
-  alt kriptovan kanal (CH1–CH3)
-    PRM->>OC: getChannelKey(ch3)
-    OC->>HE: GET /api/v1/channels/ch3/key
-    HE-->>OC: {current, next}
-    OC-->>PRM: ključevi (hex)
-    PRM->>CRY: setLiveKeys(current, next)
-  else CH4 nekriptovan
-    PRM->>PRM: pass-through, bez ključa
+  K->>LIVE: ↑ (kanal 2)
+  LIVE->>LIVE: prikaži channelOsd, start 500 ms tajmer
+  K->>LIVE: ↑ (kanal 3) pre isteka 500 ms
+  LIVE->>LIVE: ažuriraj channelOsd, resetuj tajmer 500 ms
+  Note over LIVE: istekao debounce 500 ms
+  LIVE->>M: zap(ch3, request_id=3)
+  M->>API: POST /api/zap {request_id=3, channel_id=ch3}
+  API->>REC: zap(3, ch3)
+  REC->>RX: zap(ch3, 3) (stara Session.running=false, brišu se stari ključevi)
+  REC->>REC: Setup::updateSettings(last_channel=ch3)
+  API-->>M: 202 {request_id=3, channel_id=ch3}
+
+  RX->>OC: fetch(/live/ch3/manifest.mpd + init-{rep}.mp4 + init-audio.mp4)
+  HE-->>RX: multi-rep MPD (v1080–v360) + init segmenti
+  alt encrypted == true (CH1–CH3)
+    RX->>OC: channelKeys(ch3)
+    OC->>HE: GET /api/v1/channels/ch3/key (Bearer)
+    HE-->>OC: 200 {current, next}
+  else encrypted == false (CH4)
+    Note over RX: bez poziva za ključ (key_id = 0)
   end
-  PRM->>RX: start(/live/ch3/manifest.mpd)
-  RX->>HE: GET manifest.mpd
-  HE-->>RX: dinamički MPD
-  RX->>LMS: publishMpd(ch3, BaseURL = 127.0.0.1:8091)
-  loop svaki segment (2 s, 3 unapred)
-    RX->>HE: GET /live/ch3/video/n.m4s i audio/n.m4s
-    HE-->>RX: segment + X-Key-Id
-    RX->>CRY: decryptLive(segment, key_id)
-    CRY-->>RX: dešifrovan fMP4, moof/mdat OK
-    RX->>LMS: put(ch3, n, segment)
+
+  loop od liveEdge - 3 (segmenti po 2 s, izabrani {rep})
+    RX->>OC: GET /live/ch3/{rep}/n.m4s i audio/n.m4s
+    HE-->>RX: enkriptovan segment + X-Key-Id
+    RX->>CRY: decryptLive(segment, key)
+    CRY-->>RX: plain fMP4 (moof/mdat OK)
+    RX->>RX: upis u RAM keš ((n, rep), limit 40) + segmentReady.notify_all()
   end
-  PRM-)API: event ZAP_READY {request_id 3, manifest}
+
+  RX-)API: EventBus ZAP_READY {request_id=3, manifest, quality}
   API-)M: SSE ZAP_READY
-  M->>M: request_id 3 je najnoviji
-  M->>SH: load(http://127.0.0.1:8091/media/live/ch3/manifest.mpd)
-  SH->>LMS: GET manifest i segmenti
-  LMS-->>SH: dešifrovani segmenti
-  SH-->>K: slika i zvuk
-  M->>API: GET /api/epg?channel_id=ch3
-  API-->>M: {now, next}
-  M-->>P: Info Banner 5 s
+  M->>M: request_id == lastZapRequest (zastareli se odbacuju)
+  M->>PL: load(http://127.0.0.1:8091/media/live/ch3/manifest.mpd, quality)
+  PL->>LMS: GET manifest.mpd · init-{rep}.mp4 · {rep}/n.m4s · audio/n.m4s
+  LMS->>RX: manifest() / initSegment() / mediaSegment() (čeka do 1,5 s ili edge-25)
+  LMS-->>PL: 200 dešifrovani fMP4
+  PL-->>K: slika i zvuk
+  LIVE->>API: GET /api/epg?channel_id=ch3 (samo keš)
+  API-->>LIVE: 200 {available, now, next}
+  LIVE-->>K: Info Banner (kanal, kvalitet, EPG, 5 s auto-hide)
 ```

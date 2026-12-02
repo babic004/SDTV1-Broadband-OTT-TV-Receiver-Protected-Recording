@@ -5,7 +5,7 @@ Testovi za scripts/yt_dl.py i reload head-end-a (offline, sa lokalnim HTTP video
 Proverava:
   * validaciju CLI argumenata i exit kodove,
   * čišćenje privremenih fajlova pri grešci bez izmene channels.json,
-  * podrazumevano DASH enkodiranje (H.264/AAC, yuv420p, 25 fps, GOP 2 s, faststart),
+  * podrazumevano DASH enkodiranje (H.264/AAC, yuv420p, 25 fps, GOP 2 s, faststart) i ABR lestvicu kvaliteta,
   * bezbedno imenovanje bez razmaka i specijalnih karaktera,
   * registraciju novog kanala i bezbedan reload headend/headend.py bez prekida postojećih kanala.
 
@@ -136,9 +136,29 @@ def main() -> int:
                 and bool(re.fullmatch(r"[A-Za-z0-9_-]+\.mp4", mp4_path.name))
                 and v["pix_fmt"] == "yuv420p" and v["width"] == 1920 and v["height"] == 1080
                 and int(a["sample_rate"]) == 48000 and int(a["channels"]) == 2
-                and (Path(res["media_dir"]) / "init-video.mp4").exists()
-                and (Path(res["media_dir"]) / "video" / "00000.m4s").exists(),
+                and (Path(res["media_dir"]) / "init-audio.mp4").exists()
+                and (Path(res["media_dir"]) / "audio" / "00000.m4s").exists(),
                 mp4_path.name,
+            )
+
+            # 2b. ABR lestvica (Q-130): svaki kvalitet ima init + segmente, poravnate sa audiom, opadajući bitrate
+            media = Path(res["media_dir"])
+            info = json.loads((media / "info.json").read_text())
+            reps = info.get("representations", [])
+            heights = [r["height"] for r in reps]
+            check(
+                "ABR lestvica: više kvaliteta (1080 → 360), svaki sa init + svim segmentima",
+                len(reps) >= 2 and heights == sorted(heights, reverse=True) and heights[0] == 1080
+                and [r["id"] for r in res["representations"]] == [r["id"] for r in reps]
+                and all((media / f"init-{r['id']}.mp4").exists()
+                        and all((media / r["id"] / f"{n:05d}.m4s").exists() for n in range(info["segments"]))
+                        for r in reps)
+                and not (media / "init-video.mp4").exists(),
+                ", ".join(f"{r['id']}={r['bandwidth'] // 1000}k" for r in reps),
+            )
+            check(
+                "ABR lestvica: bitrate opada sa kvalitetom",
+                all(a["bandwidth"] > b["bandwidth"] for a, b in zip(reps, reps[1:])),
             )
 
             # 3. Provera bezbednog reload-a headend.py bez prekida postojećeg kanala

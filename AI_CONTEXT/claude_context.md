@@ -135,7 +135,7 @@
 * Tehnički detalji u `user_story.md` (US su čiste korisničke priče).
 * Ručni unos ključa pri prijavi ili reprodukciji.
 * Snimanje već snimljenog sadržaja.
-* `Settings → Video → Resolution` kao promena kvaliteta OTT streama.
+* `Settings → Video → Resolution` kao promena kvaliteta OTT streama *(napomena: odlukom `Q-132` od 02.12.2026. stavka je zamenjena sa `Settings → Video → Kvalitet slike` za ABR gornju granicu; vidi `AI_CONTEXT/claude_context2.md`)*.
 * Prečice `X` (Log Out), `C` (Copy), `T` (Cut), `DELETE`.
 * 300 ms debounce i prag od 50 MB (usvojeno 500 ms i 500 MB).
 * Prikaz snimaka drugih korisnika.
@@ -203,12 +203,14 @@ README.md je ažuriran (30.11.2026.) sa uputstvom za pokretanje, tasterima, simu
   * `Q-118`: HLS je samo na ulazu head-end-a, prijemnik prima isključivo MPEG-DASH — preporuka potvrditi na konsultacijama.
   * Ukupno 61 pretpostavka (`A-01`–`A-61`) u `specification/assumptions.md` čeka pregled i potvrdu tima.
 
-### 6.2 Podsetnici za kasnije iteracije
+### 6.2 Podsetnici za kasnije iteracije (ažurirano 02.12.2026.)
 
-* **[PODSETNIK — 1.3]** U kasnijim verzijama izbaciti 1080p upscale i preći na adaptive streaming (ABR) (uz rešenje kako se ABR kanal snima, `Q-130`).
-* **[PODSETNIK — 1.5]** Kada se program završi, popuniti stvarne statuse i dokaze verifikacije (`uspešno` / `neuspešno` / dokazi) za `TC-01`–`TC-51` u `specification/test_specification.md`.
+> **Aktuelno stanje koda i ABR-a:** detaljan pregled naknadnih iteracija (`dusko_grana`, `sinisa_grana`, `dusko_ABR`, 26/26 CTest, implementiran adaptive streaming sa `AbrController`) nalazi se u [`AI_CONTEXT/claude_context2.md`](./claude_context2.md). Aktuelne specifikacije na ovoj grani (`02.12.2026`): `user_story.md` v2.6 (`US-22`), `use_case.md` v1.5 (`UC-09`, `UC-02` ABR), `HLR.md` v3.3, `FR.md` v2.9 (`REQ-01`–`REQ-76`), `NFR.md` v1.7 (`NFR-01`–`NFR-16`), `TR-SW.md` v4.1 (`TR-SW-01`–`TR-SW-50`), `interfaces.md` v0.6, `test_specification.md` v2.3 (`TC-01`–`TC-54`), `traceability-matrix.md` v1.7, `open-questions.md` v1.10 (`Q-132`), `architecture_design.md` v1.3, `dataflow_signal_path.md` v2.1, `sequence_state_diagrams.md` v2.1, te svih **21 dijagram** u `specification/diagrams/` (**4 objedinjena** za PDF: `blok_dijagram_HAL_PAL_AL`, `dataflow_signal_path`, `uml_sequence_full`, `state_system_lifecycle` + **17 pojedinačnih** za slajdove: `DF-1`–`DF-6`, `SEQ-1`–`SEQ-8`, `ST-1`–`ST-3`).
+
+* **[PODSETNIK — 1.3 — REŠENO / PREOSTALO]** Adaptive streaming (ABR) je implementiran na osnovu `dusko_ABR` (`AbrController` + `v1080/v720/v540/v360`), a snimanje koristi Multi-Period sa metapodacima po periodu (`Q-130`, `Q-132`). Privremeni 1080p upscale u `prepare_media.py` / `yt_dl.py` namerno je zadržan u v1.1 za jednoobraznu demo lestvicu (uklanjanje upscale-a ostaje za narednu verziju).
+* **[PODSETNIK — 1.5]** Kada se završe svi integracioni i demo testovi na ciljnom uređaju, popuniti stvarne statuse i dokaze verifikacije (`uspešno` / `neuspešno` / dokazi) za `TC-01`–`TC-54` u `specification/test_specification.md`.
 * **[PODSETNIK — 2.3]** Dopuniti opis OTT Production lanca fazom *Program stream packaging / Fragmentation (CMAF/fMP4)* (Predavanje 2, str. 18; Predavanje 4, str. 53).
-* **[PODSETNIK — 3.1]** Detaljno ažurirati Sekcije 6, 8 i 9 u `claude_context.md` da se uklone stare kontradikcije („ne postoji nijedna linija koda”, stara `OQ` tabela, stare verzije specifikacija) i usklade sa aktuelnim stanjem grane.
+* **[PODSETNIK — 3.1]** Sekcije 6, 8 i 9 iznad su istorijski presek od `30.11.2026.` — za trenutno stanje koda, build-a i testova uvek čitati [`AI_CONTEXT/claude_context2.md`](./claude_context2.md).
 
 ---
 

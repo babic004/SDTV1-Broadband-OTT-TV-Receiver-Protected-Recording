@@ -1,49 +1,46 @@
-%%{init: {"flowchart": {"nodeSpacing": 22, "rankSpacing": 18, "padding": 12, "wrappingWidth": 300}, "themeVariables": {"fontFamily": "Ubuntu, Noto Sans, DejaVu Sans, sans-serif", "fontSize": "15px"}}}%%
+%%{init: {"flowchart": {"nodeSpacing": 14, "rankSpacing": 22, "padding": 14, "subGraphTitleMargin": {"top": 10, "bottom": 16}, "wrappingWidth": 230}, "themeVariables": {"fontFamily": "Ubuntu, Noto Sans, DejaVu Sans, sans-serif", "fontSize": "14px"}}}%%
 flowchart TB
 
 subgraph HOST["HOST SW — PC · Ubuntu 24.04.5 LTS (Predavanje 5, Slika 3)"]
 
-  subgraph APP["APPLICATIONS"]
-    appH["<b>Live TV Web App</b> — samo komunikacija sa korisnikom (MVP)"]
-    v["<b>View</b><br/>OSD ekrani: Login · Zapper · Lista<br/>Banner · Volume · EPG · Snimci · Settings"]
-    p["<b>Presenter</b><br/>KeyRouter · ESC = korak nazad<br/>tajmeri 500 ms · 2 s · 5 s · 250 ms"]
-    m["<b>Model</b><br/>REST / SSE klijent<br/>request_id"]
+  subgraph APP["APPLICATIONS — Live TV Web App (web/js/ · MVP)"]
+    v["<b>View</b><br/>OSD ekrani (screens/*.js · DOM/CSS):<br/>Login · Live · Lista · EPG · Snimci · Playback · Settings · Dijalozi"]
+    p["<b>Presenter</b><br/>Router · normalizeKey · ESC = korak nazad<br/>Tajmeri 500 ms · 2 s · 3 s ABR · 4 s · 5 s · 250 ms"]
+    m["<b>Model</b><br/>model.js: fetch REST<br/>EventSource SSE · request_id"]
   end
 
   subgraph AL["MIDDLEWARE / AL — Šta korisnik želi?"]
-    webH["<b>Web runtime</b> — proces pregledača (Chromium)"]
-    rt["<b>Application runtime</b><br/>Chromium kiosk"]
+    rt["<b>Application runtime</b><br/>Chromium --kiosk"]
     ui["<b>UI Framework</b><br/>HTML5 · CSS3 · DOM"]
-    pl["<b>Media Player</b><br/>Shaka Player: video / audio<br/>SourceBuffer po tipu"]
-    ottH["<b>OTT Client Middleware</b> — C/C++17 lokalni servis (≈ DTV Middleware, Pred. 7)"]
-    api1["<b>MW API · I_WebControlAPI</b><br/>REST /api · SSE /api/events"]
-    api2["<b>MW API · I_LocalMediaStream</b><br/>/media/live · /media/playback"]
-    svc["<b>Service Control</b><br/>Discovery · Service List"]
-    route["<b>Player & Route Manager</b><br/>≈ Player + Xserv"]
-    rx["<b>Stream RX</b><br/>Producer · bounded buffers"]
-    pvr["<b>PVR Control</b><br/>Writer · Reader<br/>Copy · Cut · Delete"]
-    epg["<b>EPG Control</b><br/>Event Info Cache"]
-    rem["<b>Reminder / Scheduler</b><br/>zakazana snimanja"]
-    setup["<b>Setup</b><br/>token · poslednji kanal<br/>podešavanja"]
-    ottc["<b>I_OttMiddlewareClient</b><br/>Metadata Parser JSON / MPD"]
-    bus["<b>Event Bus</b><br/>Observer → SSE"]
+    pl["<b>Media Player (player.js)</b><br/>Shaka 5.3.6 (abr=off) · MSE<br/>selectVariantTrack · Web Audio"]
+    ottH["<b>OTT Client Middleware (o03_receiver)</b> — C++17 lokalni servis (≈ DTV Middleware, Pred. 7)"]
+    api1["<b>I_WebControlAPI (:8090)</b><br/>REST /api/* · SSE /api/events"]
+    api2["<b>I_LocalMediaStream (:8091)</b><br/>/media/live/* · /media/playback/*"]
+    rec["<b>Receiver</b><br/>Orkestrator · sesije i rute"]
+    svc["<b>ServiceControl</b><br/>Lista kanala · broj ↔ ID"]
+    rx["<b>LiveReceiver</b><br/>Stream RX · RAM keš (n, rep) 40"]
+    abr["<b>AbrController</b><br/>EWMA 0.5/0.15 · cap_height"]
+    pvr["<b>PvrControl</b><br/>pvrQueue 16 · Multi-Period ABR<br/>writer_/slate_ · Copy/Cut/Delete"]
+    epg["<b>EpgControl</b><br/>24 h keš · 30 min / 60 s"]
+    rem["<b>Reminder</b><br/>1 s nadzor · 60 s podsetnik"]
+    setup["<b>Setup</b><br/>session.token · settings.json · cache"]
+    ottc["<b>OttClient</b><br/>REST / MPD · libcurl"]
+    bus["<b>EventBus</b><br/>Observer → 11 SSE događaja"]
   end
 
-  subgraph PAL["PLATFORM / PAL / OS — Šta programer želi?"]
-    glueH["<b>Glue / wrapper sloj</b> (≈ Comedia CHAL) — MW core poziva samo ove interfejse"]
-    crypto["<b>I_SystemCryptoPAL</b><br/>sistemska f-ja dekriptovanja<br/>XOR-128 · ERR_KEY_*"]
-    store["<b>I_StoragePAL</b><br/>realpath · statvfs 500 MB<br/>fsync"]
-    httpw["<b>I_HttpClient</b><br/>wrapper oko libcurl"]
-    ospal["<b>I_OsPAL</b><br/>niti · mutex · tajmeri"]
+  subgraph PAL["PLATFORM / PAL / OS — Šta programer želi? (Glue sloj ≈ Comedia CHAL)"]
+    crypto["<b>SystemCryptoPal</b><br/>XOR-128 · decryptLive/Recording<br/>.keys.json · ERR_KEY_*"]
+    store["<b>StoragePal</b><br/>weakly_canonical · statvfs 500 MB<br/>directorySize"]
+    httpw["<b>HttpClient</b><br/>libcurl · 5 s / 2,5 s ABR · Bearer"]
+    util["<b>Util / OS wrapper</b><br/>files (atomicWrite/writeDurable)<br/>mp4 (moof/tfdt/mfhd/sidx) · C++17 niti"]
     os["<b>OS in the small</b><br/>Linux: procesi, niti<br/>fajlovi, soketi"]
-    common["<b>Common libs</b><br/>TCP/IP · libcurl · OpenSSL<br/>JSON · cpp-httplib<br/>Blink/V8 · Mesa"]
-    av["<b>A/V SDK</b> (medijski stek pregledača)<br/>MSE · <b>SW Demux</b> (fMP4/CMAF)<br/>H.264 / AAC dekoderi"]
-    ca["<b>CA SDK ⇒ kripto modul</b><br/>zaštićena memorija<br/>./sys_mem/keys/"]
+    common["<b>Common libs</b><br/>TCP/IP · libcurl · OpenSSL<br/>nlohmann/json · cpp-httplib (ThreadPool 16)<br/>Blink/V8 · Mesa"]
+    av["<b>A/V SDK (pregledač)</b><br/>MSE · fMP4/CMAF raspakivanje<br/>H.264 / AAC · Web Audio"]
+    ca["<b>CA SDK ⇒ kripto modul</b><br/>izolovana sistemska memorija<br/>./sys_mem/keys/ (0700/0600)"]
     dtv["<b>DTV SDK</b><br/>ne postoji"]
   end
 
-  subgraph HAL["DRIVERS / HAL — Šta hardver može?"]
-    halH["<b>Linux kernel drajveri</b> — open · close · ioctl · read · write"]
+  subgraph HAL["DRIVERS / HAL — Šta hardver može? (Linux kernel: open · close · ioctl · read · write)"]
     nic["<b>NIC</b><br/>Ethernet / Wi-Fi"]
     disk["<b>Disk</b><br/>ext4"]
     vdec["<b>VDEC</b><br/>VA-API / SW"]
@@ -55,63 +52,45 @@ subgraph HOST["HOST SW — PC · Ubuntu 24.04.5 LTS (Predavanje 5, Slika 3)"]
 
 end
 
-  subgraph EXT["IZVAN UREĐAJA — Production / Distribution"]
-    extH["<b>Simulirani head-end</b> — HTTP, one-to-one pull (OTT)"]
-    srv["<b>OTT MW REST server</b><br/>LOG IN · GET SERVICES<br/>GET EPG · GET CHANNEL KEY"]
-    he["<b>DASH head-end</b><br/>channels.json · petlja<br/>CH1–CH3 XOR-128 · CH4 otvoren"]
-    pub[("<b>Mediji CH1–CH4</b><br/>na disku head-end-a<br/>iz 4 HLS izvora · FFmpeg 1080p")]
+  subgraph EXT["IZVAN UREĐAJA — Simulirani Head-end (headend/headend.py · HTTP/1.1 pull)"]
+    srv["<b>OTT MW REST server</b><br/>/api/v1/{auth/login, services,<br/>epg, channels/{ch}/key} · /admin/*"]
+    he["<b>DASH head-end · LinkShaper</b><br/>ABR v1080–v360 · CH1–CH3 XOR-128 · CH4"]
+    pub[("<b>Mediji CH1–CH4 (+ yt_dl.py)</b><br/>lokalni disk head-end-a<br/>FFmpeg ABR 1080p–360p · 2 s segmenti")]
   end
 
-  subgraph LEG[" "]
-    legH["<b>Legenda</b> — boja bloka označava ko ga obezbeđuje"]
+  subgraph LEG["Legenda — boja bloka označava poreklo komponente"]
     l1["Implementira tim"]
     l2["Biblioteka / OS"]
     l3["Simulira tim"]
     l4["Ne postoji u OTT-u"]
   end
 
-  %% Nevidljive veze (~~~) se ne crtaju — samo slažu redove odozgo nadole.
-  appH ~~~ v & p & m
-  v & p & m ~~~ webH
-  webH ~~~ rt & ui & pl
+  %% Nevidljive veze (~~~) samo raspoređuju redove odozgo nadole radi preglednog odnosa stranica.
+  v & p & m ~~~ rt & ui & pl
   rt & ui & pl ~~~ ottH
   ottH ~~~ api1 & api2
-  api1 ~~~ svc & route
-  api2 ~~~ route & rx
-  svc ~~~ pvr
-  route ~~~ epg
-  rx ~~~ rem
-  pvr ~~~ setup
-  epg ~~~ ottc
-  rem ~~~ bus
-  setup & ottc & bus ~~~ glueH
-  glueH ~~~ crypto & store & httpw & ospal
-  crypto ~~~ os & common
-  store ~~~ common & av
-  httpw ~~~ av & ca
-  ospal ~~~ ca & dtv
-  os & common & av & ca & dtv ~~~ halH
-  halH ~~~ nic & disk & vdec & adec & gpu & hmi & na
-  nic & disk & vdec & adec & gpu & hmi & na ~~~ extH
-  extH ~~~ srv & he & pub
-  srv & he & pub ~~~ legH
-  legH ~~~ l1 & l2 & l3 & l4
+  api1 & api2 ~~~ rec & svc & rx & abr & pvr
+  rec & svc & rx & abr & pvr ~~~ epg & rem & setup & ottc & bus
+  epg & rem & setup & ottc & bus ~~~ crypto & store & httpw & util
+  crypto & store & httpw & util ~~~ os & common & av & ca & dtv
+  os & common & av & ca & dtv ~~~ nic & disk & vdec & adec
+  nic & disk & vdec & adec ~~~ gpu & hmi & na
+  gpu & hmi & na ~~~ srv & he & pub
+  srv & he & pub ~~~ l1 & l2 & l3 & l4
 
   classDef impl fill:#dbeafe,stroke:#2563eb,stroke-width:1.5px,color:#0b1f4d
   classDef api fill:#93c5fd,stroke:#1d4ed8,stroke-width:2px,color:#0b1f4d
   classDef lib fill:#dcfce7,stroke:#16a34a,stroke-width:1.5px,color:#0b3d1c
   classDef sim fill:#ffedd5,stroke:#ea580c,stroke-width:1.5px,color:#4a1d05
   classDef na fill:#f3f4f6,stroke:#9ca3af,stroke-width:1px,color:#6b7280,stroke-dasharray:5 4
-  classDef legband fill:#ffffff,stroke:#ffffff,color:#374151
   classDef band fill:#1e3a8a,stroke:#1e3a8a,color:#ffffff
 
-  class v,p,m,svc,route,rx,pvr,epg,rem,setup,ottc,bus,crypto,store,httpw,ospal,l1 impl
+  class v,p,m,rec,svc,rx,abr,pvr,epg,rem,setup,ottc,bus,crypto,store,httpw,util,l1 impl
   class api1,api2 api
-  class rt,ui,pl,os,common,av,nic,disk,vdec,adec,gpu,hmi,pub,l2 lib
-  class srv,he,ca,l3 sim
+  class rt,ui,pl,os,common,av,nic,disk,vdec,adec,gpu,hmi,l2 lib
+  class srv,he,pub,ca,l3 sim
   class dtv,na,l4 na
-  class ottH,glueH,appH,halH,extH,webH band
-  class legH legband
+  class ottH band
 
   style HOST fill:#ffffff,stroke:#0f172a,stroke-width:2.5px,color:#0f172a
   style APP fill:#eef2ff,stroke:#4338ca,stroke-width:2px,color:#1e1b4b

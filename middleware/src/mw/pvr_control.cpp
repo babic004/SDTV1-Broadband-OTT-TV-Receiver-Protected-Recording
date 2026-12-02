@@ -92,7 +92,8 @@ json RecordingMeta::toJson() const {
     list.push_back({{"dir", p.dir}, {"kind", p.kind}, {"channel_id", p.channelId}, {"start_index", p.startIndex},
                     {"first_local", p.firstLocal}, {"count", p.count}, {"video_timescale", p.videoTimescale},
                     {"audio_timescale", p.audioTimescale}, {"video_pto", p.videoPto}, {"audio_pto", p.audioPto},
-                    {"video_codec", p.videoCodec}, {"audio_codec", p.audioCodec}});
+                    {"video_codec", p.videoCodec}, {"audio_codec", p.audioCodec}, {"video_rep", p.repId},
+                    {"width", p.width}, {"height", p.height}, {"bandwidth", p.bandwidth}});
   }
   return {{"recording_id", id}, {"name", name}, {"owner", owner}, {"channel", channelName}, {"program", program},
           {"started_at", startedAt}, {"status", status}, {"segment_seconds", 2},
@@ -124,6 +125,10 @@ std::optional<RecordingMeta> RecordingMeta::fromJson(const json& j, const fs::pa
       r.audioPto = p.value("audio_pto", 0ULL);
       r.videoCodec = p.value("video_codec", "avc1.4d4028");
       r.audioCodec = p.value("audio_codec", "mp4a.40.2");
+      r.repId = p.value("video_rep", "");
+      r.width = p.value("width", 1920);
+      r.height = p.value("height", 1080);
+      r.bandwidth = p.value("bandwidth", int64_t(4500000));
       m.periods.push_back(r);
     }
     return m;
@@ -395,12 +400,16 @@ void PvrControl::writeLiveSegment(const LiveSegment& seg) {
 
   RecordingPeriod* period = active_->periods.empty() ? nullptr : &active_->periods.back();
   bool newPeriod = needNewPeriod_ || !period || period->kind != "channel" || period->channelId != seg.channelId ||
-                   seg.number != lastLiveNumber_ + 1;
+                   seg.number != lastLiveNumber_ + 1 || period->repId != seg.videoRepId;   // + promena kvaliteta
   if (newPeriod) {
     uint64_t ptoV = mp4::readBaseMediaDecodeTime(seg.plainVideo).value_or(0);
     uint64_t ptoA = mp4::readBaseMediaDecodeTime(seg.plainAudio).value_or(0);
     period = &openPeriod("channel", seg.channelId, *seg.initVideo, *seg.initAudio, ptoV, ptoA, seg.videoCodec,
                          seg.audioCodec);
+    period->repId = seg.videoRepId;
+    period->width = seg.videoWidth;
+    period->height = seg.videoHeight;
+    period->bandwidth = seg.videoBandwidth;
     needNewPeriod_ = false;
     if (!seg.channelEncrypted) {
       localKey_ = ChannelKey::random(nextLocalKeyId_--);   // Q-114: novi ključ po neprekidnom bloku
@@ -650,7 +659,8 @@ std::optional<std::string> PvrControl::playbackManifest(const std::string& recor
         << p.dir << "/init-" << track << ".mp4\" media=\"" << p.dir << "/" << track << "/$Number%06d$.m4s\"/>\n";
       if (std::string(type) == "video") {
         x << "      <Representation id=\"video\" codecs=\"" << codec
-          << "\" width=\"1920\" height=\"1080\" frameRate=\"25\" bandwidth=\"4500000\"/>\n";
+          << "\" width=\"" << p.width << "\" height=\"" << p.height << "\" frameRate=\"25\" bandwidth=\""
+          << p.bandwidth << "\"/>\n";
       } else {
         x << "      <Representation id=\"audio\" codecs=\"" << codec
           << "\" audioSamplingRate=\"48000\" bandwidth=\"128000\">\n"

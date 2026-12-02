@@ -15,7 +15,7 @@ void sendData(Response& res, const std::optional<std::string>& data, const char*
   res.set_content(*data, contentType);
 }
 
-const char* initType(const std::string& track) { return track == "video" ? "video/mp4" : "audio/mp4"; }
+const char* initType(const std::string& track) { return track == "audio" ? "audio/mp4" : "video/mp4"; }
 
 }  // namespace
 
@@ -31,10 +31,11 @@ void LocalMediaStream::registerRoutes(httplib::Server& s) {
   s.Get(R"(/media/live/([\w-]+)/manifest\.mpd)", [this](const Request& req, Response& res) {
     sendData(res, live_.manifest(req.matches[1]), "application/dash+xml");
   });
-  s.Get(R"(/media/live/([\w-]+)/init-(video|audio)\.mp4)", [this](const Request& req, Response& res) {
+  // track = "audio" ili id video kvaliteta iz MPD-a ("video" kod starih kanala, npr. "v1080" kod ABR kanala)
+  s.Get(R"(/media/live/([\w-]+)/init-(\w+)\.mp4)", [this](const Request& req, Response& res) {
     sendData(res, live_.initSegment(req.matches[1], req.matches[2]), initType(req.matches[2]));
   });
-  s.Get(R"(/media/live/([\w-]+)/(video|audio)/(\d+)\.m4s)", [this](const Request& req, Response& res) {
+  s.Get(R"(/media/live/([\w-]+)/(\w+)/(\d+)\.m4s)", [this](const Request& req, Response& res) {
     sendData(res, live_.mediaSegment(req.matches[1], req.matches[2], std::stoll(req.matches[3])),
              "video/iso.segment");
   });

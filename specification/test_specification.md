@@ -3,16 +3,16 @@
 **Dokument:** Specifikacija i plan provere (*Test Specification & Verification Plan*)  
 **Oznaka projekta:** O03 | **Grupa:** G7 (Grupa 7)  
 **Članovi tima:** Obradović Duško (RA 40/2023), Stevanović Siniša (RA 58/2023), Babić Nikola (RA 94/2023)  
-**Datum:** 02.12.2026. | **Verzija:** 2.2
+**Datum:** 02.12.2026. | **Verzija:** 2.3
 
 ---
 
 ## 1. Svrha dokumenta, metodologija i testno okruženje
 
-Ovaj dokument definiše formalni plan provere za projekat **O03** (*Broadband OTT TV prijemnik: Zaštićeno snimanje*) u skladu sa desnom stranom V-modela i projektnim smernicama. Svaki test slučaj (`TC-01`–`TC-51`) direktno je vezan za funkcionalne ([FR.md](./FR.md)), nefunkcionalne ([NFR.md](./NFR.md)) i tehničko-softverske zahteve ([TR-SW.md](./TR-SW.md)), sa potpunom sledljivošću u [traceability-matrix.md](./traceability-matrix.md).
+Ovaj dokument definiše formalni plan provere za projekat **O03** (*Broadband OTT TV prijemnik: Zaštićeno snimanje*) u skladu sa desnom stranom V-modela i projektnim smernicama. Svaki test slučaj (`TC-01`–`TC-54`) direktno je vezan za funkcionalne ([FR.md](./FR.md)), nefunkcionalne ([NFR.md](./NFR.md)) i tehničko-softverske zahteve ([TR-SW.md](./TR-SW.md)), sa potpunom sledljivošću u [traceability-matrix.md](./traceability-matrix.md).
 
 ### 1.1 Nivoi verifikacije
-* **Jedinični testovi (*Unit*):** Automatizovani C++ testovi (`CTest`) za izolovane module (`I_SystemCryptoPAL` XOR-128 i `.keys.json` validacija, `I_StoragePAL` `realpath` Storage Guard i `statvfs` prag, `Setup` perzistencija, `Cut` reindeksiranje, `Reminder` validacija 5 pravila).
+* **Jedinični testovi (*Unit*):** Automatizovani C++ testovi (`CTest`) za izolovane module (`I_SystemCryptoPAL` XOR-128 i `.keys.json` validacija, `I_StoragePAL` `realpath` Storage Guard i `statvfs` prag, `Setup` perzistencija, `Cut` reindeksiranje, `Reminder` validacija 5 pravila, `AbrController` izbor kvaliteta).
 * **Integracioni testovi (*Integration*):** Provera saradnje Web UI ↔ lokalni C++ Middleware (`I_WebControlAPI`, `I_LocalMediaStream`) ↔ OTT MW/DASH testni serveri, uz analizu HTTP/SSE logova i Chrome DevTools Network/Console traga.
 * **Sistemski testovi (*System*):** End-to-end provera u ciljnom izvršnom okruženju (prekid mreže, rotacija ključa, nagli prekid `SIGKILL`, pad prostora ispod $500\text{ MB}$, offline režim, izolacija više korisnika, nezavisna `ffprobe` inspekcija).
 * **Testovi prihvatanja (*Acceptance*):** Korisnički scenariji na ciljnom PC-ju sa tastaturom, HDMI izlazom i zvučnicima (osnova za 5-minutnu demonstraciju uživo).
@@ -206,13 +206,13 @@ Ključ se menja na svakih $16\text{ s}$ (8 segmenata od 2 s; Q-22). Slučajevi k
 * **Stvarni rezultat i dokaz:** *Očekivani dokazi:* Console timestamp log tajmera. | **Status:** `nije izvršeno`
 
 #### TC-14 — Sadržaj Info Bannera i obrada nedostupnog EPG-a
-* **Tip testa:** Integracioni | **Zahtevi:** `REQ-15`, `TR-SW-13`, `TR-SW-38`
+* **Tip testa:** Integracioni | **Zahtevi:** `REQ-14`, `REQ-15`, `TR-SW-13`, `TR-SW-38`, `TR-SW-49`
 * **Preduslovi i ulaz:** (a) Kanal sa popunjenim EPG JSON podacima; (b) kanal bez EPG podataka.
 * **Koraci:**
-  1. Otvoriti Info Banner (`I`) na kanalu (a) i uporediti prikaz sa JSON odgovorom `GET EPG`.
+  1. Otvoriti Info Banner (`I`) na kanalu (a) i uporediti prikaz sa JSON odgovorom `GET EPG` i `GET /api/status`.
   2. Prebaciti na kanal (b) bez EPG podataka i proveriti Info Banner.
   3. Tokom koraka 1–2 pratiti mrežni saobraćaj ka OTT MW serveru i DevTools Network log.
-* **Očekivani rezultat:** (a) Prikazani su broj i naziv kanala, trenutna emisija sa satnicom, tačan progress bar ($0\text{–}100\%$) i naredna emisija sa početkom; (b) prikazani su broj i naziv kanala uz **"Programske informacije nisu dostupne"**, a polja emisija i progress bar su skriveni. Prikaz bannera šalje samo lokalni `GET /api/epg?channel_id=<id>` (`available: true` za (a), `available: false` za (b)) i **ne** izaziva `GET EPG` ka OTT MW serveru (`TR-SW-13`, `TR-SW-31`).
+* **Očekivani rezultat:** (a) Prikazani su broj i naziv kanala, trenutni kvalitet slike (npr. `1080p · Auto` ili `720p`), trenutna emisija sa satnicom, tačan progress bar ($0\text{–}100\%$) i naredna emisija sa početkom; (b) prikazani su broj i naziv kanala (uz kvalitet) i poruka **"Programske informacije nisu dostupne"**, a polja emisija i progress bar su skriveni. Prikaz bannera šalje samo lokalni `GET /api/epg?channel_id=<id>` (`available: true` za (a), `available: false` za (b)) i **ne** izaziva `GET EPG` ka OTT MW serveru (`TR-SW-13`, `TR-SW-31`).
 * **Stvarni rezultat i dokaz:** *Očekivani dokazi:* Screenshot oba stanja + `GET EPG` JSON. | **Status:** `nije izvršeno`
 
 #### TC-15 — Regulacija jačine zvuka u koracima od $5\%$ (`+`/`-`)
@@ -476,13 +476,13 @@ Ključ se menja na svakih $16\text{ s}$ (8 segmenata od 2 s; Q-22). Slučajevi k
 * **Stvarni rezultat i dokaz:** *Očekivani dokazi:* Screenshot glavnog `Settings` menija. | **Status:** `nije izvršeno`
 
 #### TC-40 — Podešavanja kategorije `Video` i trajno čuvanje
-* **Tip testa:** Integracioni | **Zahtevi:** `REQ-51`, `REQ-52`, `REQ-53`, `REQ-54`, `REQ-55`, `TR-SW-05`, `TR-SW-40`
-* **Preduslovi i ulaz:** Otvoreno `Settings → Video`.
+* **Tip testa:** Integracioni | **Zahtevi:** `REQ-51`, `REQ-52`, `REQ-53`, `REQ-54`, `REQ-55`, `TR-SW-05`, `TR-SW-40`, `TR-SW-48`
+* **Preduslovi i ulaz:** Otvoreno `Settings → Video`, aktivan ABR kanal u `1080p · Auto`.
 * **Koraci:**
-  1. Promeniti `Brightness`, `Contrast`, `Font Size` i `Resolution` prozora.
-  2. Proveriti DevTools Network da promena `Resolution` ne menja izabranu DASH reprezentaciju streama.
-  3. Restartovati aplikaciju i proveriti vrednosti u `Settings → Video`.
-* **Očekivani rezultat:** Sve izmene se primenjuju odmah i ostaju sačuvane nakon restarta; promena rezolucije menja samo dimenzije prikaza aplikacije, ne i kvalitet OTT streama.
+  1. Promeniti `Brightness`, `Contrast`, `Font Size` i `Kvalitet slike` (`1080p`, zatim `720p`, pa `Auto`).
+  2. Proveriti Info Banner (`I`), `GET /api/status` i Shaka varijantu pri promeni `Kvaliteta slike` (uključujući `Auto ↔ 1080p` na istom nivou).
+  3. Ponovo postaviti `720p`, restartovati aplikaciju i proveriti vrednosti u `Settings → Video`.
+* **Očekivani rezultat:** Stavka „Rezolucija prozora” ne postoji; sve izmene se odmah primenjuju i čuvaju nakon restarta; `Kvalitet slike` menja gornju ABR granicu i oznaku u Info Banneru (`720p` bez `Auto`, odnosno `1080p` / `1080p · Auto`).
 * **Stvarni rezultat i dokaz:** *Očekivani dokazi:* Konfiguracioni JSON + DevTools Network log. | **Status:** `nije izvršeno`
 
 #### TC-41 — Podešavanja kategorije `Audio`
@@ -595,12 +595,43 @@ Ključ se menja na svakih $16\text{ s}$ (8 segmenata od 2 s; Q-22). Slučajevi k
 * **Tip testa:** Integracioni + Sistemski | **Zahtevi:** `REQ-72`, `TR-SW-04`, `TR-SW-07`, `TR-SW-14`, `TR-SW-16`, `TR-SW-31`
 * **Preduslovi i ulaz:** Pokrenuti head-end i prijemnik; prijavljen korisnik gleda `CH1`; lista ima 4 kanala. Izvor: lokalni video fajl serviran preko HTTP-a (radi bez interneta) ili YouTube URL.
 * **Koraci:**
-  1. Pokrenuti `python3 tests/integration/test_yt_dl.py` (validacija argumenata, čišćenje pri grešci, profil 1920×1080 / 25 fps / GOP 2 s, bezbedno ime, registracija i reload head-end-a bez prekida ključeva).
+  1. Pokrenuti `python3 tests/integration/test_yt_dl.py` (validacija argumenata, čišćenje pri grešci, ABR lestvica `v1080`–`v360` / 25 fps / GOP 2 s, bezbedno ime, registracija i reload head-end-a bez prekida ključeva).
   2. Dok se gleda `CH1`, dodati kanal: `scripts/yt_dl.py --url <izvor> --name "Probni kanal"`.
   3. Bez ponovnog učitavanja stranice otvoriti listu kanala (`L`), zatvoriti je i preći na novi kanal unosom njegovog broja.
   4. Na `CH1` pokrenuti snimanje (`R`), preći na novi kanal, posle $10\text{ s}$ zaustaviti i sačuvati; pustiti snimak i premotati na kraj.
-* **Očekivani rezultat:** (1) svi koraci testa prolaze; (2) alat vraća `headend_reloaded: true` i uspešan `refresh` prijemnika, a `ffprobe` nad novim kanalom pokazuje `1920x1080`, `25 fps`, `h264` i `aac` 48 kHz stereo; (3) lista ima 5 kanala, `CH1` se sve vreme gleda bez prekida, a zap na novi kanal prikazuje sliku; (4) snimanje se ne prekida pri prelasku, `.keys.json` ima unose za `CH1` i novi kanal, a reprodukcija radi i na delu sa novog kanala.
+* **Očekivani rezultat:** (1) svi koraci testa prolaze; (2) alat vraća `headend_reloaded: true`, uspešan `refresh` prijemnika i `representations[]` (`v1080`–`v360`), a `ffprobe` nad vršnim MP4 fajlom potvrđuje `1920x1080`, `25 fps`, `h264` i `aac` 48 kHz stereo; (3) lista ima 5 kanala, `CH1` se sve vreme gleda bez prekida, a zap na novi kanal prikazuje sliku; (4) snimanje se ne prekida pri prelasku, `.keys.json` ima unose za `CH1` i novi kanal, a reprodukcija radi i na delu sa novog kanala.
 * **Stvarni rezultat i dokaz:** *Očekivani dokazi:* izlaz `test_yt_dl.py`, JSON izlaz `yt_dl.py`, screenshot liste sa 5 kanala, `.keys.json` (samo u test okruženju). | **Status:** `nije izvršeno`
+
+### 3.9 Kvalitet slike — adaptive streaming (`TC-52`–`TC-54`)
+
+#### TC-52 — Automatski pad i oporavak kvaliteta na promenljivoj mreži
+* **Tip testa:** Jedinični + Sistemski + Prihvatanje | **Zahtevi:** `REQ-14`, `REQ-73`, `REQ-74`, `REQ-75`, `TR-SW-47`, `TR-SW-48`, `TR-SW-49`, `NFR-03`, `NFR-10`
+* **Preduslovi i ulaz:** Kanal pripremljen u ABR lestvici (`prepare_media.py --force` ili `yt_dl.py`), `Kvalitet slike = Auto`, mreža bez ograničenja.
+* **Koraci:**
+  1. Pokrenuti `ctest` (`test_abr.cpp`); zatim u aplikaciji preći na ABR kanal i pritisnuti `I`.
+  2. Ograničiti link: `curl -X POST localhost:8080/admin/bandwidth -d '{"kbps":1500}'`; posmatrati sliku i log $30\text{ s}$.
+  3. Ukinuti ograničenje (`{"kbps":0}`) i posmatrati $60\text{ s}$.
+* **Očekivani rezultat:** (1) unit testovi `Abr.*` prolaze (`100%`), slika je `1920×1080`, banner `1080p · Auto`; (2) u roku od $\le 5\text{ s}$ kvalitet pada direktno na `360p` (`640×360`), na dnu ekrana se jednom pojavi **"Loša internet konekcija, kvalitet prikaza smanjen"** na $3000\text{ ms}$ (ne produžava se pri uzastopnim koracima), slika ide bez „No Signal”; (3) kvalitet raste nivo po nivo (`360p → 540p → 720p → 1080p`, na $\ge 3$ stabilna segmenta) bez donjeg obaveštenja. Jednokvalitetni kanal (`video`) ostaje na istom nivou.
+* **Stvarni rezultat i dokaz:** *Očekivani dokazi:* `ctest` izlaz, log middleware-a (`kvalitet v1080 → v360 (network…)`), screenshot obaveštenja i bannera, `GET /api/status`. | **Status:** `nije izvršeno`
+
+#### TC-53 — Ručni izbor kvaliteta kao gornja granica (`Settings → Video → Kvalitet slike`)
+* **Tip testa:** Integracioni + Prihvatanje | **Zahtevi:** `REQ-55`, `REQ-73`, `REQ-75`, `TR-SW-05`, `TR-SW-40`, `TR-SW-48`, `TR-SW-49`
+* **Preduslovi i ulaz:** Kao `TC-52`, mreža bez ograničenja, aktivno `1080p · Auto`.
+* **Koraci:**
+  1. `S` → `Video` → `Kvalitet slike`: promeniti `Auto → 1080p` (isti nivo), zatim na `720p`, pa `ESC` dva puta i pritisnuti `I`.
+  2. Ograničiti link na `1500 kb/s`, zatim ga ukinuti i sačekati $60\text{ s}$.
+  3. Vratiti `Kvalitet slike` na `Auto`, postaviti zatim `720p` i restartovati prijemnik.
+* **Očekivani rezultat:** (1) stavka „Rezolucija prozora” ne postoji; promena `Auto → 1080p` ažurira banner u `1080p`, a izbor `720p` odmah spušta na `720p` bez obaveštenja o mreži; (2) na sporoj mreži kvalitet pada ispod `720p` (uz `#notice`), a posle oporavka raste **najviše do `720p`**; (3) na `Auto` raste do `1080p`, a izbor se čuva posle restarta.
+* **Stvarni rezultat i dokaz:** *Očekivani dokazi:* screenshot podešavanja i bannera, log `ručni izbor kvaliteta`, `settings.json`. | **Status:** `nije izvršeno`
+
+#### TC-54 — Snimanje dok se kvalitet menja (`Multi-Period` PVR + ABR)
+* **Tip testa:** Sistemski | **Zahtevi:** `REQ-29`, `REQ-39`, `REQ-76`, `TR-SW-19`, `TR-SW-24`, `TR-SW-50`, `NFR-10`, `NFR-11`
+* **Preduslovi i ulaz:** Kao `TC-52`, gleda se ABR kanal u `1080p`.
+* **Koraci:**
+  1. Pokrenuti snimanje (`R`), posle $8\text{ s}$ ograničiti link na `1500 kb/s`, posle još $15\text{ s}$ ukinuti ograničenje, posle $12\text{ s}$ zaustaviti i sačuvati.
+  2. Proveriti `recording.json` i `.keys.json` snimka; pustiti snimak i premotati u svaki deo.
+* **Očekivani rezultat:** Snimanje se ne prekida; `recording.json` ima više Perioda (`p000`, `p001`, …) sa različitim `video_rep`/`width`/`height`/`bandwidth` (`1080 → 360 → 540…`); reprodukcija i premotavanje rade kroz sve delove bez greške enkripcije i uz lipsync $\le 150\text{ ms}$.
+* **Stvarni rezultat i dokaz:** *Očekivani dokazi:* sadržaj `recording.json`, screenshot reprodukcije. | **Status:** `nije izvršeno`
 
 ---
 
@@ -608,11 +639,11 @@ Ključ se menja na svakih $16\text{ s}$ (8 segmenata od 2 s; Q-22). Slučajevi k
 
 Pred odbranu (03.12.2026.) izvršava se sledeći provereni redosled bez dodatnog podešavanja:
 
-1. **Prijava i Live TV (`0:00–0:45`):** Prva prijava (`TC-01`), pokretanje zaštićenog kanala (`TC-03`), brzi zapping sa `500 ms` debounce-om (`TC-09`), centrirana lista kanala `L` (`TC-11`), Info Banner `I` (`TC-13`), EPG `G` (`TC-17`) i Mute/`+` (`TC-16`).
-2. **Rotacija ključa bez pucanja streama (`0:45–1:30`):** Kratki prekid mreže dok server menja ključ kanala, povratak mreže i tiha obnova ključa bez prekida reprodukcije (`TC-04`, `TC-06`). Dodatno: head-end funkcija **„pošalji pogrešan ključ”** (način aktiviranja i očekivano ponašanje klijenta: Q-106, Q-107 u `open-questions.md`).
+1. **Prijava i Live TV (`0:00–0:45`):** Prva prijava (`TC-01`), pokretanje zaštićenog kanala (`TC-03`), brzi zapping sa `500 ms` debounce-om (`TC-09`), centrirana lista kanala `L` (`TC-11`), Info Banner `I` (`TC-13`, uključujući oznaku kvaliteta), EPG `G` (`TC-17`) i Mute/`+` (`TC-16`).
+2. **Rotacija ključa i adaptivni kvalitet (`0:45–1:30`):** Kratki prekid mreže dok server menja ključ kanala, povratak mreže i tiha obnova ključa (`TC-04`, `TC-06`), demo `POST /admin/corrupt-key` (`TC-49`) i opcioni ABR demo preko `POST /admin/bandwidth` (`TC-52`).
 3. **Zaštićeno snimanje, pauza i promena kanala (`1:30–2:30`):** Trenutni start na `R` (`TC-20`), pauza/nastavak na `SPACE` (`TC-25`), promena kanala tokom snimanja (`TC-23`), zaustavljanje i čuvanje (`TC-26`), `ffprobe` provera da je snimak enkriptovan (`NFR-06`).
 4. **Offline reprodukcija, premotavanje i demo grešaka ključa (`2:30–3:45`):** Isključivanje mreže (`TC-02`), otvaranje liste `P` (`TC-28`), `Play` + premotavanje `←`/`→` (`TC-30`, `TC-33`), zatim demonstracija blokade za **nedostajući ključ** i **pogrešan ključ** (`TC-31`).
-5. **Bezbednost, izolacija i proširenja (`3:45–5:00`):** Odbijanje kopiranja na USB (`TC-27`, `TC-36`), `Cut` (`TC-38`), `Settings → Log Out` sa očuvanim tabelama ključeva (`TC-35`), prijava drugog korisnika radi prikaza izolacije snimaka (`TC-28`).
+5. **Bezbednost, izolacija i proširenja (`3:45–5:00`):** Odbijanje kopiranja na USB (`TC-27`, `TC-36`), `Cut` (`TC-38`), `Settings → Video → Kvalitet slike` (`TC-40`), `Settings → Log Out` sa očuvanim tabelama ključeva (`TC-35`), prijava drugog korisnika radi prikaza izolacije snimaka (`TC-28`).
 
 ---
 
@@ -628,4 +659,5 @@ Pred odbranu (03.12.2026.) izvršava se sledeći provereni redosled bez dodatnog
 | Performanse i asinhronost | `TC-48` | 1 | 0 | 0 | 1 | 0 |
 | Pogrešan ključ i snimanje neenkriptovanog kanala | `TC-49`–`TC-50` | 2 | 0 | 0 | 2 | 0 |
 | Dodavanje kanala tokom rada | `TC-51` | 1 | 0 | 0 | 1 | 0 |
-| **UKUPNO** | **`TC-01`–`TC-51`** | **51** | **0** | **0** | **51** | **0** |
+| Kvalitet slike (adaptive streaming) | `TC-52`–`TC-54` | 3 | 0 | 0 | 3 | 0 |
+| **UKUPNO** | **`TC-01`–`TC-54`** | **54** | **0** | **0** | **54** | **0** |

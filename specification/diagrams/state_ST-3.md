@@ -1,25 +1,32 @@
-# ST-3 — Stanja Live signala (Player & Route Manager)
-
-Dva odvojena „No Signal” stanja sa različitim ponovnim pokušajima (0,5 s za mrežu, 2 s za ključ); zap je dozvoljen iz oba.  
-Sledljivost: `REQ-03`–`REQ-06`; `TR-SW-06`, `TR-SW-07`, `TR-SW-09`. Opis: [sequence_state_diagrams.md](../sequence_state_diagrams.md).
+# ST-3 — Stanja Live signala (LiveReceiver::LiveState)
 
 ```mermaid
 stateDiagram-v2
-  direction LR
+  direction TB
   [*] --> Idle
-  Idle --> Starting : zap(channel)
-  Starting --> Playing : prvi segment dešifrovan, moof/mdat OK → ZAP_READY
-  Starting --> NoSignal_Network : nema odgovora 5 s
-  Playing --> Playing : X-Key-Id = next (promote, pa GET key)
-  Playing --> NoSignal_Network : nema validnog segmenta > 5 s → SIGNAL_LOST
-  Playing --> NoSignal_WrongKey : provera moof/mdat ne prolazi → SIGNAL_LOST
-  Starting --> NoSignal_WrongKey : provera ne prolazi
-  NoSignal_Network --> NoSignal_Network : pokušaj na 0,5 s
-  NoSignal_WrongKey --> NoSignal_WrongKey : GET key na 2 s
-  NoSignal_Network --> Playing : poslednji segment dešifrovan → SIGNAL_RESTORED (live)
-  NoSignal_WrongKey --> Playing : ispravan ključ → SIGNAL_RESTORED
-  Playing --> Starting : zap(novi kanal)
-  NoSignal_Network --> Starting : zap (dozvoljen)
-  NoSignal_WrongKey --> Starting : zap (dozvoljen)
-  Playing --> Idle : Log Out / Play snimka (Live se ne prikazuje)
+  Idle --> Aktivna_sesija : zap()
+
+  state Aktivna_sesija {
+    direction LR
+    [*] --> Starting
+    Starting --> Playing : segment OK
+    Starting --> NoSignalNetwork : bez signala > 5 s
+    Starting --> NoSignalWrongKey : moof/mdat greška
+    Playing --> NoSignalNetwork : mreža > 5 s
+    NoSignalNetwork --> Playing : retry 0,5 s OK
+    Playing --> NoSignalWrongKey : ključ greška
+    NoSignalWrongKey --> Playing : key 2 s OK
+    NoSignalNetwork --> Starting : zap()
+    NoSignalWrongKey --> Starting : zap()
+    Playing --> Starting : zap()
+  }
+
+  Aktivna_sesija --> Idle : Log Out
+
+  note right of Aktivna_sesija
+    Starting → Playing emituje ZAP_READY {manifest, quality}.
+    U Playing: AbrController menja {rep} (QUALITY_CHANGED) bez prekida toka.
+    Playing → NoSignal* emituje SIGNAL_LOST, povratak SIGNAL_RESTORED {quality}.
+    Svaki zap() gasi staru Session.running zastavicu i briše ključeve.
+  end note
 ```

@@ -30,7 +30,7 @@ class OttClient {
   OttStatus channelKeys(const std::string& channelId, ChannelKeys& keysOut);
 
   // Mediji (bez tokena).
-  HttpResponse fetch(const std::string& pathOrUrl) const;
+  HttpResponse fetch(const std::string& pathOrUrl, int timeoutMs = 0) const;
   std::string absoluteUrl(const std::string& path) const { return baseUrl_ + path; }
 
  private:

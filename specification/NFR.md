@@ -3,18 +3,18 @@
 **Dokument:** Nefunkcionalni zahtevi (*Non-Functional Requirements — NFR*)  
 **Oznaka projekta:** O03 | **Grupa:** G7 (Grupa 7)  
 **Članovi tima:** Obradović Duško (RA 40/2023), Stevanović Siniša (RA 58/2023), Babić Nikola (RA 94/2023)  
-**Datum:** 02.12.2026. | **Verzija:** 1.6
+**Datum:** 02.12.2026. | **Verzija:** 1.7
 
 ---
 
 ## 1. Svrha dokumenta i pravila sledljivosti
 
-Ovaj dokument objedinjuje sve nefunkcionalne zahteve, kvalitativne atribute i merljiva ograničenja sistema za projekat **O03** (*Linux + Web*), razdvojene od funkcionalnih zahteva ([FR.md](./FR.md)) i tehničko-softverskih zahteva ([TR-SW.md](./TR-SW.md)). Potpuna dvosmerna sledljivost i detaljni koraci verifikacije za sve test slučajeve (`TC-01`–`TC-51`) nalaze se u dokumentima [traceability-matrix.md](./traceability-matrix.md) i [test_specification.md](./test_specification.md).
+Ovaj dokument objedinjuje sve nefunkcionalne zahteve, kvalitativne atribute i merljiva ograničenja sistema za projekat **O03** (*Linux + Web*), razdvojene od funkcionalnih zahteva ([FR.md](./FR.md)) i tehničko-softverskih zahteva ([TR-SW.md](./TR-SW.md)). Potpuna dvosmerna sledljivost i detaljni koraci verifikacije za sve test slučajeve (`TC-01`–`TC-54`) nalaze se u dokumentima [traceability-matrix.md](./traceability-matrix.md) i [test_specification.md](./test_specification.md).
 
 Svaki zahtev sadrži:
 1. jedinstvenu oznaku (`NFR-XX`) i kategoriju;
 2. jasan opis i merljivi kriterijum prihvatljivosti;
-3. način verifikacije (i vezu sa test slučajevima `TC-01`–`TC-51`);
+3. način verifikacije (i vezu sa test slučajevima `TC-01`–`TC-54`);
 4. sledljivost ka zahtevima visokog nivoa (`HLR-XX`) i funkcionalnim zahtevima (`REQ-XX`).
 
 ---
@@ -27,7 +27,7 @@ Svaki zahtev sadrži:
 | :--- | :--- | :--- | :--- | :--- |
 | **NFR-01** | **Neblokirajuća odzivnost korisničkog interfejsa:** Korisnički interfejs mora ostati trenutan za prihvatanje tastera i navigaciju tokom mrežnih operacija, promene kanala, preuzimanja programa i operacija nad snimcima (`Copy`, `Cut`, snimanje). | Odziv korisničkog interfejsa na pritisak tastera mora iznositi **$\le 100\text{ ms}$** i pod opterećenjem mrežnih ili disk operacija; zastareli odgovori prethodno otkazanih operacija moraju biti odbačeni. | Integracioni i sistemski test odzivnosti pri sporoj mreži i merenje vremena obrade unosa (`TC-09`, `TC-12`, `TC-36`, `TC-38`, `TC-48`). | `HLR-09` \| `REQ-10`, `REQ-13`, `REQ-47`, `REQ-49` |
 | **NFR-02** | **Odzivnost pri brzom listanju kanala (Rapid Zapping):** Sistem mora sprečiti suvišno učitavanje tokova tokom uzastopne promene kanala i otkazati prethodne nedovršene zahteve. | Debounce zadrška pre pokretanja učitavanja iznosi tačno **$500\text{ ms}$** od poslednjeg pritiska; novi zahtev otkazuje prethodni aktivni zapping. | Integracioni test + mrežni log (`TC-09`, `TC-12`, `TC-48`). | `HLR-02`, `HLR-09` \| `REQ-10`, `REQ-13` |
-| **NFR-03** | **Vremenska ograničenja OSD elemenata i obaveštenja:** Svi vremenski kontrolisani OSD prikazi i tajmeri moraju poštovati definisane intervale. | Numerički unos kanala: **$2000\text{ ms}$**; Info Banner auto-hide: **$5000\text{ ms}$**; Volume traka auto-hide: **$2000\text{ ms}$**; poruka `"Kanal ne postoji"`: **$2000\text{ ms}$**; podsetnik pred zakazano snimanje: **$60\text{ s}$** pre početka. | Integracioni i sistemski testovi tajmera (`TC-10`, `TC-13`, `TC-15`, `TC-45`). | `HLR-02`, `HLR-06`, `HLR-07` \| `REQ-11`, `REQ-14`, `REQ-16`, `REQ-21`, `REQ-66`, `REQ-67` |
+| **NFR-03** | **Vremenska ograničenja OSD elemenata i obaveštenja:** Svi vremenski kontrolisani OSD prikazi i tajmeri moraju poštovati definisane intervale. | Numerički unos kanala: **$2000\text{ ms}$**; Info Banner auto-hide: **$5000\text{ ms}$**; Volume traka auto-hide: **$2000\text{ ms}$**; poruka `"Kanal ne postoji"`: **$2000\text{ ms}$**; obaveštenje pri padu kvaliteta slike (ABR): **$3000\text{ ms}$**; podsetnik pred zakazano snimanje: **$60\text{ s}$** pre početka. | Integracioni i sistemski testovi tajmera (`TC-10`, `TC-13`, `TC-15`, `TC-45`, `TC-52`). | `HLR-02`, `HLR-06`, `HLR-07` \| `REQ-11`, `REQ-14`, `REQ-16`, `REQ-21`, `REQ-66`, `REQ-67`, `REQ-74` |
 | **NFR-04** | **Odzivnost premotavanja snimka:** Skokovi i brzi vizuelni pregled kadrova tokom premotavanja moraju se izvršavati ujednačenim ritmom bez zamrzavanja plejera. | Skok po koraku iznosi **$\pm 5\text{ s}$**, dok je debounce i period osvežavanja pojedinačnog kadra pri držanju tastera **$250\text{ ms}$**. | Sistemski test premotavanja (`TC-33`). | `HLR-04`, `HLR-09` \| `REQ-43` |
 | **NFR-05** | **Timeout mrežnih zahteva:** Sistem mora završiti svaki mrežni zahtev ka spoljnjem servisu koji ne dobije odgovor u zadatom roku. | Zahtev istekne posle **$5\text{ s}$**. | Integracioni i sistemski testovi prijave i pribavljanja ključa (`TC-01`, `TC-04`). | `HLR-01`, `HLR-02`, `HLR-08`, `HLR-11` \| `REQ-01`, `REQ-03` |
 | **NFR-16** | **Detekcija prekida Live TV signala:** Sistem mora prepoznati da prijem Live TV signala nije dostupan i obavestiti korisnika. | Poruka "No Signal" prikazuje se ako validan prijem nije dostupan duže od **$5\text{ s}$**. | Sistemski test prekida signala (`TC-06`). | `HLR-02`, `HLR-08` \| `REQ-05` |
@@ -49,7 +49,7 @@ Svaki zahtev sadrži:
 | ID | Opis zahteva | Merljivi kriterijum | Način verifikacije | Sledljivost |
 | :--- | :--- | :--- | :--- | :--- |
 | **NFR-09** | **Otpornost snimanja na nagli prekid napajanja:** Snimljeni materijal i prateći podaci o zaštiti moraju ostati očuvani i čitljivi u slučaju iznenadnog gašenja uređaja ili procesa. | Inkrementalni upis i sinhronizacija na disk obezbeđuju oporavak i reprodukciju snimka do poslednjeg upisanog segmenta nakon prisilnog prekida (`SIGKILL` / nestanak struje). | Jedinični + sistemski test naglog prekida (`TC-21`). | `HLR-03` \| `REQ-27` |
-| **NFR-10** | **Kontinuitet pri rotaciji ključa i oporavku mreže:** Periodična promena ključa kanala i privremeni prekid internet veze ne smeju izazvati pad aplikacije ni ručnu intervenciju korisnika. | Zamena ključa pri redovnoj rotaciji izvršava se bez vidljivog prekida reprodukcije; po povratku mreže aplikacija se samostalno oporavlja i tiho pribavlja važeći ključ. | Sistemski test rotacije i prekida mreže (`TC-04`, `TC-06`, `TC-22`, `TC-49`). | `HLR-02`, `HLR-11` \| `REQ-03`, `REQ-06`, `REQ-28` |
+| **NFR-10** | **Kontinuitet pri rotaciji ključa, adaptaciji kvaliteta i oporavku mreže:** Periodična promena ključa, adaptivna promena kvaliteta slike (ABR) i privremeni prekid mreže ne smeju izazvati pad aplikacije ni nepotreban „No Signal”. | Zamena ključa i prelaz između nivoa kvaliteta obavljaju se na granici segmenta bez prekida gledanja/snimanja; na slaboj mreži kvalitet pada bez prikaza „No Signal” dok je podržan najniži nivo, a po povratku mreže aplikacija se samostalno oporavlja. | Sistemski test rotacije, ABR adaptacije i prekida mreže (`TC-04`, `TC-06`, `TC-22`, `TC-49`, `TC-52`, `TC-54`). | `HLR-02`, `HLR-11` \| `REQ-03`, `REQ-06`, `REQ-28`, `REQ-73`, `REQ-75`, `REQ-76` |
 
 ---
 
@@ -89,4 +89,4 @@ Svaki zahtev sadrži:
 
 | ID | Opis zahteva | Merljivi kriterijum | Način verifikacije | Sledljivost |
 | :--- | :--- | :--- | :--- | :--- |
-| **NFR-15** | **Nezavisna verifikacija medija i formalna evidencija provere:** Test-mediji i rezultati snimanja/skraćivanja moraju biti proverljivi nezavisnim alatima i praćeni u formalnom planu testiranja. | Svi test-mediji imaju evidentiran identitet i kontrolnu sumu, provereni su nezavisnim alatom (`ffprobe`), a svaki test nosi jedan od 4 statusa (*uspešno / neuspešno / nije izvršeno / nije moguće proveriti*). | Plan provere + automatizovani testovi + `ffprobe` izveštaji (`TC-01`–`TC-51`). | `HLR-09`, `HLR-11` \| `REQ-01`–`REQ-72` |
+| **NFR-15** | **Nezavisna verifikacija medija i formalna evidencija provere:** Test-mediji i rezultati snimanja/skraćivanja moraju biti proverljivi nezavisnim alatima i praćeni u formalnom planu testiranja. | Svi test-mediji imaju evidentiran identitet i kontrolnu sumu, provereni su nezavisnim alatom (`ffprobe`), a svaki test nosi jedan od 4 statusa (*uspešno / neuspešno / nije izvršeno / nije moguće proveriti*). | Plan provere + automatizovani testovi + `ffprobe` izveštaji (`TC-01`–`TC-54`). | `HLR-09`, `HLR-11` \| `REQ-01`–`REQ-76` |

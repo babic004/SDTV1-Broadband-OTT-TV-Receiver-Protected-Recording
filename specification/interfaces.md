@@ -3,7 +3,7 @@
 **Dokument:** Ugovori interfejsa, formati, portovi i konfiguracija (*Interfaces & Configuration*)  
 **Oznaka projekta:** O03 | **Grupa:** G7 (Grupa 7)  
 **Članovi tima:** Obradović Duško (RA 40/2023), Stevanović Siniša (RA 58/2023), Babić Nikola (RA 94/2023)  
-**Datum:** 02.12.2026. | **Verzija:** 0.5
+**Datum:** 02.12.2026. | **Verzija:** 0.6
 
 ---
 
@@ -67,28 +67,30 @@ Svaka odluka je označena oznakom pitanja iz [`open-questions.md`](../open-quest
 
 | Stavka | Odluka |
 | :--- | :--- |
-| Putanje | `GET /live/{ch}/manifest.mpd`, `GET /live/{ch}/init-video.mp4`, `GET /live/{ch}/init-audio.mp4`, `GET /live/{ch}/video/{n}.m4s`, `GET /live/{ch}/audio/{n}.m4s`; `{n}` je rastući globalni indeks segmenta |
+| Putanje | `GET /live/{ch}/manifest.mpd`, `GET /live/{ch}/init-{rep}.mp4`, `GET /live/{ch}/init-audio.mp4`, `GET /live/{ch}/{rep}/{n}.m4s`, `GET /live/{ch}/audio/{n}.m4s`; nepoznat `{rep}` vraća `404 UNKNOWN_REPRESENTATION`; `{n}` je rastući globalni indeks segmenta |
+| ABR lestvica | `abr_ladder` iz `headend/headend_config.json`: `v1080` (`1920×1080`, `4500k`), `v720` (`1280×720`, `2500k`), `v540` (`960×540`, `1400k`), `v360` (`640×360`, `600k`) — svi u jednom video `<AdaptationSet>` (`@bandwidth` = stvarni vršni bitrate, poravnati 2 s GOP); kanali bez liste rade kao jedan kvalitet `video` (Q-130, Q-132) |
 | Trake | **Odvojene video i audio trake**, poravnati segmenti od 2 s, isti `{n}` za isti vremenski isečak (AD-08, Q-54) |
 | Petlja | Indeks izvornog segmenta = `n mod N` (N = broj pripremljenih segmenata); MPD je **dinamički klizni** manifest sa prozorom od 5 segmenata (Q-20, Q-109) |
-| Rotacija ključa | Na svakih **8 segmenata = 16 s**, uvek na granici segmenta; `key_id = floor(n / 8) + 1` po kanalu (Q-22, Q-26) |
+| Rotacija ključa | Na svakih **8 segmenata = 16 s**, uvek na granici segmenta; `key_id = floor(n / 8) + 1` po kanalu (Q-22, Q-26); isti ključ važi za sve ABR kvalitete istog segmenta `n` |
 | Generisanje ključa | `os.urandom(16)` pri prvoj upotrebi novog `key_id`; head-end pamti ključeve dok su segmenti dostupni u prozoru (Q-26) |
 | Šifrovanje | **U letu**, pri isporuci segmenta (Q-23); XOR nad **svim bajtovima** `.m4s` fajla (uključujući `moof`); `init-*.mp4` se ne šifruje (Q-24) |
 | Bajt-pozicija ključa | `out[i] = in[i] XOR key[i mod 16]`, `i` kreće od 0 za **svaki** segment (Q-25) |
 | Zaglavlje | `X-Key-Id: <key_id>` na svakom segmentu CH1–CH3; CH4 šalje `X-Key-Id: 0` |
-| Format | MPEG-DASH, fMP4/CMAF; **1920×1080**, 25 fps, H.264 Main, zatvoreni GOP 2 s, AAC-LC 48 kHz stereo (Q-79/Q-123). CH1–CH3 se pri pripremi **uvećavaju** (izvori: 1024×576, 480×352, 416×234; CH2 uz bočne crne trake zbog odnosa stranica); CH4 se smanjuje sa 4K |
+| Format | MPEG-DASH, fMP4/CMAF; **25 fps**, H.264 Main, zatvoreni GOP 2 s, AAC-LC 48 kHz stereo (Q-79/Q-123). Pri pripremi niži izvori se skaliraju do vrha lestvice (CH1–CH3) a 4K izvor se spušta (CH4), pre generisanja `v1080`–`v360` |
 
 ### 2.3 Admin endpointi (samo za demo i testove)
 
 | Metoda i putanja | Telo | Efekat |
 | :--- | :--- | :--- |
-| `GET /admin/status` | — | Vraća trenutno stanje head-end-a (`200 {"outage", "corrupt_all", "corrupt_channels", "channels", "live_edge", "current_key_id"}`) |
+| `GET /admin/status` | — | Vraća trenutno stanje head-end-a (`200 {"outage", "corrupt_all", "corrupt_channels", "channels", "live_edge", "current_key_id", "bandwidth_kbps", "representations"}`) |
+| `POST /admin/bandwidth` | `{"kbps": 1500}` (`0`/`null` = bez ograničenja) | Ograničava propusnost zajedničkog linka head-end → prijemnik (`LinkShaper`) za demonstraciju adaptive streaming-a |
 | `POST /admin/corrupt-key` | `{"enabled": true, "channel_id": "ch1"}` (`channel_id` opcioni) | `GET CHANNEL KEY` vraća pogrešne `current` i `next` (Q-117) |
 | `POST /admin/outage` | `{"enabled": true}` | Head-end odgovara `503` na sve `/api/v1/` i `/live/` zahteve — **simulacija prekida mreže** bez `sudo`/`iptables` (Q-09) |
 | `POST /admin/reload` | — | Ponovo učitava `channels.json` bez prekida postojećih kanala i ključeva; odgovor `{"reloaded": true, "channels": [...], "missing": [...]}` (`missing` = kanali bez pripremljenih medija). Isto radi signal `SIGHUP`, a head-end i sam proverava izmenu `channels.json` pri `GET SERVICES`, `GET EPG`, ključu i medijima (Q-128) |
 
 ### 2.4 Dodavanje kanala tokom rada (`scripts/yt_dl.py`, Q-128–Q-131)
 
-Alat upisuje medije u `headend/media/<channel_id>/` (isti raspored kao CH1–CH4: `init-video.mp4`, `init-audio.mp4`, `video/NNNNN.m4s`, `audio/NNNNN.m4s`, `info.json`) i dodaje unos u `channels.json`:
+Alat upisuje medije u `headend/media/<channel_id>/` u ABR lestvici (`init-<rep>.mp4`, `<rep>/NNNNN.m4s`, `init-audio.mp4`, `audio/NNNNN.m4s`, `info.json` sa poljem `representations[]`) i dodaje unos u `channels.json`:
 
 ```json
 { "channel_id": "ch5", "number": 5, "name": "Naziv", "type": "youtube", "encrypted": true,
@@ -96,8 +98,8 @@ Alat upisuje medije u `headend/media/<channel_id>/` (isti raspored kao CH1–CH4
   "media_dir": "headend/media/ch5", "manifest": "/live/ch5/manifest.mpd" }
 ```
 
-* **Profil:** isti fiksni profil kao CH1–CH4 (Sek. 2.2): 1920×1080, 25 fps, H.264 Main `yuv420p`, GOP 2 s, AAC-LC 48 kHz stereo, segmenti 2 s. Druga rezolucija nije dozvoljena (Q-130).
-* **`headend_config.json`:** novi ključevi `media_dir` (podrazumevano `media`), `channels_file` (`channels.json`) i `segment_seconds` (`2`). `segment_seconds` mora ostati `2`, jer middleware računa sa segmentima od 2 s.
+* **Profil:** ista ABR lestvica kao CH1–CH4 (Sek. 2.2: `v1080`–`v360`, 25 fps, H.264 Main `yuv420p`, GOP 2 s, AAC-LC 48 kHz stereo, segmenti 2 s); vršni 1080p MP4 profil se kopira u `v1080` bez ponovnog enkodiranja, a JSON izlaz sadrži `representations`. Drugi odnos stranica/parametar `--res` nije podržan (Q-130).
+* **`headend_config.json`:** ključevi `media_dir` (`media`), `channels_file` (`channels.json`), `segment_seconds` (`2` — mora ostati `2`), `abr_ladder` i `bandwidth_kbps` (`0`).
 * **Git:** `headend/media/` nije u repozitorijumu, pa zajednički `channels.json` sadrži samo CH1–CH4; dodati kanali postoje samo na računaru na kom su napravljeni (Q-131).
 * Posle upisa alat poziva `POST /admin/reload` i `POST /api/channels/refresh` na prijemniku (Sek. 4, `TR-SW-14`); neuspeh drugog poziva nije greška — prijemnik kanal dobija pri sledećem `GET /api/channels` (Q-129).
 
@@ -136,7 +138,7 @@ Alat upisuje medije u `headend/media/<channel_id>/` (isti raspored kao CH1–CH4
 | Osvežavanje kanala | `POST /api/channels/refresh` | — | `200 {"channels": [...], "from_cache": false}` → SSE `CHANNELS_UPDATED` · `401 NOT_LOGGED_IN` (Q-128) |
 | Zap | `POST /api/zap` | `{"request_id": 12, "channel_id": "ch2"}` | `202 {"request_id": 12}` → SSE `ZAP_READY` |
 | EPG | `GET /api/epg?channel_id=ch1` | — | `200 {"channel_id","available","now":{...},"next":{...},"events":[...]}` |
-| Status | `GET /api/status` | — | `200 {"live":{...},"recording":{"state",...},"user":"user_a"}` |
+| Status | `GET /api/status` | — | `200 {"live":{"state","channel_id","channel_name","manifest","request_id","quality":{...}},"recording":{"state",...},"user":"user_a"}` |
 | Snimanje | `POST /api/record/start` · `/pause` · `/resume` · `/stop` | `{"request_id": n}` *(opcioni)* | `200` → SSE `REC_STATUS` |
 | Čuvanje | `POST /api/record/save` | `{"recording_id","name","location"}` | `200` · `404 NOT_FOUND` · `409 NAME_EXISTS` · `400 EXTERNAL_PATH` |
 | Snimci | `GET /api/recordings` | — | `200 {"recordings":[{"recording_id","name","channel","program","start","duration_s","status"}]}` |
@@ -144,7 +146,7 @@ Alat upisuje medije u `headend/media/<channel_id>/` (isti raspored kao CH1–CH4
 | Copy | `POST /api/recordings/{id}/copy` | `{"request_id","name","location"}` | `202` → SSE `OP_DONE` / `OP_FAILED` (`400 EXTERNAL_PATH` · `404 NOT_FOUND` · `409 RECORDING_ACTIVE` · `409 NAME_EXISTS` · `507 LOW_SPACE`) |
 | Cut | `POST /api/recordings/{id}/cut` | `{"request_id","side":"start"/"end","seconds"}` | `202` → SSE `OP_DONE {"new_duration_s"}` / `OP_FAILED` (`400 INVALID_CUT` · `404 NOT_FOUND` · `409 RECORDING_ACTIVE`) |
 | Delete | `DELETE /api/recordings/{id}` | — | `200` · `404 NOT_FOUND` · `409 RECORDING_ACTIVE` |
-| Podešavanja | `GET /api/settings` · `PUT /api/settings` | ceo objekat podešavanja | `200` · `400 EXTERNAL_PATH` |
+| Podešavanja | `GET /api/settings` · `PUT /api/settings` | parcijalni ili pun objekat (`video.quality`: `"auto"`/`"1080"`/`"720"`/`"540"`/`"360"`) | `200` · `400 EXTERNAL_PATH` |
 | Skladište | `GET /api/storage` | — | `200 {"free_mb","free_minutes","used_total_mb","used_own_mb","used_others_mb"}` |
 | Zakazivanje | `GET /api/schedule` · `POST /api/schedule` · `DELETE /api/schedule/{id}` | `{"channel_id","start","end","name","location"}` | `201` (`POST`) / `200` · `400 SCHEDULE_INVALID` sa razlogom |
 | Odluka podsetnika | `POST /api/schedule/{id}/decision` | `{"action":"switch"/"cancel"}` | `200` · `404 NOT_FOUND` |
@@ -155,11 +157,12 @@ Format: `event: <IME>` + `data: <JSON>`.
 
 | Događaj | `data` |
 | :--- | :--- |
-| `ZAP_READY` | `{"request_id","channel_id","manifest":"http://127.0.0.1:8091/media/live/ch2/manifest.mpd"}` |
+| `ZAP_READY` | `{"request_id","channel_id","manifest":"http://127.0.0.1:8091/media/live/ch2/manifest.mpd","quality":{"auto","cap_height","estimate_kbps","levels","rep_id","width","height","label"}}` |
+| `QUALITY_CHANGED` | `{"channel_id","reason":"network"/"recovered"/"manual","rep_id","width","height","label","auto","cap_height","estimate_kbps","levels"}` |
 | `SIGNAL_LOST` | `{"channel_id","reason":"network"/"wrong_key"}` |
-| `SIGNAL_RESTORED` | `{"channel_id"}` — prvi segment uspešno dešifrovan i potpis prepoznat (Q-34) |
+| `SIGNAL_RESTORED` | `{"channel_id","manifest","quality":{...}}` — prvi segment uspešno dešifrovan i potpis prepoznat (Q-34) |
 | `KEY_ERROR` | `{"recording_id","code":"ERR_KEY_MISSING"/"ERR_KEY_INVALID"}` |
-| `REC_STATUS` | `{"state":"recording"/"paused"/"stopped","recording_id","name"}` |
+| `REC_STATUS` | `{"state":"recording"/"paused"/"stopped","recording_id","name","reason"?}` — `"stopped"` je prelazni događaj završetka posle kog MW prelazi u `idle` |
 | `REC_DISK_LOW` | `{"free_mb"}` |
 | `OP_DONE` / `OP_FAILED` | `{"request_id","op","recording_id", ...}` |
 | `SCHEDULE_REMINDER` | `{"schedule_id","channel_id","start","seconds_left":60}` |
@@ -191,18 +194,19 @@ Format: `event: <IME>` + `data: <JSON>`.
 
 ---
 
-## 6. Format snimka (AD-04, AD-08 — usvojeno; Q-53, Q-54, Q-57, Q-58, Q-122)
+## 6. Format snimka (AD-04, AD-08 — usvojeno; Q-53, Q-54, Q-57, Q-58, Q-122, Q-132)
 
 ```text
 <data_root>/recordings/<naziv>/            # npr. 2026:12:03_10:15_Kaltura_1/
-  recording.json                            # metapodaci + indeks segmenata i perioda
-  p000/init-video.mp4  p000/init-audio.mp4  # Period 0 (kanal/blok)
+  recording.json                            # metapodaci + periodi (video_rep, width, height, bandwidth)
+  p000/init-video.mp4  p000/init-audio.mp4  # Period 0 (kanal/blok/kvalitet)
   p000/video/000000.m4s  p000/audio/000000.m4s  ...
-  p001/...                                  # novi Period: promena kanala, nastavak posle pauze, „SIGNAL LOST”
+  p001/...                                  # novi Period: promena kanala, kvaliteta (ABR), pauza, „SIGNAL LOST”
 <data_root>/sys_mem/keys/<recording_id>.keys.json
 ```
 
 * `recording_id` = `rec-<unix_ms>` (Q-57).
+* Svaki element niza `periods[]` u `recording.json` pored `dir`, `kind`, `channel_id`, `start_index`, `first_local`, `count`, `video_timescale`, `audio_timescale`, `video_pto`, `audio_pto`, `video_codec`, `audio_codec` čuva i **`video_rep`, `width`, `height`, `bandwidth`** za dinamičko generisanje statičkog MPD-a (`playbackManifest()`, Q-132).
 * Naziv: `YYYY:MM:DD_HH:MM_<CHANNEL>`, gde je `<CHANNEL>` naziv kanala sa razmacima zamenjenim sa `_` i samo znakovima `[A-Za-z0-9_-]` (Q-58).
 * Kolizija naziva: podrazumevani naziv dobija sufiks `_2`, `_3`, …; ako korisnik u dijalogu (čuvanje, Copy) unese postojeći naziv, prijemnik prikazuje „Naziv već postoji” i dijalog ostaje otvoren (Q-59).
 * `segment_start`/`segment_end` u `.keys.json` su indeksi segmenata **unutar snimka**, isti za video i audio.
@@ -250,7 +254,7 @@ Sve putanje, portovi i vremenske konstante middleware-a nalaze se u **jednom faj
 | Q-49 Pokretanje | `scripts/run_demo.sh` (head-end → middleware → `chromium --kiosk --app=http://127.0.0.1:8090`); izlaz: `Alt+F4` ili `scripts/stop_demo.sh` |
 | Q-50 Baferi | `LiveReceiver` održava RAM keš od **40** dešifrovanih segmenata (`kCacheSegments = 40`; `:8091` čeka do `1500 ms` ili preuzima starije segmente na zahtev do `edge - 25`); `pvrQueue` = 16 segmenata (`kQueueLimit = 16`, pun red odbacuje najstariji uz upozorenje u logu) |
 | Q-51 Početak Live-a | 3 segmenta (6 s) iza live ivice |
-| Q-52 Lokalni MPD | MW servira originalni head-end MPD (sa relativnim putanjama segmenata `video/$Number$.m4s` i `audio/$Number$.m4s`) na `http://127.0.0.1:8091/media/live/{ch}/manifest.mpd` |
+| Q-52 Lokalni MPD | MW servira originalni head-end MPD (sa svim ABR video kvalitetima i relativnim putanjama segmenata `<rep>/$Number$.m4s` i `audio/$Number$.m4s`) na `http://127.0.0.1:8091/media/live/{ch}/manifest.mpd` |
 | Q-62 Limit snimaka | Nema, osim praga od 500 MB |
 | Q-63 Emisija u metapodacima | Emisija u trenutku početka snimanja |
 | Q-64 Snimak u toku | Vidi se u listi sa statusom „Snima se”; Play/Copy/Cut/Delete nad njim vraćaju `409 RECORDING_ACTIVE` |
@@ -261,7 +265,7 @@ Sve putanje, portovi i vremenske konstante middleware-a nalaze se u **jednom faj
 | Q-69 Cut | Zaokružuje se na najbližu granicu segmenta (2 s); posle izvršenja prikazuje se stvarno novo trajanje |
 | Q-70 Copy | Podrazumevani naziv `<naziv>_kopija`; novi `recording_id`, isti vlasnik, klon `.keys.json` |
 | Q-71 Delete aktivnog snimka | Nije dozvoljen (`409 RECORDING_ACTIVE`) |
-| Q-72 Raspoloživi minuti | Slobodan prostor / zbir `bandwidth` video + audio reprezentacije iz MPD-a |
+| Q-72 Raspoloživi minuti | Konzervativna procena: slobodan prostor iznad praga `500 MB` podeljen sa vršnim bitrate-om `4500k + 128k` b/s (~33 MB/min) |
 | Q-73 Zauzeće po korisnicima | Prikazuje se ukupno, sopstveno i „ostali korisnici” zbirno, bez imena (`NFR-08`) |
 | Q-74 Poruke zakazivanja | „Termin se preklapa sa postojećim zakazanim snimanjem.” · „Propušteno zakazano snimanje: `<naziv>`, `<kanal>`, `<početak>`.” |
 | Q-75 Unos datuma | `DD.MM.YYYY` i `HH:MM`, cifre u poljima, `←`/`→` između polja |
@@ -270,7 +274,7 @@ Sve putanje, portovi i vremenske konstante middleware-a nalaze se u **jednom faj
 | Q-78 Drugi korisnik prijavljen | Termin se ne izvršava i beleži se kao propušten za vlasnika (`REQ-71`) |
 | Q-80, Q-81 Izgled i jezik | Slobodan izgled, tamna OSD tema; srpski, latinica |
 | Q-83 Login | `Tab` i `↑`/`↓` između polja; lozinka maskirana |
-| Q-85 Video podešavanja | Osvetljenje i kontrast 50–150 % (korak 10 %, CSS `filter` na `<video>`); Font: mali/srednji/veliki; Resolution: 1920×1080 ili 1280×720 (skalira se koren UI-ja u kiosk prozoru) |
+| Q-85 Video podešavanja | Osvetljenje i kontrast 50–150 % (korak 10 %, CSS `filter` na `<video>`); Font: mali/srednji/veliki; Kvalitet slike (`video.quality`): `Auto`/`1080p`/`720p`/`540p`/`360p` kao gornja granica ABR-a (zamenilo raniju rezoluciju prozora, Q-132) |
 | Q-86 Audio | Mono = downmix preko Web Audio API-ja; jačina u meniju = ista vrednost kao numpad `+`/`-` |
 | Q-88 Indikatori | `● REC` / `⏸ PAUZA` gore desno, uvek vidljivi (ispod dijaloga) |
 | Q-89 Tasteri u reprodukciji | Rade `SPACE`, `←`/`→`, `ESC`, numpad `+`/`-`, `M`; ostali se ignorišu |
@@ -280,6 +284,7 @@ Sve putanje, portovi i vremenske konstante middleware-a nalaze se u **jednom faj
 | Q-118 HLS | Smatramo dovoljnim: HLS su izvori head-end-a, a Shaka Player podržava HLS. Preporuka: potvrditi na konsultacijama |
 | Q-121 Testovi sa drugim brojem kanala | Posebna test konfiguracija `channels.test.json` sa 10 kanala (ponavljanje istih medija) za `TC-08` (b) i `TC-11` (a) |
 | Q-126 Lista kanala | Preuzima se pri pokretanju i na 30 min; posle isteka keša bez mreže lista je prazna → „No Signal” (`REQ-03`) |
+| Q-130, Q-132 ABR | ABR lestvica `v1080`–`v360`; kvalitet bira C++ MW (`AbrController`), Shaka prati preko `QUALITY_CHANGED`; snima se gledani kvalitet sa novim Periodom u `recording.json`; banner prikazuje kvalitet i pri padu zbog mreže `#notice` 3 s |
 
 ## 9. Ulaz sa tastature i prikaz (odluke tima)
 
@@ -287,5 +292,5 @@ Sve putanje, portovi i vremenske konstante middleware-a nalaze se u **jednom faj
 | :--- | :--- | :--- |
 | Jačina zvuka | `NumpadAdd` / `NumpadSubtract` | Q-82 |
 | EPG prikaz | Mreža (grid) | Q-84 |
-| Rezolucija | Strim i UI: 1920×1080 (maksimum na uređaju) | Q-79, Q-123 |
+| Rezolucija | Do 1920×1080 (ABR lestvica `v1080`–`v360`, poravnati 2 s segmenti) | Q-79, Q-123, Q-130 |
 | OS | Ubuntu 24.04 prema specifikaciji; razvojni računar trenutno ima Ubuntu 26.04 — kod mora da se prevodi na oba | Q-93, Q-94 |

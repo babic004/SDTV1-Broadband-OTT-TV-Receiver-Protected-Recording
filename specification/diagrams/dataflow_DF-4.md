@@ -1,48 +1,53 @@
-# DF-4 — Skraćivanje snimka (Cut)
-
-Debela strelica sa brojem = Data · isprekidana strelica sa slovom = Metadata / C&C.  
-Opis koraka: [dataflow_signal_path.md](../dataflow_signal_path.md), Sekcija 6.
+# DF-4 — Bez-dekripcijsko skraćivanje snimka (Cut)
 
 ```mermaid
-%%{init: {"flowchart": {"nodeSpacing": 26, "rankSpacing": 40, "padding": 10, "wrappingWidth": 240, "curve": "basis"}, "themeVariables": {"fontFamily": "Ubuntu, Noto Sans, DejaVu Sans, sans-serif", "fontSize": "14px"}}}%%
-flowchart TB
-  subgraph MEM["SHARED MEMORY — Flash / Disk"]
-    SEG[("<b>recordings/&lt;naziv&gt;/</b><br/>seg_00001 … seg_N")]
-    SEG2[("<b>recordings/&lt;naziv&gt;/</b><br/>seg_k … seg_N<br/>(početak odsečen)")]
-    KT[("<b>keys.json</b> pre")]
-    KT2[("<b>keys.json</b> posle<br/>reindeksiran opseg")]
-    META[("<b>recording.json</b><br/>novo trajanje")]
+%%{init: {"flowchart": {"nodeSpacing": 20, "rankSpacing": 30, "padding": 10, "wrappingWidth": 190, "curve": "basis"}, "themeVariables": {"fontFamily": "Ubuntu, Noto Sans, DejaVu Sans, sans-serif", "fontSize": "14px"}}}%%
+flowchart LR
+  subgraph MEM_PRE["DISK PRE REZA (data_root)"]
+    SEG[("<b>recordings/naziv/p00x/</b><br/>segmenti 0 … N-1<br/>(ENKRIPTOVANO)")]
+    META[("<b>recording.json</b><br/>periods[] (firstLocal, count, PTO)")]
+    KT[("<b>id.keys.json</b><br/>entries[]")]
   end
 
-  subgraph PROC["PROCESSING — bez dešifrovanja na disk"]
-    PVRC["<b>PVR Control.cut</b><br/>trajanje → indeks k<br/>(granica segmenta / I-frejm)"]
-    CRY["<b>I_SystemCryptoPAL</b><br/>reindexKeyTable"]
-    STG["<b>I_StoragePAL</b><br/>atomicWrite · fsync"]
+  subgraph PROC["PROCESSING (odvojena nit · bez dekripcije na disk)"]
+    API["<b>WebControlApi + Receiver::cutAsync</b><br/>POST /api/recordings/{id}/cut<br/>seconds ≤ 0 → 400 · inače 202 {request_id}"]
+    CUT["<b>PvrControl::cut()</b><br/>std::llround(seconds/2.0) · min 1 seg<br/>provera vlasnika (404) i aktivnog (409)<br/>fs::remove() odsečenih .m4s"]
+    CRY["<b>SystemCryptoPal</b><br/>loadKeyTable() / saveKeyTable()<br/>koriguje opsege i start_index"]
+    FIL["<b>util/files::atomicWrite</b><br/>*.tmp → fsync → chmod → rename"]
+    BUS["<b>EventBus → SSE</b><br/>OP_DONE {new_duration_s} / OP_FAILED"]
   end
 
-  subgraph EXT["Provera (samo test, van izvršne putanje)"]
-    FFP["<b>ffprobe</b><br/>nad dešifrovanim izlazom"]
+  subgraph MEM_POST["DISK POSLE REZA (in-place)"]
+    SEG2[("<b>p00x/ segmenti k … N-1</b><br/>(ostaju ENKRIPTOVANI)")]
+    META2[("<b>recording.json</b><br/>novi firstLocal, count, PTO, duration_s")]
+    KT2[("<b>&lt;id&gt;.keys.json (0600)</b><br/>prilagođeni segment_start/end")]
   end
 
-  SEG ==>|"1 · zadržani enkriptovani<br/>segmenti k…N"| PVRC
-  PVRC ==>|"2 · kopija/preimenovanje"| STG
-  STG ==>|"3"| SEG2
-  PVRC -.->|"A · opseg k…N"| CRY
-  KT -.->|"B"| CRY
-  CRY -.->|"C · tmp → fsync → rename"| KT2
-  PVRC -.->|"D"| META
-  SEG2 -.->|"E · TC: decrypt + ffprobe"| FFP
+  subgraph EXT["TEST VERIFIKACIJA (van runtime putanje)"]
+    FFP["<b>ffprobe</b><br/>nad RAM-dekriptovanim<br/>tokom preko :8091 (NFR-15)"]
+  end
 
-  class PVRC,CRY,STG impl
+  API ==>|"1 · detached nit"| CUT
+  SEG ==>|"2 · in-place brisanje<br/>odsečenih .m4s (start/end)"| CUT
+  CUT ==>|"3 · zadržani enkriptovani<br/>.m4s fajlovi"| SEG2
+
+  META -.->|"A · čitanje perioda"| CUT
+  CUT -.->|"B · ažurirani periodi"| FIL
+  FIL -.->|"C · atomicWrite"| META2
+  KT -.->|"D · loadKeyTable"| CRY
+  CUT -.->|"E · preostali opsezi"| CRY
+  CRY -.->|"F · atomicWrite (0600)"| KT2
+  CUT -.->|"G · rezultat operacije"| BUS
+  SEG2 -.->|"H · CTest/ffprobe"| FFP
+
+  class API,CUT,CRY,FIL,BUS impl
   class FFP lib
-  class SEG,SEG2,KT,KT2,META buf
+  class SEG,META,KT,SEG2,META2,KT2 buf
   classDef impl fill:#dbeafe,stroke:#2563eb,stroke-width:1.5px,color:#0b1f4d
   classDef lib fill:#dcfce7,stroke:#16a34a,stroke-width:1.5px,color:#0b3d1c
-  classDef sim fill:#ffedd5,stroke:#ea580c,stroke-width:1.5px,color:#4a1d05
-  classDef hw fill:#f5f5f4,stroke:#57534e,stroke-width:1.5px,color:#1c1917
   classDef buf fill:#fef9c3,stroke:#ca8a04,stroke-width:1.5px,color:#422006
-  classDef err fill:#fee2e2,stroke:#dc2626,stroke-width:1.5px,color:#450a0a
-  style EXT fill:#fff7ed,stroke:#c2410c,stroke-width:1.5px,stroke-dasharray:6 4,color:#7c2d12
+  style MEM_PRE fill:#fefce8,stroke:#a16207,stroke-width:1.5px,color:#422006
   style PROC fill:#f8fafc,stroke:#475569,stroke-width:1.5px,color:#0f172a
-  style MEM fill:#fefce8,stroke:#a16207,stroke-width:1.5px,color:#422006
+  style MEM_POST fill:#fefce8,stroke:#a16207,stroke-width:1.5px,color:#422006
+  style EXT fill:#fff7ed,stroke:#c2410c,stroke-width:1.5px,stroke-dasharray:6 4,color:#7c2d12
 ```

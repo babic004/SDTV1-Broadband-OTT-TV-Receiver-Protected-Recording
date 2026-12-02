@@ -10,6 +10,14 @@
   "client_delay_segments": 3,
   "window_segments": 30,
   "log_requests": false,
+  "_doc_abr": "Adaptive streaming (Q-130): lestvica kvaliteta koju prave scripts/prepare_media.py i scripts/yt_dl.py (svi kvaliteti istog odnosa stranica, parne dimenzije). bandwidth_kbps ograničava link head-end → prijemnik (0 = bez ograničenja; menja se i u radu sa POST /admin/bandwidth).",
+  "abr_ladder": [
+    {"id": "v1080", "width": 1920, "height": 1080, "bitrate_k": 4500},
+    {"id": "v720", "width": 1280, "height": 720, "bitrate_k": 2500},
+    {"id": "v540", "width": 960, "height": 540, "bitrate_k": 1400},
+    {"id": "v360", "width": 640, "height": 360, "bitrate_k": 600}
+  ],
+  "bandwidth_kbps": 0,
   "epg_titles": [
     "Jutarnji program", "Vesti", "Dokumentarni film", "Sportski pregled", "Muzički blok",
     "Kviz", "Serija", "Film", "Dečiji program", "Kulinarstvo", "Putopis", "Talk show"

@@ -6,8 +6,12 @@ Simulirani head-end: OTT MW REST server + MPEG-DASH live server (specification/i
   * REST API (/api/v1/...): prijava (deterministički HMAC token), lista kanala, EPG (24 h), ključevi kanala.
   * Live mediji (/live/...): pripremljene VOD segmente (scripts/prepare_media.py) emituje kao "live" kanal
     u petlji — dinamički MPD, rastući broj segmenta n, izvorni segment = n mod N, 'tfdt' se pomera po petlji.
-  * Šifrovanje u letu: XOR-128 nad svim bajtovima segmenta, ključ se menja na svakih 8 segmenata (16 s).
-  * Admin (/admin/...): "pogrešan ključ" i simulacija prekida mreže.
+  * Adaptive streaming (Q-130): kanal ima više video kvaliteta (info.json "representations", npr. v1080, v720,
+    v540, v360); MPD ih navodi u jednom AdaptationSet-u, a segmenti su na /live/<ch>/init-<kvalitet>.mp4 i
+    /live/<ch>/<kvalitet>/<n>.m4s. Stari kanali (bez liste) imaju jedan kvalitet sa id-jem "video".
+  * Šifrovanje u letu: XOR-128 nad svim bajtovima segmenta, ključ se menja na svakih 8 segmenata (16 s);
+    key_id zavisi samo od n, pa isti ključ važi za sve kvalitete.
+  * Admin (/admin/...): "pogrešan ključ", simulacija prekida mreže i ograničenje propusnosti (ABR demo).
 
 Pokretanje:  python3 headend/headend.py            (port 8080, konfiguracija headend/headend_config.json)
 Samo standardna biblioteka Python-a.
@@ -15,6 +19,7 @@ Samo standardna biblioteka Python-a.
 import hashlib
 import hmac
 import json
+import math
 import os
 import re
 import signal
@@ -128,6 +133,60 @@ class Channel:
         else:
             self.info = {}
         self.segments = int(self.info.get("segments", 0))
+        self.representations = self._representations(self.info) if self.ready else []
+        self.rep_by_id = {r["id"]: r for r in self.representations}
+
+    @staticmethod
+    def _representations(info):
+        """Video kvaliteti kanala, od najvišeg bitrate-a ka najnižem. Stari raspored = jedan kvalitet "video"."""
+        reps = info.get("representations")
+        if not reps:
+            reps = [{"id": "video", "width": info["width"], "height": info["height"], "bandwidth": 4500000,
+                     "codec": info["video_codec"], "timescale": info["video_timescale"]}]
+        result = []
+        for r in reps:
+            rep_id = str(r["id"])
+            if not re.fullmatch(r"\w+", rep_id) or rep_id == "audio":
+                raise ValueError(f"Neispravan id kvaliteta {rep_id!r}")
+            result.append({"id": rep_id, "width": int(r["width"]), "height": int(r["height"]),
+                           "bandwidth": int(r["bandwidth"]), "codec": r.get("codec", info["video_codec"]),
+                           "timescale": int(r.get("timescale", info["video_timescale"]))})
+        return sorted(result, key=lambda r: r["bandwidth"], reverse=True)
+
+
+class LinkShaper:
+    """
+    Simulirana propusnost linka head-end → prijemnik (ABR demo): svi medijski odgovori dele jedan "link"
+    od kbps kilobita u sekundi. kbps <= 0 = bez ograničenja.
+    """
+    CHUNK = 16 * 1024
+
+    def __init__(self, kbps=0):
+        self.lock = threading.Lock()
+        self.kbps = 0
+        self.next_free = 0.0
+        self.set(kbps)
+
+    def set(self, kbps):
+        with self.lock:
+            self.kbps = max(0, int(kbps or 0))
+            self.next_free = time.monotonic()
+
+    def get(self):
+        with self.lock:
+            return self.kbps
+
+    def wait(self, nbytes):
+        """Blokira dok link ne "prenese" nbytes (zauzima vreme linka redom, kao zajednički kanal)."""
+        with self.lock:
+            if self.kbps <= 0:
+                return
+            start = max(time.monotonic(), self.next_free)
+            self.next_free = start + nbytes * 8 / (self.kbps * 1000)
+            until = self.next_free
+        delay = until - time.monotonic()
+        if delay > 0:
+            time.sleep(delay)
 
 
 class HeadEnd:
@@ -143,6 +202,7 @@ class HeadEnd:
         self.corrupt_all = False
         self.corrupt_channels = set()
         self.outage = False
+        self.link = LinkShaper(CONFIG.get("bandwidth_kbps", 0))
 
     def _channels_mtime(self):
         try:
@@ -234,24 +294,47 @@ class HeadEnd:
         info = ch.info
         ast = datetime.fromtimestamp(self.availability_start, timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
         published = datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
-        vts, ats = info["video_timescale"], info["audio_timescale"]
+        ats = info["audio_timescale"]
         audio_rate = info.get("audio_sample_rate", 48000)
         audio_channels = info.get("audio_channels", 2)
+        audio_bandwidth = info.get("audio_bandwidth", 128000)
+        reps = ch.representations
+        fps = info["fps"]
+        # Svi kvaliteti imaju isti timescale (proverava media_utils.collect_dash_segments); ako ipak nemaju,
+        # SegmentTemplate ide u svaki Representation.
+        shared_ts = len({r["timescale"] for r in reps}) == 1
+
+        def template(ts):
+            return (f'<SegmentTemplate timescale="{ts}" duration="{ts * SEGMENT_SECONDS}" startNumber="0" '
+                    f'initialization="init-$RepresentationID$.mp4" media="$RepresentationID$/$Number$.m4s"/>')
+
+        video_reps = []
+        for r in reps:
+            attrs = (f'id="{r["id"]}" codecs="{r["codec"]}" width="{r["width"]}" height="{r["height"]}" '
+                     f'frameRate="{fps}" sar="1:1" bandwidth="{r["bandwidth"]}"')
+            if shared_ts:
+                video_reps.append(f'      <Representation {attrs}/>')
+            else:
+                video_reps.append(f'      <Representation {attrs}>\n        {template(r["timescale"])}\n'
+                                  f'      </Representation>')
+        video_template = f'      {template(reps[0]["timescale"])}\n' if shared_ts else ""
+        max_w = max(r["width"] for r in reps)
+        max_h = max(r["height"] for r in reps)
+        g = math.gcd(max_w, max_h)
+        par = f"{max_w // g}:{max_h // g}"
         return f"""<?xml version="1.0" encoding="utf-8"?>
 <MPD xmlns="urn:mpeg:dash:schema:mpd:2011" profiles="urn:mpeg:dash:profile:isoff-live:2011" type="dynamic"
-     availabilityStartTime="{ast}" publishTime="{published}" minimumUpdatePeriod="PT30S" minBufferTime="PT2S"
+     availabilityStartTime="{ast}" publishTime="{published}" minimumUpdatePeriod="PT30S" minBufferTime="PT{SEGMENT_SECONDS}S"
      timeShiftBufferDepth="PT30S" suggestedPresentationDelay="PT6S">
   <Period id="0" start="PT0S">
-    <AdaptationSet id="0" contentType="video" mimeType="video/mp4" segmentAlignment="true" startWithSAP="1">
-      <SegmentTemplate timescale="{vts}" duration="{vts * SEGMENT_SECONDS}" startNumber="0"
-                       initialization="init-video.mp4" media="video/$Number$.m4s"/>
-      <Representation id="video" codecs="{info['video_codec']}" width="{info['width']}" height="{info['height']}"
-                      frameRate="{info['fps']}" bandwidth="4500000"/>
+    <AdaptationSet id="0" contentType="video" mimeType="video/mp4" segmentAlignment="true" startWithSAP="1"
+                   maxWidth="{max_w}" maxHeight="{max_h}" maxFrameRate="{fps}" par="{par}">
+{video_template}""" + "\n".join(video_reps) + f"""
     </AdaptationSet>
     <AdaptationSet id="1" contentType="audio" mimeType="audio/mp4" lang="und" segmentAlignment="true" startWithSAP="1">
       <SegmentTemplate timescale="{ats}" duration="{ats * SEGMENT_SECONDS}" startNumber="0"
                        initialization="init-audio.mp4" media="audio/$Number$.m4s"/>
-      <Representation id="audio" codecs="{info['audio_codec']}" audioSamplingRate="{audio_rate}" bandwidth="128000">
+      <Representation id="audio" codecs="{info['audio_codec']}" audioSamplingRate="{audio_rate}" bandwidth="{audio_bandwidth}">
         <AudioChannelConfiguration schemeIdUri="urn:mpeg:dash:23003:3:audio_channel_configuration:2011" value="{audio_channels}"/>
       </Representation>
     </AdaptationSet>
@@ -259,14 +342,14 @@ class HeadEnd:
 </MPD>
 """
 
-    # ---- segment n kanala (live petlja + šifrovanje)
+    # ---- segment n kanala (live petlja + šifrovanje); track = id kvaliteta ili "audio"
     def segment(self, ch, track, n):
         source_index = n % ch.segments
         loop = n // ch.segments
         path = os.path.join(ch.media_dir, track, f"{source_index:05d}.m4s")
         with open(path, "rb") as f:
             data = f.read()
-        timescale = ch.info["video_timescale" if track == "video" else "audio_timescale"]
+        timescale = ch.info["audio_timescale"] if track == "audio" else ch.rep_by_id[track]["timescale"]
         offset = loop * ch.segments * SEGMENT_SECONDS * timescale
         data = shift_segment_time(data, offset, n + 1)
         if not ch.encrypted:
@@ -295,7 +378,7 @@ class Handler(BaseHTTPRequestHandler):
     def send_error_json(self, status, code, message):
         self.send_json(status, {"error": {"code": code, "message": message}})
 
-    def send_bytes(self, data, content_type, extra_headers=None):
+    def send_bytes(self, data, content_type, extra_headers=None, shaped=False):
         self.send_response(200)
         self.send_header("Content-Type", content_type)
         self.send_header("Content-Length", str(len(data)))
@@ -303,7 +386,17 @@ class Handler(BaseHTTPRequestHandler):
         for k, v in (extra_headers or {}).items():
             self.send_header(k, v)
         self.end_headers()
-        self.wfile.write(data)
+        try:
+            if not shaped or STATE.link.get() <= 0:
+                self.wfile.write(data)
+                return
+            view = memoryview(data)
+            for off in range(0, len(view), LinkShaper.CHUNK):   # ograničena propusnost (POST /admin/bandwidth)
+                chunk = view[off:off + LinkShaper.CHUNK]
+                STATE.link.wait(len(chunk))
+                self.wfile.write(chunk)
+        except (BrokenPipeError, ConnectionResetError):
+            return
 
     def read_json(self):
         length = int(self.headers.get("Content-Length") or 0)
@@ -335,7 +428,10 @@ class Handler(BaseHTTPRequestHandler):
             return self.send_json(200, {"outage": STATE.outage, "corrupt_all": corrupt_all,
                                         "corrupt_channels": corrupt_channels,
                                         "channels": [c.channel_id for c in STATE.list_channels(ready_only=True)],
-                                        "live_edge": STATE.live_edge(), "current_key_id": STATE.current_key_id()})
+                                        "live_edge": STATE.live_edge(), "current_key_id": STATE.current_key_id(),
+                                        "bandwidth_kbps": STATE.link.get(),
+                                        "representations": {c.channel_id: [r["id"] for r in c.representations]
+                                                            for c in STATE.list_channels(ready_only=True)}})
         if STATE.outage:
             return self.send_error_json(503, "OUTAGE", "Simulirani prekid mreže")
 
@@ -375,7 +471,7 @@ class Handler(BaseHTTPRequestHandler):
                 body[label] = {"key_id": key_id, "key_hex": key.hex()}
             return self.send_json(200, body)
 
-        m = re.fullmatch(r"/live/([\w-]+)/(manifest\.mpd|init-(video|audio)\.mp4|(video|audio)/(\d+)\.m4s)", path)
+        m = re.fullmatch(r"/live/([\w-]+)/(manifest\.mpd|init-(\w+)\.mp4|(\w+)/(\d+)\.m4s)", path)
         if m:
             ch = STATE.get_channel(m.group(1))
             if not ch or not ch.ready:
@@ -386,16 +482,19 @@ class Handler(BaseHTTPRequestHandler):
             if m.group(2) == "manifest.mpd":
                 return self.send_bytes(STATE.manifest(ch).encode(), "application/dash+xml",
                                        {"Cache-Control": "no-cache", "X-Live-Edge": str(STATE.live_edge())})
+            track = m.group(3) or m.group(4)
+            if track != "audio" and track not in ch.rep_by_id:
+                return self.send_error_json(404, "UNKNOWN_REPRESENTATION", f"Kanal nema kvalitet '{track}'")
             if m.group(3):
-                with open(os.path.join(ch.media_dir, f"init-{m.group(3)}.mp4"), "rb") as f:
+                with open(os.path.join(ch.media_dir, f"init-{track}.mp4"), "rb") as f:
                     data = f.read()
-                return self.send_bytes(data, "video/mp4" if m.group(3) == "video" else "audio/mp4")
+                return self.send_bytes(data, "audio/mp4" if track == "audio" else "video/mp4", shaped=True)
             n = int(m.group(5))
             edge = STATE.live_edge()
             if n > edge or n < edge - CONFIG["window_segments"] or n < 0:
                 return self.send_error_json(404, "SEGMENT_NOT_AVAILABLE", f"Segment {n} nije dostupan (ivica {edge})")
-            data, key_id = STATE.segment(ch, m.group(4), n)
-            return self.send_bytes(data, "video/iso.segment", {"X-Key-Id": str(key_id)})
+            data, key_id = STATE.segment(ch, track, n)
+            return self.send_bytes(data, "video/iso.segment", {"X-Key-Id": str(key_id)}, shaped=True)
 
         return self.send_error_json(404, "NOT_FOUND", "Nepoznata putanja")
 
@@ -423,6 +522,17 @@ class Handler(BaseHTTPRequestHandler):
                 corrupt_channels = sorted(STATE.corrupt_channels)
             print(f"[head-end] corrupt-key: enabled={enabled} channel={channel or 'svi'}", flush=True)
             return self.send_json(200, {"corrupt_all": corrupt_all, "corrupt_channels": corrupt_channels})
+        if path == "/admin/bandwidth":
+            # ABR demo: {"kbps": 1500} ograničava link head-end → prijemnik; {"kbps": 0} ili null = bez ograničenja
+            try:
+                kbps = int(body.get("kbps") or 0)
+            except (TypeError, ValueError):
+                return self.send_error_json(400, "INVALID_BANDWIDTH", "kbps mora biti ceo broj")
+            if kbps < 0:
+                return self.send_error_json(400, "INVALID_BANDWIDTH", "kbps ne može biti negativan")
+            STATE.link.set(kbps)
+            print(f"[head-end] bandwidth: {kbps or 'bez ograničenja'} kbps", flush=True)
+            return self.send_json(200, {"bandwidth_kbps": kbps})
         if path == "/admin/outage":
             STATE.outage = bool(body.get("enabled"))
             print(f"[head-end] outage: {STATE.outage}", flush=True)

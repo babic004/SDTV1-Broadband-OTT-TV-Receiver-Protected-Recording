@@ -1,66 +1,57 @@
-# DF-2 — Live TV i paralelno zaštićeno snimanje
-
-Debela strelica sa brojem = Data · isprekidana strelica sa slovom = Metadata / C&C.  
-Opis koraka: [dataflow_signal_path.md](../dataflow_signal_path.md), Sekcija 4.
+# DF-2 — Live TV, paralelno zaštićeno snimanje i SIGNAL LOST
 
 ```mermaid
-%%{init: {"flowchart": {"nodeSpacing": 26, "rankSpacing": 40, "padding": 10, "wrappingWidth": 240, "curve": "basis"}, "themeVariables": {"fontFamily": "Ubuntu, Noto Sans, DejaVu Sans, sans-serif", "fontSize": "14px"}}}%%
-flowchart TB
+%%{init: {"flowchart": {"nodeSpacing": 26, "rankSpacing": 42, "padding": 10, "wrappingWidth": 195, "curve": "basis"}, "themeVariables": {"fontFamily": "Ubuntu, Noto Sans, DejaVu Sans, sans-serif", "fontSize": "14px"}}}%%
+flowchart LR
   subgraph EXT["Izvan uređaja (simulirano)"]
-    HE["<b>DASH head-end</b><br/>kanal A → kanal B<br/>XOR-128 · X-Key-Id"]
+    HE["<b>DASH head-end (:8080)</b><br/>Kanal A → Kanal B · ABR<br/>XOR-128 · X-Key-Id"]
   end
 
   subgraph REC["RECEPTION — CPU"]
-    NIC["<b>NIC</b><br/>TCP/IP"]
-    RX["<b>Stream RX</b><br/>Producer · grana segmente"]
+    RX["<b>NIC + LiveReceiver::run()</b><br/>validira moof/mdat,<br/>grana Live i Sink"]
   end
 
-  subgraph PROC["PROCESSING"]
-    Q1[("<b>liveQueue</b><br/>RAM")]
-    Q2[("<b>pvrQueue</b><br/>RAM · samo dok traje snimanje")]
-    LIVE["<b>Live putanja</b><br/>dekripcija → Shaka Player → SW demux<br/>→ dekoderi → GPU (DF-1)"]
-    PVRW["<b>PVR Writer</b><br/>Consumer · bez dešifrovanja<br/>CH4 → lokalni XOR slučajnim ključem<br/>(novi ključ po bloku, key_id &lt; 0)<br/>SPACE = pauza → segment se odbacuje"]
-    PVRC["<b>PVR Control</b><br/>indeks snimka · periodi"]
-    CRY["<b>I_SystemCryptoPAL</b><br/>appendKeyEntry / closeKeyEntry"]
-    STG["<b>I_StoragePAL</b><br/>statvfs ≥ 500 MB · fsync"]
-    SVC["<b>Service Control</b><br/>zap kanal A → B"]
-    PRM["<b>Player & Route Manager</b>"]
+  subgraph PROC["PROCESSING (o03_receiver)"]
+    CACHE[("<b>RAM keš (40)</b><br/>dešifrovano (n, rep)")]
+    LIVE["<b>Live putanja</b><br/>:8091 → Shaka → MSE<br/>→ GPU/Audio (DF-1)"]
+    Q2[("<b>pvrQueue (kQueueLimit = 16)</b><br/>RAM · RecState::Recording")]
+    PVRW["<b>PvrControl::writer_</b><br/>CH1–3 bez dekripcije · ABR p00x<br/>CH4 → xorInPlace (key_id &lt; 0)<br/>SPACE pauza → odbacuje"]
+    SLATE["<b>PvrControl::slate_ (2 s)</b><br/>NoSignal: uklanja sidx,<br/>tfdt/mfhd → SIGNAL LOST"]
+    CRY["<b>SystemCryptoPal</b><br/>recordSegmentKey()"]
+    FIL["<b>StoragePal + util/files</b><br/>statvfs ≥500 MB · fsync"]
+    BUS["<b>EventBus → SSE</b><br/>REC_STATUS · REC_DISK_LOW"]
   end
 
-  subgraph MEM["SHARED MEMORY — Flash / Disk"]
-    SEG[("<b>recordings/&lt;naziv&gt;/</b><br/>init_n.mp4 · seg_xxxxx.m4s<br/>ENKRIPTOVANO")]
-    META[("<b>recording.json</b><br/>vlasnik · kanal · periodi")]
-    KT[("<b>sys_mem/keys/&lt;id&gt;.keys.json</b><br/>segment_start/end · channel_id<br/>key_id · key_hex")]
+  subgraph MEM["SHARED MEMORY — Disk (data_root)"]
+    SEG[("<b>recordings/naziv/p00x/</b><br/>init-*.mp4 · NNNNNN.m4s<br/>ENKRIPTOVANO")]
+    META[("<b>recording.json</b><br/>recording_id · owner<br/>periods[] (PTO, rep, w/h, bitrate)")]
+    KT[("<b>sys_mem/keys/id.keys.json</b><br/>(0700/0600) opsezi ključeva")]
   end
 
-  HE ==>|"1 · HTTP GET .m4s"| NIC
-  NIC ==>|"2"| RX
-  RX ==>|"3a · kopija ka Live"| Q1
-  Q1 ==>|"4a"| LIVE
-  RX ==>|"3b · ista enkriptovana kopija"| Q2
-  Q2 ==>|"4b"| PVRW
-  PVRW ==>|"5 · write + fsync"| STG
-  STG ==>|"6"| SEG
-  PVRW -.->|"A · (channel_id, key_id)"| PVRC
-  PVRC -.->|"B · novi unos pri<br/>rotaciji / promeni kanala"| CRY
-  CRY -.->|"C · atomičan upis"| KT
-  PVRC -.->|"D · indeks segmenata"| META
-  SVC -.->|"E · zap"| PRM
-  PRM -.->|"F · novi URL kanala B"| RX
-  PRM -.->|"G · nastavi u isti snimak<br/>(novi period)"| PVRC
-  STG -.->|"H · &lt; 500 MB → stop"| PVRC
+  HE ==>|"1 · HTTP/1.1 GET .m4s"| RX
+  RX ==>|"2a · plain fMP4"| CACHE
+  CACHE ==>|"3a · :8091"| LIVE
+  RX ==>|"2b · onLiveSegment()<br/>(encrypted .m4s + rep + key)"| Q2
+  Q2 ==>|"3b · pop"| PVRW
+  PVRW ==>|"4 · writeDurable"| FIL
+  SLATE ==>|"4' · 2 s slate"| FIL
+  FIL ==>|"5 · POSIX fsync"| SEG
 
-  class RX,PVRW,PVRC,CRY,STG,SVC,PRM impl
+  RX -.->|"A · NoSignal / zap / ABR / key"| PVRW
+  PVRW -.->|"B · key opseg"| CRY
+  SLATE -.->|"B' · key_id = 0"| CRY
+  CRY -.->|"C · atomicWrite"| KT
+  PVRW -.->|"D · p00x u recording.json"| META
+  FIL -.->|"E · &lt;500 MB stop"| BUS
+
+  class RX,PVRW,SLATE,CRY,FIL,BUS impl
   class LIVE lib
   class HE sim
-  class NIC hw
-  class Q1,Q2,SEG,META,KT buf
+  class CACHE,Q2,SEG,META,KT buf
   classDef impl fill:#dbeafe,stroke:#2563eb,stroke-width:1.5px,color:#0b1f4d
   classDef lib fill:#dcfce7,stroke:#16a34a,stroke-width:1.5px,color:#0b3d1c
   classDef sim fill:#ffedd5,stroke:#ea580c,stroke-width:1.5px,color:#4a1d05
-  classDef hw fill:#f5f5f4,stroke:#57534e,stroke-width:1.5px,color:#1c1917
   classDef buf fill:#fef9c3,stroke:#ca8a04,stroke-width:1.5px,color:#422006
-  classDef err fill:#fee2e2,stroke:#dc2626,stroke-width:1.5px,color:#450a0a
   style EXT fill:#fff7ed,stroke:#c2410c,stroke-width:1.5px,stroke-dasharray:6 4,color:#7c2d12
   style REC fill:#f0f9ff,stroke:#0369a1,stroke-width:1.5px,color:#0c4a6e
   style PROC fill:#f8fafc,stroke:#475569,stroke-width:1.5px,color:#0f172a

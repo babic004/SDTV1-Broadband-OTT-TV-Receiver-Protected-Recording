@@ -1,87 +1,70 @@
 # SEQ-3 — Rotacija ključa, prekid mreže i pogrešan ključ
 
-**A:** rotacija bez čekanja (keširani sledeći ključ). **B:** prekid mreže — „No Signal” posle 5 s, pokušaj na 0,5 s, povratak na live. **C:** pogrešan ključ — provera `moof`/`mdat`, „No Signal”, ponovni `GET CHANNEL KEY` na 2 s. Tokom snimanja se u oba slučaja upisuje „SIGNAL LOST” sa `key_id = 0`.  
-Sledljivost: `UC-01` A3; `REQ-04`, `REQ-06`; `TR-SW-07`, `TR-SW-09`, `TR-SW-13`; `TC-04`, `TC-06`, `TC-49`. Opis: [sequence_state_diagrams.md](../sequence_state_diagrams.md).
-
 ```mermaid
 sequenceDiagram
   autonumber
   participant M as UI Model
-  participant API as MW I_WebControlAPI
-  participant PRM as MW Player and Route Mgr
-  participant RX as MW Stream RX
-  participant CRY as PAL I_SystemCryptoPAL
-  participant PVR as MW PVR Control
-  participant OC as MW I_OttMiddlewareClient
+  participant API as MW WebControlApi
+  participant RX as MW LiveReceiver
+  participant CRY as PAL SystemCryptoPal
+  participant PVR as MW PvrControl (writer_ / slate_)
+  participant OC as MW OttClient
   participant HE as Head-end
 
   rect rgba(219,234,254,0.5)
-  Note over RX,HE: A — redovna rotacija ključa (svakih 16 s)
-  HE-->>RX: segment n, X-Key-Id = next.key_id
-  RX->>PRM: keyChanged(next.key_id)
-  PRM->>CRY: promote(next) — odmah, bez čekanja
-  RX->>CRY: decryptLive(segment) OK
-  opt snimanje aktivno
-    PRM-)PVR: keyChanged(channel, key)
-  end
-  PRM-)OC: getChannelKey(ch) — novi sledeći ključ
-  OC->>HE: GET /api/v1/channels/ch/key
-  HE-->>OC: {current, next}
-  OC-->>PRM: setLiveKeys(current, next)
+  Note over RX,HE: A — redovna rotacija ključa (na 16 s / 8 segmenata)
+  HE-->>RX: segment n, zaglavlje X-Key-Id = next.key_id
+  RX->>RX: keyFor(): promoviše nextKey → currentKey (bez čekanja)
+  RX->>CRY: decryptLive(segment, currentKey) → OK
+  RX-)PVR: onLiveSegment(LiveSegment sa novim key) [ako snimanje traje]
+  RX->>OC: refreshKeys(): GET /api/v1/channels/{ch}/key
+  HE-->>OC: 200 {current, novi next}
   end
 
   rect rgba(254,226,226,0.5)
-  Note over RX,HE: B — prekid mreže (npr. POST /admin/outage)
-  RX->>HE: GET segment
-  HE-->>RX: 503 / nema odgovora
-  Note over RX: nema validnog segmenta duže od 5 s
-  RX->>PRM: signalLost(network)
-  PRM-)API: SIGNAL_LOST {reason network}
-  API-)M: SSE SIGNAL_LOST, prikaži "No Signal"
+  Note over RX,HE: B — prekid mreže (POST /admin/outage)
+  RX->>OC: GET segment n
+  HE-->>RX: 503 / timeout (nema validnog segmenta > 5 s)
+  RX->>RX: setState(NoSignalNetwork)
+  RX-)API: EventBus SIGNAL_LOST {reason="network"}
+  API-)M: SSE SIGNAL_LOST → "No Signal"
   opt snimanje aktivno
-    PRM-)PVR: signalLost()
-    PVR->>PVR: upisuje SIGNAL LOST segmente, key_id 0
+    RX-)PVR: onSignalLost() → RecState::NoSignal
+    PVR->>PVR: slateLoop() na 2 s: sidx strip, tfdt/mfhd, key_id = 0 ("SIGNAL LOST")
   end
-  loop na svakih 0,5 s
-    RX->>HE: GET manifest.mpd
+  loop na svakih 500 ms (liveEdge)
+    RX->>OC: GET live segment
     HE-->>RX: 503
   end
-  HE-->>RX: 200 MPD (mreža vraćena)
-  RX->>HE: GET poslednji (live) segment
-  HE-->>RX: segment, X-Key-Id
-  alt key_id nije trenutni ni sledeći
-    PRM->>OC: getChannelKey(ch)
-    OC->>HE: GET /api/v1/channels/ch/key
-    HE-->>OC: {current, next}
-    OC-->>PRM: ključevi
+  HE-->>RX: 200 (mreža vraćena, liveEdge)
+  opt X-Key-Id nije u sesiji
+    RX->>OC: GET /api/v1/channels/{ch}/key → {current, next}
   end
-  RX->>CRY: decryptLive(segment)
-  CRY-->>RX: OK, moof/mdat prepoznat
-  Note over RX: stariji nedešifrovani segmenti se preskaču, signal ide live
-  PRM-)API: SIGNAL_RESTORED
-  API-)M: SSE SIGNAL_RESTORED, ukloni "No Signal"
+  RX->>CRY: decryptLive(segment) → OK (moof/mdat prepoznat)
+  Note over RX: nedešifrovani zaostali segmenti se preskaču (uvek live)
+  RX-)API: EventBus SIGNAL_RESTORED {manifest, quality}
+  API-)M: SSE SIGNAL_RESTORED → ukloni "No Signal", osveži kvalitet
   opt snimanje aktivno
-    PRM-)PVR: signalRestored(key)
-    PVR->>CRY: appendKeyEntry(novi opseg)
+    RX-)PVR: onSignalRestored() → novi Period p00x na sledećem segmentu
   end
   end
 
   rect rgba(254,243,199,0.5)
   Note over RX,HE: C — pogrešan ključ (POST /admin/corrupt-key)
-  OC->>HE: GET /api/v1/channels/ch/key
-  HE-->>OC: pokvareni current i next
-  RX->>CRY: decryptLive(segment)
-  CRY-->>RX: moof/mdat NIJE prepoznat
-  PRM-)API: SIGNAL_LOST {reason wrong_key}
-  API-)M: SSE SIGNAL_LOST, prikaži "No Signal"
-  Note over PVR: snimanje: SIGNAL LOST segmenti, key_id 0, pogrešan ključ se ne upisuje
-  loop na svakih 2 s
-    PRM->>OC: getChannelKey(ch)
-    OC->>HE: GET /api/v1/channels/ch/key
+  OC-->>RX: pokvareni current i next
+  RX->>CRY: decryptLive(segment, key)
+  CRY-->>RX: nullopt (moof/mdat NIJE prepoznat)
+  RX-)API: EventBus SIGNAL_LOST {reason="wrong_key"}
+  API-)M: SSE SIGNAL_LOST → "No Signal"
+  opt snimanje aktivno
+    RX-)PVR: onSignalLost() → "SIGNAL LOST" (key_id=0, pogrešan ključ SE NE UPISUJE)
   end
-  HE-->>OC: ispravni ključevi (opcija isključena)
-  RX->>CRY: decryptLive(segment) OK
-  PRM-)API: SIGNAL_RESTORED
-  API-)M: SSE SIGNAL_RESTORED
+  loop na svakih 2 s
+    RX->>OC: refreshKeys() → GET /api/v1/channels/{ch}/key
+    RX->>OC: fetchSegment(liveEdge)
+  end
+  HE-->>RX: ispravan ključ → decryptLive() OK
+  RX-)API: EventBus SIGNAL_RESTORED {manifest, quality}
+  API-)M: SSE SIGNAL_RESTORED (+ onSignalRestored ka PVR-u)
   end
 ```

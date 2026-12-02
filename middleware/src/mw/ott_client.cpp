@@ -69,8 +69,8 @@ OttStatus OttClient::channelKeys(const std::string& channelId, ChannelKeys& keys
   }
 }
 
-HttpResponse OttClient::fetch(const std::string& pathOrUrl) const {
-  return http_.get(pathOrUrl.rfind("http", 0) == 0 ? pathOrUrl : baseUrl_ + pathOrUrl);
+HttpResponse OttClient::fetch(const std::string& pathOrUrl, int timeoutMs) const {
+  return http_.get(pathOrUrl.rfind("http", 0) == 0 ? pathOrUrl : baseUrl_ + pathOrUrl, "", timeoutMs);
 }
 
 }  // namespace o03
