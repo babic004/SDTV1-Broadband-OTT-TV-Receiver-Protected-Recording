@@ -1,6 +1,6 @@
 # Grupa 7 — O03 — Otvorena pitanja za implementaciju
 
-**Datum:** 02.12.2026. | **Verzija:** 1.11
+**Datum:** 02.12.2026. | **Verzija:** 1.12
 
 Spisak pitanja na koja trenutna dokumentacija (`specification/*.md` posle `TR-SW.md` v2.2, `test_specification.md` v1.1, `architecture_design.md`, `dataflow_signal_path.md`) **ne daje odgovor**, a od kojih zavisi implementacija.
 
@@ -151,8 +151,8 @@ Legenda prioriteta: **P1** = blokira početak implementacije ili demo · **P2** 
 | :--- | :--- | :--- | :--- | :--- |
 | Q-93 | P1 | (OQ-11) Tačne verzije Chromium/Chrome-a i Shaka Player-a, kao i CMake-a i GCC-a? | Build, reproduktivnost | ✅ **Ubuntu 24.04**; GCC i CMake iz Ubuntu repozitorijuma (GCC 13, CMake 3.28). Verzija Shaka Player-a se fiksira pri postavljanju projekta. |
 | Q-94 | P1 | Koji računar se koristi na odbrani (hardver, GPU, podrška za VA-API dekodiranje)? | Performanse, lipsync | ⏳ Ubuntu 24.04; hardver još nije naveden. |
-| Q-95 | P1 | Podela modula po članovima tima (head-end/server, middleware, Web UI, testovi)? | Plan rada | ⏳ Tim deli kasnije. |
-| Q-96 | P1 | Struktura repozitorijuma za kod (npr. odvojeni folderi za server, middleware i Web UI) i Git tok (grane, gde se integriše)? | Repo | ⏳ Tim deli kasnije. |
+| Q-95 | P1 | Podela modula po članovima tima (head-end/server, middleware, Web UI, testovi)? | Plan rada | ✅ Definisano u `specification/workflow_and_team_division.md` (Sek. 3.2): Duško (arhitektura, UML, kod, ABR, zakazivanje), Siniša (rana specifikacija, TR-SW, izrada/revizija 21 dijagrama, `yt_dl.py`, testovi, finalna sinhronizacija), Nikola (repozitorijum, okruženje, pretpostavke, atomizacija dokumentacije, testiranje, workflow). |
+| Q-96 | P1 | Struktura repozitorijuma za kod (npr. odvojeni folderi za server, middleware i Web UI) i Git tok (grane, gde se integriše)? | Repo | ✅ Definisano u `README.md` i `specification/workflow_and_team_division.md` (Sek. 4): direktorijumi `headend/`, `middleware/`, `web/`, `config/`, `assets/`, `scripts/`, `tests/`, `specification/`, `AI_CONTEXT/`; rad po granama članova (`dusko_grana`, `dusko_ABR`, `sinisa_grana`, `nikola_grana`) sa integracijom u `main`. |
 | Q-97 | P3 | Da li ažuriramo zastareli `README.md` i popunjavamo prazan `specification/assumptions.md`? | Dokumentacija | ✅ Odluka dizajna (delegirano 30.11.2026): posle prve radne verzije. |
 | Q-98 | P2 | Gde i u kom obliku se čuvaju dokazi testova (screenshotovi, logovi, `ffprobe` izlaz)? | `test_specification.md` | ✅ Odluka dizajna (delegirano 30.11.2026): `tests/evidence/TC-xx/`. |
 
