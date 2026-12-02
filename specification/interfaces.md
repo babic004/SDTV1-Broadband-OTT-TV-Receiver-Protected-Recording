@@ -3,7 +3,7 @@
 **Dokument:** Ugovori interfejsa, formati, portovi i konfiguracija (*Interfaces & Configuration*)  
 **Oznaka projekta:** O03 | **Grupa:** G7 (Grupa 7)  
 **Članovi tima:** Obradović Duško (RA 40/2023), Stevanović Siniša (RA 58/2023), Babić Nikola (RA 94/2023)  
-**Datum:** 02.12.2026. | **Verzija:** 0.6
+**Datum:** 02.12.2026. | **Verzija:** 0.7
 
 ---
 
@@ -156,7 +156,7 @@ Format: `event: <IME>` + `data: <JSON>`.
 | :--- | :--- |
 | `ZAP_READY` | `{"request_id","channel_id","manifest":"http://127.0.0.1:8091/media/live/ch2/manifest.mpd","quality":{…}}` — `quality` kao kod `QUALITY_CHANGED` (početni kvalitet) |
 | `SIGNAL_LOST` | `{"channel_id","reason":"network"/"wrong_key"}` |
-| `SIGNAL_RESTORED` | `{"channel_id"}` — prvi segment uspešno dešifrovan i potpis prepoznat (Q-34) |
+| `SIGNAL_RESTORED` | `{"channel_id","manifest","quality":{…}}` — `quality` kao u `QUALITY_CHANGED` (potreban kada je kanal pokrenut tokom prekida, pa `ZAP_READY` nije poslat); prvi segment uspešno dešifrovan i potpis prepoznat (Q-34) |
 | `KEY_ERROR` | `{"recording_id","code":"ERR_KEY_MISSING"/"ERR_KEY_INVALID"}` |
 | `REC_STATUS` | `{"state":"recording"/"paused"/"stopped","recording_id","name"}` |
 | `REC_DISK_LOW` | `{"free_mb"}` |

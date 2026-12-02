@@ -48,6 +48,7 @@ class App {
     this.setNoSignal(false);
     this.live = null;
     this.state.user = null;
+    this.state.quality = null;
     this.router.setBase(new LoginScreen(this, message));
   }
 
@@ -85,6 +86,7 @@ class App {
     const requestId = this.model.nextRequestId();
     this.state.lastZapRequest = requestId;
     this.model.zap(channel.channel_id, requestId).catch((e) => toast(e.message, true));
+    this.state.quality = null;           // kvalitet prethodnog kanala ne važi; novi stiže u ZAP_READY
     if (this.live) this.live.onChannelChanged(channel);
   }
 
@@ -193,6 +195,10 @@ class App {
     });
     m.on('SIGNAL_RESTORED', (d) => {
       this.state.liveManifest = d.manifest || this.state.liveManifest;
+      if (d.quality) {                   // npr. kanal pokrenut tokom prekida: ZAP_READY nije ni stigao
+        this.state.quality = d.quality;
+        if (this.live) this.live.updateQuality();
+      }
       this.setNoSignal(false);
       if (!this.router.contains(PlaybackScreen)) this.player.load(this.state.liveManifest, undefined, this.liveHeight());   // uvek live (Q-108)
     });

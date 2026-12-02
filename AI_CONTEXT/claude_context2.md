@@ -225,3 +225,16 @@ Svi: 25 fps, H.264 Main `yuv420p`, GOP 50 (2 s), `-sc_threshold 0` → segmenti 
 
 * *Zakazana snimanja*: termin u toku označen `● snima se`; `ENTER` → `ExtendDialog` u režimu `manual` (naslov „Produži zakazano snimanje”, bez odbrojavanja, `ESC` = nazad, posle uspeha lista se osvežava); budući termini — `ENTER` i dalje otkazuje. Middleware nije menjan (`extend` je i ranije radio u bilo kom trenutku i ponovo naoružava upozorenje pred novi kraj).
 * **Provera:** izolovani E2E 10/10. **Specifikacija:** REQ-44, REQ-50, UC-05 A5, TC-55 korak 5, Q-133 (dopuna).
+
+## 13. Ispravke po pregledu kolege (02.12.2026., grana `dusko_ABR`)
+
+Kolega je kroz svoj AI pregledao kod i našao 5 tačnih problema; svi ispravljeni:
+1. Oznaka „Auto” u Banner-u se nije menjala kada ručni izbor ne menja nivo → `AbrController` pri promeni granice uvek vraća `Reason::Manual`, a `applyDecision` tada šalje `QUALITY_CHANGED` i bez prelaska.
+2. `SIGNAL_RESTORED` nije nosio `quality` (kanal pokrenut tokom prekida → UI bez kvaliteta) → dodat `quality`, UI ga preuzima.
+3. Prvi istek bez bajtova pre ikakvog merenja nije spuštao kvalitet → bez procene, „presporo” spušta jedan nivo.
+4. `zapTo`/`showLogin` nisu brisali `state.quality` → brišu.
+5. Head-end je ispisivao traceback pri prekinutom preuzimanju → `send_bytes` hvata `BrokenPipeError`/`ConnectionResetError`.
+
+6. (Primetio korisnik) Pri pokretanju demoa ~0,5 s „No Signal” pre prve slike: head-end je tek pokrenut, live ivica 0–1, pa je middleware tražio segment „ivica − 3” < 0 (404) i posle 5 s proglasio „No Signal” → `live_receiver.cpp`: broj segmenta nikad ispod 0 (start, povratak posle prekida i pogrešnog ključa). Pri startu: prva slika posle 0,52 s umesto 6,0 s, bez „No Signal” (3/3 pokretanja).
+
+**Provera:** `ctest` 26/26 (2 nova testa), ciljani E2E 5/5, ABR E2E 19/19, 0 traceback-a. **Specifikacija:** TR-SW-30, `interfaces.md` (`SIGNAL_RESTORED.quality`).

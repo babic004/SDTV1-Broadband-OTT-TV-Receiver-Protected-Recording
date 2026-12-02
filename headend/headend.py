@@ -386,14 +386,18 @@ class Handler(BaseHTTPRequestHandler):
         for k, v in (extra_headers or {}).items():
             self.send_header(k, v)
         self.end_headers()
-        if not shaped or STATE.link.get() <= 0:
-            self.wfile.write(data)
-            return
-        view = memoryview(data)
-        for off in range(0, len(view), LinkShaper.CHUNK):   # ograničena propusnost (POST /admin/bandwidth)
-            chunk = view[off:off + LinkShaper.CHUNK]
-            STATE.link.wait(len(chunk))
-            self.wfile.write(chunk)
+        try:
+            if not shaped or STATE.link.get() <= 0:
+                self.wfile.write(data)
+                return
+            view = memoryview(data)
+            for off in range(0, len(view), LinkShaper.CHUNK):   # ograničena propusnost (POST /admin/bandwidth)
+                chunk = view[off:off + LinkShaper.CHUNK]
+                STATE.link.wait(len(chunk))
+                self.wfile.write(chunk)
+        except (BrokenPipeError, ConnectionResetError):
+            # Prijemnik je prekinuo preuzimanje (npr. ABR odustaje od sporog segmenta) — očekivano, bez traceback-a.
+            self.close_connection = True
 
     def read_json(self):
         length = int(self.headers.get("Content-Length") or 0)
