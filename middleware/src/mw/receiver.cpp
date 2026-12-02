@@ -14,6 +14,21 @@ Receiver::Receiver(const Config& config, Setup& setup, OttClient& ott, ServiceCo
       reminder_(reminder), storage_(storage), events_(events) {
   reminder_.setCallbacks([this](const ScheduleItem& i) { return startScheduled(i); },
                          [this](const ScheduleItem& i) { stopScheduled(i); }, [this] { return currentUser(); });
+  applyQualitySetting(setup_.settings());
+}
+
+// Settings → Video → Kvalitet slike (REQ-40, Q-132): "auto" ili visina ("1080", "720", ...) = gornja granica ABR-a.
+void Receiver::applyQualitySetting(const json& settings) {
+  int height = 0;
+  if (settings.contains("video") && settings["video"].is_object()) {
+    std::string quality = settings["video"].value("quality", "auto");
+    try {
+      height = quality == "auto" ? 0 : std::stoi(quality);
+    } catch (...) {
+      height = 0;
+    }
+  }
+  live_.setQualityCap(height);
 }
 
 std::string Receiver::currentUser() const {
@@ -245,7 +260,9 @@ json Receiver::updateSettings(const json& changes) {
       return error;
     }
   }
-  return setup_.updateSettings(changes);
+  json result = setup_.updateSettings(changes);
+  if (changes.contains("video")) applyQualitySetting(result);
+  return result;
 }
 
 json Receiver::storageStats() const { return pvr_.storageStats(currentUser()); }

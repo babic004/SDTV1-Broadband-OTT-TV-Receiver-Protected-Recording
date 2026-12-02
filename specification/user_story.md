@@ -3,7 +3,7 @@
 **Dokument:** Korisničke priče (*User Stories*)  
 **Oznaka projekta:** O03 | **Grupa:** G7 (Grupa 7)  
 **Članovi tima:** Obradović Duško (RA 40/2023), Stevanović Siniša (RA 58/2023), Babić Nikola (RA 94/2023)  
-**Datum:** 01.12.2026. | **Verzija:** 2.5
+**Datum:** 02.12.2026. | **Verzija:** 2.6
 
 ---
 
@@ -85,7 +85,10 @@ Krajnji korisnik (pretplatnik / TV gledalac) koji koristi prijemnik povezan na e
 * **US-20 — Zakazano snimanje:**  
   Kao prijavljeni gledalac, želim da unapred zakažem snimanje željenog kanala u određenom terminu, dobijem obaveštenje pred početak i imam pregled zakazanih termina, kako ne bih propustio željenu emisiju.
 
-### 2.4 Proširenje ponude kanala
+### 2.4 Proširenja: ponuda kanala i kvalitet slike
 
 * **US-21 — Novi kanali bez ponovnog pokretanja:**
   Kao prijavljeni gledalac, želim da kanal koji operater doda na TV servis odmah vidim u listi kanala i mogu da ga gledam i snimam, bez ponovnog pokretanja prijemnika i bez prekida programa koji trenutno gledam, kako bih uvek imao aktuelnu ponudu kanala.
+
+* **US-22 — Gledanje bez prekida na slabijoj mreži:**
+  Kao gledalac, želim da se kvalitet slike sam smanji kada internet veza oslabi i da me prijemnik o tome kratko obavesti, a da se kvalitet vrati čim veza to dozvoli, kao i da po želji ograničim najviši kvalitet u podešavanjima, kako bih program gledao bez prekida i bez „No Signal” poruke.

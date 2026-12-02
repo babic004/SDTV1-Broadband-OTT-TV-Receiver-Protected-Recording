@@ -74,6 +74,10 @@ html, body {
 #toast { position: absolute; left: 50%; top: 110px; transform: translateX(-50%); background: var(--bg);
          padding: 14px 28px; border-radius: 12px; border: 1px solid var(--accent); max-width: 70%; text-align: center; }
 #toast.error { border-color: var(--danger); }
+#notice { position: absolute; left: 50%; bottom: 24px; transform: translateX(-50%); font-size: 0.85em; color: var(--muted);
+          background: rgba(15, 23, 42, 0.75); padding: 6px 16px; border-radius: 8px; pointer-events: none; }
+.banner .quality { margin-left: 12px; font-size: 0.75em; font-weight: 600; color: var(--muted); border: 1px solid #334155;
+                   border-radius: 6px; padding: 1px 8px; vertical-align: middle; }
 
 /* ---------- liste */
 .list { min-width: 520px; }

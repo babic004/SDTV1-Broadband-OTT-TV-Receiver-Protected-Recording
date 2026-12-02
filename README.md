@@ -27,7 +27,7 @@ Komande iz primera pokreću se iz korena projekta. Instalater može da se pozove
 
 Pri **prvom** pokretanju `run_demo.sh` sam:
 
-1. preuzima i transkodira 4 HLS izvora u DASH (`scripts/prepare_media.py`, nekoliko minuta, potreban internet);
+1. preuzima i transkodira 4 HLS izvora u DASH sa ABR lestvicom kvaliteta (`scripts/prepare_media.py`, nekoliko minuta, potreban internet; vidi [Adaptive streaming](#adaptive-streaming));
 2. pravi SIGNAL LOST segment;
 3. prevodi middleware u `build/`.
 
@@ -57,6 +57,7 @@ Opcije: `--window` (Chrome u prozoru umesto kiosk režima) i `--no-browser` (sam
 curl -X POST localhost:8080/admin/corrupt-key -d '{"enabled":true,"channel_id":"ch1"}'   # pogrešan ključ → No Signal
 curl -X POST localhost:8080/admin/corrupt-key -d '{"enabled":false,"channel_id":"ch1"}'  # vraćanje
 curl -X POST localhost:8080/admin/outage -d '{"enabled":true}'                            # prekid mreže
+curl -X POST localhost:8080/admin/bandwidth -d '{"kbps":1500}'                           # spor link (ABR); 0 = bez ograničenja
 scripts/demo_keys.sh missing <recording_id>    # nedostajući ključ snimka (i: corrupt, restore)
 ```
 
@@ -64,7 +65,7 @@ scripts/demo_keys.sh missing <recording_id>    # nedostajući ključ snimka (i: 
 
 ## Dodavanje YouTube kanala (`scripts/yt_dl.py`)
 
-Skripta `scripts/yt_dl.py` preuzima video (preko `yt-dlp` iz `requirements.txt`), enkodira ga u fiksni DASH profil svih kanala (`1920x1080`, `25 fps`, H.264 Main `yuv420p`, fiksni GOP od 2 s, `-sc_threshold 0`, AAC 48 kHz stereo, `-movflags +faststart`), pakuje segmente u `headend/media/<channel_id>/`, atomično registruje kanal u `headend/channels.json` i bezbedno osvežava pokrenuti head-end (`POST /admin/reload`) i middleware (`POST /api/channels/refresh`) bez prekida postojećih kanala:
+Skripta `scripts/yt_dl.py` preuzima video (preko `yt-dlp` iz `requirements.txt`), enkodira ga u MP4 profil vrha ABR lestvice (`1920x1080`, `25 fps`, H.264 Main `yuv420p`, fiksni GOP od 2 s, `-sc_threshold 0`, AAC 48 kHz stereo, `-movflags +faststart`), od njega pravi ABR lestvicu (1080p se kopira, niži kvaliteti se enkodiraju), pakuje segmente u `headend/media/<channel_id>/`, atomično registruje kanal u `headend/channels.json` i bezbedno osvežava pokrenuti head-end (`POST /admin/reload`) i middleware (`POST /api/channels/refresh`) bez prekida postojećih kanala:
 
 ```bash
 python3 scripts/yt_dl.py --url "https://www.youtube.com/watch?v=..." --name "Moj Kanal"
@@ -73,7 +74,30 @@ python3 scripts/yt_dl.py --url "..." --no-encrypted --json
 
 Podrazumevani media direktorijum i trajanje segmenta čitaju se iz `headend/headend_config.json` (moguće pregaziti sa `--output-dir` ili `O03_HEADEND_MEDIA_DIR`). Na `stdout` vraća strukturisan JSON sa putanjom, rezolucijom, trajanjem, nazivom i statusom reload-a.
 
-Svi kanali moraju imati isti profil (1920x1080, segmenti od 2 s): promena kanala tokom snimanja nastavlja isti snimak (TR-SW-13), a middleware računa sa segmentima od 2 s, pa `segment_seconds` u `headend_config.json` treba da ostane `2`. Nov kanal se dodaje samo lokalno — `headend/media/` nije u git-u, pa zajednički `headend/channels.json` sadrži samo CH1–CH4.
+Svi kanali koriste istu ABR lestvicu i segmente od 2 s: middleware računa sa segmentima od 2 s, pa `segment_seconds` u `headend_config.json` treba da ostane `2`. Nov kanal se dodaje samo lokalno — `headend/media/` nije u git-u, pa zajednički `headend/channels.json` sadrži samo CH1–CH4.
+
+## Adaptive streaming
+
+Svaki kanal ima više video kvaliteta (Q-130); lestvica je u `headend/headend_config.json` (`abr_ladder`):
+
+| Kvalitet | Rezolucija | Ciljni bitrate |
+| :--- | :--- | :--- |
+| `v1080` | 1920×1080 | 4500 kb/s |
+| `v720` | 1280×720 | 2500 kb/s |
+| `v540` | 960×540 | 1400 kb/s |
+| `v360` | 640×360 | 600 kb/s |
+
+Svi kvaliteti imaju isti fps, odnos stranica 16:9 i fiksni GOP od 2 s, pa su segmenti poravnati i prelazak između kvaliteta je moguć na svakoj granici segmenta. Audio je jedan za sve kvalitete, a ključ (`key_id`) zavisi samo od broja segmenta.
+
+Raspored na head-end-u (isti na disku i u URL-u): `/live/<ch>/init-<kvalitet>.mp4`, `/live/<ch>/<kvalitet>/<n>.m4s`, uz `init-audio.mp4` i `audio/<n>.m4s`. U MPD-u (`@bandwidth`) je stvarni vršni bitrate (najveći segment / 2 s). Kanali pripremljeni pre ABR-a i dalje rade kao kanal sa jednim kvalitetom `video`; za lestvicu ih treba ponovo pripremiti:
+
+```bash
+python3 scripts/prepare_media.py --force      # svi kanali iz channels.json (ili navesti ch1 ch2 ...)
+```
+
+`POST /admin/bandwidth {"kbps": N}` ograničava zajednički link head-end → prijemnik (svi medijski odgovori), za demonstraciju ABR-a.
+
+**Izbor kvaliteta radi middleware** (meri stvarno preuzimanje segmenata ka head-end-u; Shaka ima isključen sopstveni ABR i prati ga preko SSE `QUALITY_CHANGED`): kada mreža oslabi, kvalitet odmah pada (npr. 1080p → 360p za ~3,5 s, bez „No Signal”) i na dnu ekrana se na 3 s prikaže „Loša internet konekcija, kvalitet prikaza smanjen”; kada se mreža oporavi, kvalitet raste nivo po nivo. U `Settings → Video → Kvalitet slike` bira se `Auto` ili najviši dozvoljeni kvalitet (gornja granica). Info Banner prikazuje trenutni kvalitet, a snimak prati ono što se gleda (novi Period pri promeni kvaliteta). Demo: `curl -X POST localhost:8080/admin/bandwidth -d '{"kbps":1500}'`, pa `{"kbps":0}`.
 
 ## Testovi
 

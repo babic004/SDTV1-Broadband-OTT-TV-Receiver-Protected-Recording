@@ -13,7 +13,7 @@ stateDiagram-v2
   Paused --> Recording : SPACE (novi Period, novi unos u keys.json)
   Recording --> NoSignal_Recording : SIGNAL_LOST (mreža ili pogrešan ključ)
   NoSignal_Recording --> Recording : SIGNAL_RESTORED (novi Period, novi unos)
-  Recording --> Recording : promena kanala ili key_id (novi Period / novi unos)
+  Recording --> Recording : promena kanala, key_id ili kvaliteta slike (novi Period / novi unos)
   Recording --> Stopping : R / kraj termina / manje od 500 MB
   Paused --> Stopping : R
   NoSignal_Recording --> Stopping : R / manje od 500 MB

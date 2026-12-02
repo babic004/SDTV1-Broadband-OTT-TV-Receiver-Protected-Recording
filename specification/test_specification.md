@@ -3,7 +3,7 @@
 **Dokument:** Specifikacija i plan provere (*Test Specification & Verification Plan*)  
 **Oznaka projekta:** O03 | **Grupa:** G7 (Grupa 7)  
 **Članovi tima:** Obradović Duško (RA 40/2023), Stevanović Siniša (RA 58/2023), Babić Nikola (RA 94/2023)  
-**Datum:** 01.12.2026. | **Verzija:** 1.10
+**Datum:** 02.12.2026. | **Verzija:** 1.11
 
 ---
 
@@ -64,7 +64,7 @@ Ključ se menja na svakih $16\text{ s}$ (8 segmenata od 2 s; Q-22). Slučajevi k
 
 ---
 
-## 3. Detaljni test slučajevi (`TC-01`–`TC-51`)
+## 3. Detaljni test slučajevi (`TC-01`–`TC-54`)
 
 ### 3.1 Autentifikacija, sesija i Live TV prijem (`TC-01`–`TC-07`)
 
@@ -602,6 +602,37 @@ Ključ se menja na svakih $16\text{ s}$ (8 segmenata od 2 s; Q-22). Slučajevi k
 * **Očekivani rezultat:** (1) svi koraci testa prolaze; (2) alat vraća `headend_reloaded: true` i uspešan `refresh` prijemnika, a `ffprobe` nad novim kanalom pokazuje `1920x1080`, `25 fps`, `h264` i `aac` 48 kHz stereo; (3) lista ima 5 kanala, `CH1` se sve vreme gleda bez prekida, a zap na novi kanal prikazuje sliku; (4) snimanje se ne prekida pri prelasku, `.keys.json` ima unose za `CH1` i novi kanal, a reprodukcija radi i na delu sa novog kanala.
 * **Stvarni rezultat i dokaz:** *Očekivani dokazi:* izlaz `test_yt_dl.py`, JSON izlaz `yt_dl.py`, screenshot liste sa 5 kanala, `.keys.json` (samo u test okruženju). | **Status:** `nije izvršeno`
 
+### 3.9 Kvalitet slike — adaptive streaming (`TC-52`–`TC-54`)
+
+#### TC-52 — Automatski pad i oporavak kvaliteta na promenljivoj mreži
+* **Tip testa:** Sistemski + Prihvatanje | **Zahtevi:** `REQ-49`, `REQ-14`, `TR-SW-30`, `NFR-10`
+* **Preduslovi i ulaz:** Kanal pripremljen u ABR lestvici (`prepare_media.py --force` ili `yt_dl.py`), `Kvalitet slike = Auto`, mreža bez ograničenja.
+* **Koraci:**
+  1. Preći na kanal i pritisnuti `I`.
+  2. Ograničiti link: `curl -X POST localhost:8080/admin/bandwidth -d '{"kbps":1500}'`; posmatrati sliku 30 s.
+  3. Ukinuti ograničenje (`{"kbps":0}`) i posmatrati 60 s.
+* **Očekivani rezultat:** (1) slika 1920×1080, banner `1080p · Auto`; (2) u roku od $\le 5\text{ s}$ kvalitet pada direktno na `360p` (slika 640×360), na dnu ekrana se jednom pojavi **"Loša internet konekcija, kvalitet prikaza smanjen"** i nestane posle 3 s, slika ide bez „No Signal”; (3) kvalitet raste nivo po nivo (360p → 540p → 720p → 1080p, po jedan nivo na ≥ 3 segmenta), bez obaveštenja. Kanal bez ABR lestvice ostaje u jednom kvalitetu.
+* **Stvarni rezultat i dokaz:** *Očekivani dokazi:* log middleware-a (`kvalitet v1080 → v360 (network…)`), screenshot obaveštenja i bannera, `GET /api/status`. | **Status:** `nije izvršeno`
+
+#### TC-53 — Ručni izbor kvaliteta kao gornja granica (`Settings → Video → Kvalitet slike`)
+* **Tip testa:** Integracioni + Prihvatanje | **Zahtevi:** `REQ-40`, `REQ-49`, `TR-SW-03`, `TR-SW-30`
+* **Preduslovi i ulaz:** Kao `TC-52`, mreža bez ograničenja.
+* **Koraci:**
+  1. `S` → `Video` → `Kvalitet slike`: `←`/`→` do `720p`, zatim `ESC` dva puta; pritisnuti `I`.
+  2. Ograničiti link na 1500 kb/s, zatim ga ukinuti i sačekati 60 s.
+  3. Vratiti `Kvalitet slike` na `Auto`; restartovati prijemnik.
+* **Očekivani rezultat:** (1) stavka „Rezolucija prozora” više ne postoji; kvalitet odmah prelazi na 720p bez obaveštenja o mreži, banner prikazuje `720p` (bez „Auto”); (2) na sporoj mreži kvalitet pada i ispod 720p (uz obaveštenje), a posle oporavka raste **najviše do 720p**; (3) na `Auto` kvalitet raste do 1080p; izbor se pamti posle restarta.
+* **Stvarni rezultat i dokaz:** *Očekivani dokazi:* screenshot podešavanja i bannera, log `ručni izbor kvaliteta`, `settings.json`. | **Status:** `nije izvršeno`
+
+#### TC-54 — Snimanje dok se kvalitet menja
+* **Tip testa:** Sistemski | **Zahtevi:** `REQ-49`, `REQ-23`, `REQ-30`, `TR-SW-13`, `TR-SW-30`
+* **Preduslovi i ulaz:** Kao `TC-52`, gleda se ABR kanal u 1080p.
+* **Koraci:**
+  1. Pokrenuti snimanje (`R`), posle 8 s ograničiti link na 1500 kb/s, posle još 15 s ukinuti ograničenje, posle 12 s zaustaviti i sačuvati.
+  2. Otvoriti `recording.json` snimka; pustiti snimak i premotati u svaki deo.
+* **Očekivani rezultat:** snimanje se ne prekida; `recording.json` ima više Perioda sa različitim `height` (npr. 1080 → 360 → 540); reprodukcija radi u svakom delu u njegovoj rezoluciji.
+* **Stvarni rezultat i dokaz:** *Očekivani dokazi:* sadržaj `recording.json`, screenshot reprodukcije. | **Status:** `nije izvršeno`
+
 ---
 
 ## 4. Scenario za ponovljivu 5-minutnu demonstraciju uživo (HDMI + projektor)
@@ -628,4 +659,5 @@ Pred odbranu (03.12.2026.) izvršava se sledeći provereni redosled bez dodatnog
 | Performanse i asinhronost | `TC-48` | 1 | 0 | 0 | 1 | 0 |
 | Pogrešan ključ i snimanje neenkriptovanog kanala | `TC-49`–`TC-50` | 2 | 0 | 0 | 2 | 0 |
 | Dodavanje kanala tokom rada | `TC-51` | 1 | 0 | 0 | 1 | 0 |
-| **UKUPNO** | **`TC-01`–`TC-51`** | **51** | **0** | **0** | **51** | **0** |
+| Kvalitet slike (adaptive streaming) | `TC-52`–`TC-54` | 3 | 0 | 0 | 3 | 0 |
+| **UKUPNO** | **`TC-01`–`TC-54`** | **54** | **0** | **0** | **54** | **0** |

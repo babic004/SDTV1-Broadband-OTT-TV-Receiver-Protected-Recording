@@ -142,6 +142,14 @@ export class LiveScreen extends Screen {
     return true;
   }
 
+  // Kvalitet Live-a u Info Banner-u (npr. „720p”, uz „Auto” kada nije ručno izabran; REQ-14, REQ-49).
+  updateQuality() {
+    if (!this.qualityBadge) return;
+    const q = this.app.state.quality;
+    this.qualityBadge.textContent = q && q.label ? (q.auto ? `${q.label} · Auto` : q.label) : '';
+    this.qualityBadge.classList.toggle('hidden', !(q && q.label));
+  }
+
   hideBanner() {
     clearTimeout(this.bannerTimer);
     if (this.banner) this.banner.classList.add('hidden');
@@ -153,7 +161,11 @@ export class LiveScreen extends Screen {
     this.bannerManual = manual;
     this.banner.innerHTML = '';
     const info = el('div');
-    info.appendChild(el('div', 'channel', channel.name));
+    const title = el('div', 'channel', channel.name);
+    this.qualityBadge = el('span', 'quality');
+    title.appendChild(this.qualityBadge);
+    info.appendChild(title);
+    this.updateQuality();
     this.banner.append(el('div', 'number', String(channel.number)), info);
     this.banner.classList.remove('hidden');
     if (!manual) this.bannerTimer = setTimeout(() => this.hideBanner(), BANNER_MS);

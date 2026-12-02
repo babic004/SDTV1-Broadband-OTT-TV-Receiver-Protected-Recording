@@ -3,7 +3,7 @@
 **Dokument:** Slučajevi korišćenja (*Use Cases*)  
 **Oznaka projekta:** O03 | **Grupa:** G7 (Grupa 7)  
 **Članovi tima:** Obradović Duško (RA 40/2023), Stevanović Siniša (RA 58/2023), Babić Nikola (RA 94/2023)  
-**Datum:** 01.12.2026. | **Verzija:** 1.4
+**Datum:** 02.12.2026. | **Verzija:** 1.5
 
 ---
 
@@ -58,6 +58,14 @@
   * **A2 — Nedostupni EPG podaci:** Info banner prikazuje samo naziv kanala uz status da programske informacije nisu dostupne; EPG prikazuje *"Programska šema nije dostupna"*.
   * **A3 — Manje od 7 kanala u listi:** Prikazuju se svi kanali bez skrolovanja i centriranja.
 * **Postuslov:** Aktivan je izabrani kanal (sa njegovim važećim ključem) ili traženi programski prikaz.
+
+---
+
+### UC-02 — dopuna: kvalitet slike na promenljivoj mreži (proširenje, `US-22`, `REQ-49`)
+
+* **A-Q1 — Mreža oslabi tokom gledanja:** Prijemnik meri propusnost i u roku od nekoliko sekundi spušta kvalitet slike na onaj koji mreža može da iznese (bez „No Signal”), a na dnu ekrana se na 3 s pojavi obaveštenje *"Loša internet konekcija, kvalitet prikaza smanjen"*. Info Banner prikazuje trenutni kvalitet (npr. `360p · Auto`).
+* **A-Q2 — Mreža se oporavi:** Kvalitet raste postepeno, nivo po nivo, bez obaveštenja, najviše do ručno izabranog kvaliteta (`UC-08`).
+* **A-Q3 — Aktivno snimanje:** Snimanje se ne prekida; snima se kvalitet koji se gleda, a reprodukcija snimka prolazi kroz delove različitog kvaliteta.
 
 ---
 
@@ -161,7 +169,7 @@
 * **Preduslov:** Korisnik je prijavljen u aplikaciji.
 * **Osnovni tok:**
   1. Gledalac pritiskom na `S` otvara meni podešavanja sa **četiri kategorije**:
-     * **Video:** osvetljenje, kontrast, veličina OSD fonta, rezolucija prozora aplikacije (ne menja kvalitet OTT streama).
+     * **Video:** osvetljenje, kontrast, veličina OSD fonta, kvalitet slike (`Auto` ili ručno `1080p`/`720p`/`540p`/`360p` kao gornja granica; zamenjuje raniju rezoluciju prozora, Q-132).
      * **Audio:** profil (*Mono* / *Stereo*), jačina zvuka (%), fiksni izlaz (*Speaker*).
      * **Recordings:** *Počni snimanje*, *Zakaži snimanje*, *Zakazana snimanja*, *Prikaži listu snimljenih videa*, *Slobodna memorija* (MB + procena minuta snimanja), *Zauzeta memorija* (ukupno i po korisnicima), *Podrazumevana lokacija čuvanja* (isključivo interna lokacija na uređaju).
      * **Log Out:** zasebna kategorija za odjavu korisnika sa sistema.
