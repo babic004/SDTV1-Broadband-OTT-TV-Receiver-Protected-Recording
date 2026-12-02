@@ -3,7 +3,7 @@
 **Dokument:** Detaljni funkcionalni zahtevi (*Functional Requirements — FR / LLR*)  
 **Oznaka projekta:** O03 | **Grupa:** G7 (Grupa 7)  
 **Članovi tima:** Obradović Duško (RA 40/2023), Stevanović Siniša (RA 58/2023), Babić Nikola (RA 94/2023)  
-**Datum:** 02.12.2026. | **Verzija:** 2.10
+**Datum:** 02.12.2026. | **Verzija:** 2.11
 
 ---
 
@@ -76,7 +76,7 @@ Zahtevi su predstavljeni tabelarno sa sledećim kolonama:
 | **REQ-31** | Upozorenje i zaustavljanje snimanja zbog manjka prostora | Ako tokom snimanja oprezna procena preostalog vremena padne ispod praga ranog upozorenja iz NFR-13, sistem jednom po snimku upozorava korisnika dok se snimanje nastavlja; pri padu slobodnog prostora ispod minimalnog praga iz NFR-13 sistem zaustavlja snimanje, čuva do tada snimljeni sadržaj i obaveštava korisnika. | Štiti uređaj od popunjavanja i blagovremeno upozorava korisnika. | Obavezno | HLR-03, HLR-08 (US-08, UC-04) |
 | **REQ-32** | Pauziranje i nastavljanje snimanja | Tokom aktivnog snimanja SPACE pauzira upis i prikazuje indikator pauze; Live TV se nastavlja, a sadržaj emitovan tokom pauze ne ulazi u snimak. Ponovni SPACE nastavlja snimanje u isti snimak. | Omogućava izostavljanje neželjenih delova programa. | Obavezno | `HLR-03`, `HLR-07`, `HLR-10` (`US-09`, `UC-04`) |
 | **REQ-33** | Zaustavljanje ručnog snimanja | Pritiskom na R tokom aktivnog ili pauziranog snimanja sistem zaustavlja snimanje i otvara dijalog za čuvanje. | Omogućava uredno završavanje i čuvanje snimka. | Obavezno | `HLR-03`, `HLR-07`, `HLR-08` (`US-10`, `UC-04`) |
-| **REQ-34** | Izmena naziva i lokacije snimka | Dijalog za čuvanje omogućava izmenu naziva i izbor interne lokacije. ENTER čuva izabrane vrednosti; ESC čuva snimak sa podrazumevanim nazivom i lokacijom. | Omogućava organizovanje snimaka pri čuvanju. | Obavezno | HLR-03, HLR-07, HLR-08 (US-10, UC-04) |
+| **REQ-34** | Izmena naziva i lokacije snimka | Dijalog za čuvanje omogućava izmenu naziva i izbor interne lokacije. ENTER čuva izabrane vrednosti uz potvrdu „Snimak je sačuvan: <naziv>”; ESC čuva snimak sa podrazumevanim nazivom i lokacijom. | Omogućava organizovanje snimaka pri čuvanju. | Obavezno | HLR-03, HLR-07, HLR-08 (US-10, UC-04) |
 | **REQ-35** | Odustajanje od čuvanja snimka | U dijalogu za čuvanje snimka korisnik može da izabere `Odustani` uz potvrdu: `ENTER` trajno odbacuje snimak (zajedno sa metapodacima i ključevima), dok `ESC` vraća u dijalog bez brisanja. (`ESC` u samom dijalogu za čuvanje čuva snimak pod podrazumevanim nazivom prema `REQ-34`.) | Omogućava korisniku da bezbedno prekine čuvanje neželjenog snimka uz zaštitu od slučajnog gubitka. | Obavezno | `HLR-03`, `HLR-07`, `HLR-08` (`US-10`, `UC-04`) |
 | **REQ-36** | Ograničenje odredišta na interno skladište | Sistem odbija odredišta izvan internog skladišta pri snimanju, kopiranju, zakazivanju i podešavanju podrazumevane lokacije. Pravilo provere putanje definisano je u TR-SW-19. | Sprečava iznošenje snimljenog sadržaja na spoljne medijume. | Obavezno | `HLR-08`, `HLR-10` (`US-10`, `US-17`, `UC-04`, `UC-07`) |
 
