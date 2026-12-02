@@ -4,12 +4,14 @@ Priprema medija za head-end (jednokratno, offline) — Q-110, Q-113.
 
 Za svaki kanal iz headend/channels.json:
   1. pročita HLS izvor (master ili media playlistu) i izabere najbolju varijantu do 1080p,
-  2. FFmpeg-om transkoduje u zajednički profil:
-       1920x1080, 25 fps, H.264 Main, zatvoreni GOP 2 s, AAC-LC 48 kHz stereo, segmenti 2 s,
+  2. FFmpeg-om (jedan prolaz) transkoduje u ABR lestvicu (adaptive streaming, Q-130):
+       v1080 1920x1080 4500k, v720 1280x720 2500k, v540 960x540 1400k, v360 640x360 600k
+       (lestvica se menja ključem "abr_ladder" u headend/headend_config.json),
+       svi kvaliteti: 25 fps, H.264 Main, zatvoreni GOP 2 s (poravnati segmenti); AAC-LC 48 kHz stereo,
   3. upiše MPEG-DASH segmente sa ODVOJENIM video i audio trakama (AD-08):
-       headend/media/<channel_id>/init-video.mp4, init-audio.mp4,
-       headend/media/<channel_id>/video/00000.m4s ..., audio/00000.m4s ...,
-       headend/media/<channel_id>/info.json   (broj segmenata, timescale, kodeci)
+       headend/media/<channel_id>/init-<kvalitet>.mp4, <kvalitet>/00000.m4s ...   (za svaki kvalitet)
+       headend/media/<channel_id>/init-audio.mp4, audio/00000.m4s ...
+       headend/media/<channel_id>/info.json   (broj segmenata, timescale, kodeci, lista "representations")
      Iz svakog segmenta se uklanja 'sidx' kutija, pa head-end u live petlji menja samo 'tfdt'.
 
 Upotreba:
@@ -33,8 +35,10 @@ if str(SCRIPT_DIR) not in sys.path:
     sys.path.insert(0, str(SCRIPT_DIR))
 
 from media_utils import (
+    build_abr_dash_cmd,
     check_ffmpeg_tools,
     collect_dash_segments,
+    load_abr_ladder,
     load_headend_config,
     probe_media,
 )
@@ -46,7 +50,9 @@ MEDIA_ROOT = str(CFG["media_dir"])
 
 SEGMENT_SECONDS = CFG["segment_seconds"]
 MAX_SECONDS = 180          # najviše 3 min po kanalu (izvori su 1–3 min)
-TARGET_W, TARGET_H, FPS = 1920, 1080, 25
+FPS = 25
+LADDER = load_abr_ladder(CFG["config"])
+TARGET_W, TARGET_H = LADDER[0]["width"], LADDER[0]["height"]     # vrh lestvice
 
 
 # ---------------------------------------------------------------- HLS izvor
@@ -81,8 +87,12 @@ def probe(url):
 # ---------------------------------------------------------------- transkodiranje
 def transcode(channel, force):
     out_dir = Path(MEDIA_ROOT) / channel["channel_id"]
-    if (out_dir / "info.json").exists() and not force:
-        print(f"[{channel['channel_id']}] već pripremljeno — preskačem (--force za ponovo)")
+    info_path = out_dir / "info.json"
+    if info_path.exists() and not force:
+        with open(info_path, encoding="utf-8") as f:
+            reps = json.load(f).get("representations")
+        note = f"{len(reps)} kvaliteta" if reps else "jedan kvalitet, bez ABR — --force za ABR lestvicu"
+        print(f"[{channel['channel_id']}] već pripremljeno ({note}) — preskačem (--force za ponovo)")
         return
     print(f"[{channel['channel_id']}] izvor: {channel['source']}")
     variant = pick_variant(channel["source"])
@@ -94,21 +104,17 @@ def transcode(channel, force):
     tmp = Path(tempfile.mkdtemp(prefix="o03_prep_"))
     staging = Path(MEDIA_ROOT) / f".staging_{channel['channel_id']}_{os.getpid()}"
     try:
-        cmd = ["ffmpeg", "-hide_banner", "-loglevel", "error", "-y", "-i", variant]
+        inputs = ["-i", variant]
         if not has_audio:                                   # tišina, da svaki kanal ima istu strukturu
-            cmd += ["-f", "lavfi", "-i", "anullsrc=r=48000:cl=stereo"]
-        cmd += ["-t", str(seconds), "-map", "0:v:0", "-map", "0:a:0" if has_audio else "1:a:0",
-                "-vf", f"scale={TARGET_W}:{TARGET_H}:force_original_aspect_ratio=decrease,"
+            inputs += ["-f", "lavfi", "-i", "anullsrc=r=48000:cl=stereo"]
+        cmd = build_abr_dash_cmd(
+            inputs, "0:v:0", "0:a:0" if has_audio else "1:a:0", tmp, LADDER, FPS, SEGMENT_SECONDS,
+            duration=seconds,
+            pre_filter=f"scale={TARGET_W}:{TARGET_H}:force_original_aspect_ratio=decrease,"
                        f"pad={TARGET_W}:{TARGET_H}:(ow-iw)/2:(oh-ih)/2,fps={FPS},setsar=1",
-                "-c:v", "libx264", "-profile:v", "main", "-preset", "veryfast", "-pix_fmt", "yuv420p",
-                "-b:v", "4500k", "-maxrate", "5000k", "-bufsize", "9000k",
-                "-g", str(FPS * SEGMENT_SECONDS), "-keyint_min", str(FPS * SEGMENT_SECONDS), "-sc_threshold", "0",
-                "-c:a", "aac", "-b:a", "128k", "-ar", "48000", "-ac", "2",
-                "-f", "dash", "-seg_duration", str(SEGMENT_SECONDS), "-use_template", "1", "-use_timeline", "0",
-                "-init_seg_name", "init-$RepresentationID$.mp4",
-                "-media_seg_name", "$RepresentationID$-$Number%05d$.m4s",
-                "-adaptation_sets", "id=0,streams=v id=1,streams=a",
-                str(tmp / "manifest.mpd")]
+        )
+        print(f"[{channel['channel_id']}] ABR lestvica: " +
+              ", ".join(f"{r['id']} {r['width']}x{r['height']} {r['bitrate_k']}k" for r in LADDER))
         subprocess.run(cmd, check=True)
 
         info = collect_dash_segments(
@@ -116,8 +122,7 @@ def transcode(channel, force):
             staging,
             channel["channel_id"],
             SEGMENT_SECONDS,
-            TARGET_W,
-            TARGET_H,
+            LADDER,
             FPS,
             extra_info={"source": channel["source"], "variant": variant},
         )
@@ -125,7 +130,9 @@ def transcode(channel, force):
         if out_dir.exists():
             shutil.rmtree(out_dir)
         os.replace(staging, out_dir)
-        print(f"[{channel['channel_id']}] gotovo: {info['segments']} segmenata ({info['segments'] * SEGMENT_SECONDS} s) → {out_dir}")
+        reps = ", ".join(f"{r['id']}≈{r['avg_bandwidth'] // 1000}k" for r in info["representations"])
+        print(f"[{channel['channel_id']}] gotovo: {info['segments']} segmenata "
+              f"({info['segments'] * SEGMENT_SECONDS} s), kvaliteti: {reps} → {out_dir}")
     finally:
         shutil.rmtree(tmp, ignore_errors=True)
         shutil.rmtree(staging, ignore_errors=True)

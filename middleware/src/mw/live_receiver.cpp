@@ -1,10 +1,12 @@
 #include "mw/live_receiver.h"
 
+#include <algorithm>
 #include <chrono>
 #include <ctime>
 #include <iomanip>
 #include <regex>
 #include <sstream>
+#include <vector>
 
 #include "util/log.h"
 
@@ -37,12 +39,28 @@ struct LiveReceiver::Session {
   std::condition_variable segmentReady;
   LiveState state = LiveState::Starting;
   bool announcedReady = false;            // ZAP_READY je poslat
-  std::string manifest;                   // MPD sa head-end-a (relativne putanje segmenata)
+  std::string manifest;                   // MPD za Shaku: svi kvaliteti (relativne putanje segmenata)
+  std::vector<VideoRep> reps;             // video kvaliteti, od najvišeg bitrate-a ka najnižem
+  int64_t audioBandwidth = 128000;
+  int repIndex = -1;                      // kvalitet koji je izabrao ABR (cilj, javlja se UI-ju)
+  std::string playerRep;                  // kvalitet koji plejer trenutno traži (Shaka prati middleware)
+  Clock::time_point playerRepAt{};
   std::time_t availabilityStart = 0;
-  std::shared_ptr<const std::string> initVideo, initAudio;
-  std::string videoCodec, audioCodec;
+  std::map<std::string, std::shared_ptr<const std::string>> initVideo;   // init segment po kvalitetu
+  std::shared_ptr<const std::string> initAudio;
+  std::string audioCodec;
   std::optional<ChannelKey> currentKey, nextKey;
-  std::map<int64_t, std::pair<std::string, std::string>> cache;   // n → (video, audio) dešifrovani
+  struct Cached {
+    std::map<std::string, std::string> video;   // kvalitet → dešifrovan video segment
+    std::string audio;                          // audio je isti za sve kvalitete
+  };
+  std::map<int64_t, Cached> cache;        // n → dešifrovani segmenti
+
+  const VideoRep* findRep(const std::string& id) const {
+    for (const auto& r : reps)
+      if (r.id == id) return &r;
+    return nullptr;
+  }
   int64_t lastDeliveredToSink = -1;
   std::mutex fetchMutex;                  // jedno preuzimanje u isto vreme (nit + zahtevi plejera)
 };
@@ -64,6 +82,63 @@ std::string headendDir(const ChannelInfo& channel) {
 }
 
 constexpr size_t kCacheSegments = 40;
+
+// ---- MPD head-end-a: video kvaliteti (adaptive streaming, Q-130)
+std::string xmlAttr(const std::string& tag, const std::string& name) {
+  std::smatch m;
+  std::regex re("\\s" + name + "=\"([^\"]*)\"");
+  return std::regex_search(tag, m, re) ? m[1].str() : std::string();
+}
+
+int64_t toInt(const std::string& text, int64_t fallback) {
+  try {
+    return text.empty() ? fallback : std::stoll(text);
+  } catch (...) {
+    return fallback;
+  }
+}
+
+// Opseg AdaptationSet-a zadatog contentType-a: [begin, end).
+std::pair<size_t, size_t> adaptationSet(const std::string& mpd, const std::string& contentType) {
+  auto pos = mpd.find("contentType=\"" + contentType + "\"");
+  if (pos == std::string::npos) return {std::string::npos, std::string::npos};
+  auto begin = mpd.rfind("<AdaptationSet", pos);
+  auto end = mpd.find("</AdaptationSet>", pos);
+  if (begin == std::string::npos || end == std::string::npos) return {std::string::npos, std::string::npos};
+  return {begin, end};
+}
+
+// Video kvaliteti iz MPD-a, sortirani od najvišeg bitrate-a. Stari kanal = jedan kvalitet "video".
+std::vector<VideoRep> videoRepresentations(const std::string& mpd) {
+  std::vector<VideoRep> reps;
+  auto [begin, end] = adaptationSet(mpd, "video");
+  if (begin != std::string::npos) {
+    for (size_t pos = mpd.find("<Representation", begin); pos != std::string::npos && pos < end;
+         pos = mpd.find("<Representation", pos + 1)) {
+      size_t tagEnd = mpd.find('>', pos);
+      if (tagEnd == std::string::npos || tagEnd > end) break;
+      std::string tag = mpd.substr(pos, tagEnd - pos + 1);
+      VideoRep rep;
+      rep.id = xmlAttr(tag, "id");
+      rep.codecs = xmlAttr(tag, "codecs");
+      rep.width = int(toInt(xmlAttr(tag, "width"), 1920));
+      rep.height = int(toInt(xmlAttr(tag, "height"), 1080));
+      rep.bandwidth = toInt(xmlAttr(tag, "bandwidth"), 4500000);
+      if (!rep.id.empty()) reps.push_back(rep);
+    }
+  }
+  if (reps.empty()) reps.push_back({"video", 1920, 1080, 4500000, ""});
+  std::stable_sort(reps.begin(), reps.end(), [](const VideoRep& a, const VideoRep& b) { return a.bandwidth > b.bandwidth; });
+  return reps;
+}
+
+std::string audioAttr(const std::string& mpd, const std::string& name) {
+  auto [begin, end] = adaptationSet(mpd, "audio");
+  if (begin == std::string::npos) return {};
+  std::string set = mpd.substr(begin, end - begin);
+  auto pos = set.find("<Representation");
+  return pos == std::string::npos ? std::string() : xmlAttr(set.substr(pos, set.find('>', pos) - pos + 1), name);
+}
 
 }  // namespace
 
@@ -126,7 +201,7 @@ json LiveReceiver::status() const {
   if (!s) return {{"state", "idle"}, {"channel_id", nullptr}};
   std::lock_guard<std::mutex> lock(s->mutex);
   return {{"state", toString(s->state)}, {"channel_id", s->channel.channelId}, {"channel_name", s->channel.name},
-          {"manifest", localManifestUrl(s->channel.channelId)}, {"request_id", s->requestId}};
+          {"manifest", localManifestUrl(s->channel.channelId)}, {"request_id", s->requestId}, {"quality", qualityJson(*s)}};
 }
 
 std::string LiveReceiver::localManifestUrl(const std::string& channelId) const {
@@ -159,7 +234,13 @@ void LiveReceiver::setState(Session& s, LiveState newState, const std::string& r
   bool wasLost = old == LiveState::NoSignalNetwork || old == LiveState::NoSignalWrongKey;
   if (newState == LiveState::Playing) {
     if (firstReady && !wasLost) {
-      events_.publish("ZAP_READY", {{"request_id", s.requestId}, {"channel_id", ch}, {"manifest", localManifestUrl(ch)}});
+      json quality;
+      {
+        std::lock_guard<std::mutex> lock(s.mutex);
+        quality = qualityJson(s);
+      }
+      events_.publish("ZAP_READY", {{"request_id", s.requestId}, {"channel_id", ch}, {"manifest", localManifestUrl(ch)},
+                                    {"quality", quality}});
     } else {
       events_.publish("SIGNAL_RESTORED", {{"channel_id", ch}, {"manifest", localManifestUrl(ch)}});
       if (sink_) sink_->onSignalRestored();
@@ -183,24 +264,105 @@ bool LiveReceiver::prepareSession(Session& s) {
     LOG_ERROR("LIVE", "MPD nema availabilityStartTime");
     return false;
   }
-  static const std::regex codecsRe("codecs=\"([^\"]+)\"");
-  std::vector<std::string> codecs;
-  for (auto it = std::sregex_iterator(mpd.body.begin(), mpd.body.end(), codecsRe); it != std::sregex_iterator(); ++it)
-    codecs.push_back((*it)[1]);
+  // Kvaliteti kanala (adaptive streaming, Q-130/Q-132). Shaka dobija MPD sa svim kvalitetima, a koji se
+  // gleda bira middleware (AbrController) i javlja UI-ju (ZAP_READY / QUALITY_CHANGED).
+  auto reps = videoRepresentations(mpd.body);
+  int64_t audioBandwidth = toInt(audioAttr(mpd.body, "bandwidth"), 128000);
+  std::string audioCodec = audioAttr(mpd.body, "codecs");
+  auto start = abr_.choose(reps, -1, audioBandwidth, -1, config_.segmentSeconds);
+  const VideoRep& rep = reps[start.index];
 
   std::string dir = headendDir(s.channel);
-  auto initV = ott_.fetch(dir + "init-video.mp4");
+  auto initV = ott_.fetch(dir + "init-" + rep.id + ".mp4");
   auto initA = ott_.fetch(dir + "init-audio.mp4");
   if (!initV.ok() || !initA.ok()) return false;
+  LOG_INFO("LIVE", s.channel.channelId << ": " << reps.size() << " video kvaliteta, početni " << rep.id << " ("
+                                       << qualityLabel(rep.height) << ", procena "
+                                       << int64_t(abr_.estimateBps() / 1000) << " kb/s)");
 
   std::lock_guard<std::mutex> lock(s.mutex);
   s.manifest = mpd.body;
+  s.reps = std::move(reps);
+  s.audioBandwidth = audioBandwidth;
+  s.repIndex = int(start.index);
   s.availabilityStart = parseUtc(m[1]);
-  s.initVideo = std::make_shared<const std::string>(initV.body);
+  s.initVideo[s.reps[start.index].id] = std::make_shared<const std::string>(initV.body);
   s.initAudio = std::make_shared<const std::string>(initA.body);
-  s.videoCodec = codecs.size() > 0 ? codecs[0] : "avc1.4d4028";
-  s.audioCodec = codecs.size() > 1 ? codecs[1] : "mp4a.40.2";
+  s.audioCodec = audioCodec.empty() ? "mp4a.40.2" : audioCodec;
   return true;
+}
+
+// ---------------------------------------------------------------- kvalitet (adaptive streaming)
+void LiveReceiver::setQualityCap(int height) {
+  if (height != abr_.capHeight())
+    LOG_INFO("LIVE", "ručni izbor kvaliteta: " << (height > 0 ? qualityLabel(height) : std::string("Auto")));
+  abr_.setCapHeight(height);
+}
+
+// Poziva se sa zaključanim s.mutex.
+json LiveReceiver::qualityJson(const Session& s) const {
+  int cap = abr_.capHeight();
+  json q = {{"auto", cap == 0}, {"cap_height", cap}, {"estimate_kbps", int64_t(abr_.estimateBps() / 1000)},
+            {"levels", json::array()}};
+  for (const auto& r : s.reps) q["levels"].push_back(r.height);
+  if (s.repIndex >= 0 && size_t(s.repIndex) < s.reps.size()) {
+    const auto& r = s.reps[size_t(s.repIndex)];
+    q["rep_id"] = r.id;
+    q["width"] = r.width;
+    q["height"] = r.height;
+    q["label"] = qualityLabel(r.height);
+  }
+  return q;
+}
+
+void LiveReceiver::applyDecision(Session& s, const AbrController::Decision& d) {
+  if (d.reason == AbrController::Reason::None) return;
+  json payload;
+  std::string from, to;
+  bool announce;
+  {
+    std::lock_guard<std::mutex> lock(s.mutex);
+    if (int(d.index) == s.repIndex || d.index >= s.reps.size()) return;
+    from = s.repIndex >= 0 ? s.reps[size_t(s.repIndex)].id : "-";
+    s.repIndex = int(d.index);
+    to = s.reps[d.index].id;
+    payload = qualityJson(s);
+    announce = s.announcedReady;
+  }
+  payload["channel_id"] = s.channel.channelId;
+  payload["reason"] = AbrController::toString(d.reason);
+  LOG_INFO("LIVE", s.channel.channelId << ": kvalitet " << from << " → " << to << " ("
+                                       << AbrController::toString(d.reason) << ", procena "
+                                       << payload["estimate_kbps"].get<int64_t>() << " kb/s)");
+  if (announce && s.running) events_.publish("QUALITY_CHANGED", payload);
+}
+
+// Kvalitet koji radna nit preuzima: onaj koji plejer upravo traži (snima se ono što se gleda, Q-132), ali
+// najviše onaj koji je izabrao ABR — kad mreža oslabi, ne preuzima se viši kvalitet samo zato što plejer još
+// nije prešao. Ako plejer ne traži segmente (npr. gleda se snimak dok Live snima) — izbor ABR-a.
+std::string LiveReceiver::activeRep(Session& s) {
+  std::lock_guard<std::mutex> lock(s.mutex);
+  int target = std::max(0, s.repIndex);
+  if (!s.playerRep.empty() && Clock::now() - s.playerRepAt < std::chrono::seconds(6)) {
+    for (size_t i = 0; i < s.reps.size(); ++i)
+      if (s.reps[i].id == s.playerRep && int(i) >= target) return s.playerRep;
+  }
+  return s.reps[size_t(target)].id;
+}
+
+std::shared_ptr<const std::string> LiveReceiver::ensureInit(Session& s, const std::string& repId) {
+  {
+    std::lock_guard<std::mutex> lock(s.mutex);
+    if (!s.findRep(repId)) return nullptr;
+    auto it = s.initVideo.find(repId);
+    if (it != s.initVideo.end()) return it->second;
+  }
+  auto init = ott_.fetch(headendDir(s.channel) + "init-" + repId + ".mp4");
+  if (!init.ok()) return nullptr;
+  auto ptr = std::make_shared<const std::string>(init.body);
+  std::lock_guard<std::mutex> lock(s.mutex);
+  s.initVideo[repId] = ptr;
+  return ptr;
 }
 
 bool LiveReceiver::refreshKeys(Session& s) {
@@ -242,17 +404,47 @@ std::optional<ChannelKey> LiveReceiver::keyFor(Session& s, int32_t keyId) {
 }
 
 // ---------------------------------------------------------------- jedan segment
-LiveReceiver::FetchResult LiveReceiver::fetchSegment(Session& s, int64_t number) {
+LiveReceiver::FetchResult LiveReceiver::fetchSegment(Session& s, int64_t number, const std::string& repId,
+                                                     double* downloadSeconds) {
   std::lock_guard<std::mutex> fetchLock(s.fetchMutex);
+  bool haveAudio = false;
   {
     std::lock_guard<std::mutex> lock(s.mutex);
-    if (s.cache.count(number)) return FetchResult::Ok;
+    auto it = s.cache.find(number);
+    if (it != s.cache.end()) {
+      if (it->second.video.count(repId)) return FetchResult::Ok;
+      haveAudio = !it->second.audio.empty();   // isti segment u drugom kvalitetu: audio se ne preuzima ponovo
+    }
   }
+  auto initV = ensureInit(s, repId);
+  if (!initV) return FetchResult::Network;
   std::string dir = headendDir(s.channel);
-  auto video = ott_.fetch(dir + "video/" + std::to_string(number) + ".m4s");
-  if (!video.ok()) return FetchResult::Network;
-  auto audio = ott_.fetch(dir + "audio/" + std::to_string(number) + ".m4s");
-  if (!audio.ok()) return FetchResult::Network;
+  // Video segment koji nije u najnižem kvalitetu prekida se već posle 1,25 × trajanja segmenta: na naglo
+  // pogoršanoj mreži ABR odmah prelazi na niži kvalitet, umesto da 5 s čeka i proglasi „No Signal”.
+  int timeoutMs = 0;
+  {
+    std::lock_guard<std::mutex> lock(s.mutex);
+    if (!s.reps.empty() && s.reps.back().id != repId) timeoutMs = config_.segmentSeconds * 1250;
+  }
+  auto started = Clock::now();
+  auto video = ott_.fetch(dir + repId + "/" + std::to_string(number) + ".m4s", timeoutMs);
+  if (!video.ok()) {
+    // Prekinuto preuzimanje (istek) je i dalje merenje: koliko je bajtova stiglo za to vreme — ABR zato
+    // odmah skače na kvalitet koji mreža može da iznese, a ne pada stepenik po stepenik.
+    double elapsed = std::chrono::duration<double>(Clock::now() - started).count();
+    if (video.networkError() && !video.body.empty()) abr_.addSample(int64_t(video.body.size()), elapsed);
+    // Za ABR je „presporo” samo istek preuzimanja; HTTP greška (npr. 503 tokom prekida) nije pitanje propusnosti.
+    if (downloadSeconds) *downloadSeconds = video.networkError() ? elapsed : -1;
+    return FetchResult::Network;
+  }
+  HttpResponse audio;
+  if (!haveAudio) {
+    audio = ott_.fetch(dir + "audio/" + std::to_string(number) + ".m4s");
+    if (!audio.ok()) return FetchResult::Network;
+  }
+  double seconds = std::chrono::duration<double>(Clock::now() - started).count();
+  abr_.addSample(int64_t(video.body.size() + audio.body.size()), seconds);   // merenje propusnosti (ABR)
+  if (downloadSeconds) *downloadSeconds = seconds;
 
   LiveSegment segment;
   segment.channelId = s.channel.channelId;
@@ -276,7 +468,7 @@ LiveReceiver::FetchResult LiveReceiver::fetchSegment(Session& s, int64_t number)
     auto key = keyFor(s, keyId);
     if (!key) return FetchResult::KeyUnavailable;
     auto plainV = crypto_.decryptLive(segment.encryptedVideo, *key);
-    auto plainA = crypto_.decryptLive(segment.encryptedAudio, *key);
+    std::optional<std::string> plainA = haveAudio ? std::optional<std::string>("") : crypto_.decryptLive(segment.encryptedAudio, *key);
     if (!plainV || !plainA) {
       LOG_WARN("LIVE", s.channel.channelId << ": segment " << number << " — provera moof/mdat ne prolazi (pogrešan ključ "
                                            << keyId << ")");
@@ -290,13 +482,22 @@ LiveReceiver::FetchResult LiveReceiver::fetchSegment(Session& s, int64_t number)
   bool deliver = false;
   {
     std::lock_guard<std::mutex> lock(s.mutex);
-    s.cache[number] = {segment.plainVideo, segment.plainAudio};
+    auto& entry = s.cache[number];
+    entry.video[repId] = segment.plainVideo;
+    if (!haveAudio) entry.audio = segment.plainAudio;
     while (s.cache.size() > kCacheSegments) s.cache.erase(s.cache.begin());
-    segment.initVideo = s.initVideo;
+    const VideoRep* rep = s.findRep(repId);
+    segment.initVideo = initV;
     segment.initAudio = s.initAudio;
-    segment.videoCodec = s.videoCodec;
+    segment.videoCodec = rep && !rep->codecs.empty() ? rep->codecs : "avc1.4d4028";
     segment.audioCodec = s.audioCodec;
-    if (number > s.lastDeliveredToSink) {
+    segment.videoRepId = repId;
+    if (rep) {
+      segment.videoWidth = rep->width;
+      segment.videoHeight = rep->height;
+      segment.videoBandwidth = rep->bandwidth;
+    }
+    if (!haveAudio && number > s.lastDeliveredToSink) {
       s.lastDeliveredToSink = number;
       deliver = true;
     }
@@ -323,6 +524,7 @@ void LiveReceiver::run(std::shared_ptr<Session> session) {
   std::atomic<int64_t>& next = s.nextNumber;            // vidljivo i mediaSegment()-u
   next = liveEdge(s) - config_.liveDelaySegments;
   auto lastGood = Clock::now();
+  double lastDownload = -1;                             // trajanje poslednjeg preuzimanja (ABR)
 
   while (s.running) {
     int64_t edge = liveEdge(s);
@@ -332,8 +534,22 @@ void LiveReceiver::run(std::shared_ptr<Session> session) {
     }
     if (next < edge - 10) next = edge - config_.liveDelaySegments;   // previše smo zaostali
 
-    switch (fetchSegment(s, next)) {
+    // Adaptive streaming: izbor kvaliteta pre svakog segmenta (TR-SW-30).
+    std::vector<VideoRep> reps;
+    int current;
+    int64_t audioBandwidth;
+    {
+      std::lock_guard<std::mutex> lock(s.mutex);
+      reps = s.reps;
+      current = s.repIndex;
+      audioBandwidth = s.audioBandwidth;
+    }
+    applyDecision(s, abr_.choose(reps, current, audioBandwidth, lastDownload, config_.segmentSeconds));
+    double downloaded = -1;
+
+    switch (fetchSegment(s, next, activeRep(s), &downloaded)) {
       case FetchResult::Ok:
+        lastDownload = downloaded;
         lastGood = Clock::now();
         setState(s, LiveState::Playing);
         ++next;
@@ -349,6 +565,9 @@ void LiveReceiver::run(std::shared_ptr<Session> session) {
 
       case FetchResult::Network:
       case FetchResult::KeyUnavailable:
+        // Segment nije stigao (npr. istek zahteva na sporoj mreži): za ABR se računa kao presporo preuzimanje,
+        // pa se kvalitet spušta, a ne ostaje na onom koji mreža ne može da iznese.
+        lastDownload = downloaded;
         if (Clock::now() - lastGood > std::chrono::milliseconds(config_.signalLostAfterMs))
           setState(s, LiveState::NoSignalNetwork, "nema validnog segmenta > 5 s");
         sleepFor(config_.signalRetryMs);                  // Q-33: ponovni pokušaj na 0,5 s
@@ -379,35 +598,58 @@ std::optional<std::string> LiveReceiver::manifest(const std::string& channelId) 
 std::optional<std::string> LiveReceiver::initSegment(const std::string& channelId, const std::string& track) {
   auto s = current();
   if (!s || s->channel.channelId != channelId) return std::nullopt;
-  std::lock_guard<std::mutex> lock(s->mutex);
-  auto ptr = track == "video" ? s->initVideo : s->initAudio;
-  if (!ptr) return std::nullopt;
-  return *ptr;
+  if (track == "audio") {
+    std::lock_guard<std::mutex> lock(s->mutex);
+    if (!s->initAudio) return std::nullopt;
+    return *s->initAudio;
+  }
+  auto init = ensureInit(*s, track);                     // track = id kvaliteta iz MPD-a
+  if (!init) return std::nullopt;
+  return *init;
 }
 
 std::optional<std::string> LiveReceiver::mediaSegment(const std::string& channelId, const std::string& track,
                                                       int64_t number) {
   auto s = current();
   if (!s || s->channel.channelId != channelId) return std::nullopt;
+  bool audio = track == "audio";
+  std::string threadRep = activeRep(*s);                 // kvalitet koji radna nit preuzima
+  bool aboveTarget = false;                              // plejer traži viši kvalitet od onog koji je izabrao ABR
+  if (!audio) {
+    std::lock_guard<std::mutex> lock(s->mutex);
+    if (!s->findRep(track)) return std::nullopt;
+    s->playerRep = track;                                // plejer je prešao na ovaj kvalitet
+    s->playerRepAt = Clock::now();
+    for (size_t i = 0; i < s->reps.size(); ++i)
+      if (s->reps[i].id == track) aboveTarget = int(i) < s->repIndex;
+  }
   auto lookup = [&]() -> std::optional<std::string> {
     auto it = s->cache.find(number);
     if (it == s->cache.end()) return std::nullopt;
-    return track == "video" ? it->second.first : it->second.second;
+    if (audio) return it->second.audio.empty() ? std::nullopt : std::optional<std::string>(it->second.audio);
+    auto v = it->second.video.find(track);
+    if (v == it->second.video.end()) return std::nullopt;
+    return v->second;
   };
   {
     // Ako nit tek treba da preuzme ovaj segment (on je ispred nje ili ga upravo preuzima), sačekaj ga kratko.
     // Segment iza niti (npr. Shaka posle zapa traži jedan raniji) nit nikad neće doneti — ne čekamo 1,5 s
     // uzalud, nego ga odmah preuzimamo na zahtev (ispod).
     std::unique_lock<std::mutex> lock(s->mutex);
-    if (number >= s->nextNumber)
-      s->segmentReady.wait_for(lock, std::chrono::milliseconds(1500),
-                               [&] { return s->cache.count(number) || !s->running; });
+    if (!aboveTarget && number >= s->nextNumber)
+      s->segmentReady.wait_for(lock, std::chrono::milliseconds(1500), [&] { return lookup().has_value() || !s->running; });
     if (auto found = lookup()) return found;
     if (s->state != LiveState::Playing) return std::nullopt;      // "No Signal": plejer dobija 404
+    // Mreža je oslabila, a plejer još traži viši kvalitet: ne preuzima se na sporoj mreži (to bi zaustavilo i
+    // Live i snimanje) — plejer dobija 404 i ponavlja zahtev, a do tada prelazi na kvalitet iz QUALITY_CHANGED.
+    if (aboveTarget) return std::nullopt;
+    // Segment ispred niti, u kvalitetu koji nit preuzima: donosi ga nit. Dodatno preuzimanje na zahtev bi na
+    // sporoj mreži duplo opteretilo link i blokiralo nit (fetchMutex) — plejer ponavlja zahtev.
+    if (number >= s->nextNumber && (audio || track == threadRep)) return std::nullopt;
   }
-  // Plejer traži segment koji nit nije preuzela (npr. stariji) — preuzmi ga na zahtev.
+  // Plejer traži segment koji nit nije preuzela (stariji, ili u drugom kvalitetu) — preuzmi ga na zahtev.
   if (number > liveEdge(*s) || number < liveEdge(*s) - 25) return std::nullopt;
-  if (fetchSegment(*s, number) != FetchResult::Ok) return std::nullopt;
+  if (fetchSegment(*s, number, audio ? activeRep(*s) : track) != FetchResult::Ok) return std::nullopt;
   std::lock_guard<std::mutex> lock(s->mutex);
   return lookup();
 }

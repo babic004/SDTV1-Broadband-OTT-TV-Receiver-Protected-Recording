@@ -18,6 +18,18 @@ export function toast(message, isError = false, ms = 2000) {
   toastTimer = setTimeout(() => node.classList.add('hidden'), ms);
 }
 
+let noticeTimer = null;
+// Diskretno obaveštenje pri dnu ekrana (npr. pad kvaliteta zbog mreže, REQ-49): ne prekida gledanje ni rad sa tasterima.
+export function notice(message, ms = 3000) {
+  const node = document.getElementById('notice');
+  if (!node) return;
+  if (!node.classList.contains('hidden') && node.textContent === message) return;   // ista poruka je već tu: ne produžava se
+  node.textContent = message;
+  node.classList.remove('hidden');
+  clearTimeout(noticeTimer);
+  noticeTimer = setTimeout(() => node.classList.add('hidden'), ms);
+}
+
 export function hhmm(iso) {
   if (!iso) return '';
   const d = new Date(iso);

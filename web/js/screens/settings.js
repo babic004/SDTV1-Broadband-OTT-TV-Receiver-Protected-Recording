@@ -28,12 +28,13 @@ export class SettingsScreen extends Screen {
         { label: 'Osvetljenje', value: `${v.brightness}%`, adjust: (d) => this.setVideo('brightness', clamp(v.brightness + 10 * d, 50, 150)) },
         { label: 'Kontrast', value: `${v.contrast}%`, adjust: (d) => this.setVideo('contrast', clamp(v.contrast + 10 * d, 50, 150)) },
         { label: 'Veličina fonta', value: v.font_size, adjust: (d) => this.setVideo('font_size', cycle(['mali', 'srednji', 'veliki'], v.font_size, d)) },
-        { label: 'Rezolucija prozora', value: v.resolution, adjust: (d) => this.setVideo('resolution', cycle(['1920x1080', '1280x720'], v.resolution, d)) },
+        // Kvalitet slike (Q-132): Auto ili ručni izbor koji je gornja granica — na slabijoj mreži kvalitet i dalje pada.
+        { label: 'Kvalitet slike', value: qualityName(v.quality), adjust: (d) => this.setVideo('quality', cycle(QUALITIES, v.quality || 'auto', d)) },
       ];
       case 'Audio': return [
         { label: 'Audio profil', value: (s.audio || {}).profile === 'mono' ? 'Mono' : 'Stereo',
           adjust: () => this.app.saveSettings({ audio: { profile: (s.audio || {}).profile === 'mono' ? 'stereo' : 'mono' } }).then(() => this.draw()) },
-        { label: 'Jačina zvuka', value: `${s.volume}%`, adjust: (d) => this.app.saveSettings({ volume: clamp(s.volume + 5 * d, 0, 100), muted: false }).then(() => this.draw()) },
+        { label: 'Jačina zvuka', value: `${s.volume}%${s.muted ? ' · Mute' : ''}`, adjust: (d) => this.app.saveSettings({ volume: clamp(s.volume + 5 * d, 0, 100), muted: false }).then(() => this.draw()) },
         { label: 'Izlaz zvuka', value: 'Speaker' },
       ];
       case 'Recordings': {
@@ -77,6 +78,11 @@ export class SettingsScreen extends Screen {
 
   onKey(key) {
     const items = this.items();
+    if (key === 'm') {                       // Mute radi i dok su Podešavanja otvorena
+      this.app.toggleMute().then(() => this.draw());
+      this.draw();
+      return true;
+    }
     if (this.item < 0) {
       if (key === 'up' || key === 'down') { this.cat = (this.cat + (key === 'down' ? 1 : -1) + 4) % 4; this.draw(); return true; }
       if (key === 'enter' || key === 'right') { this.item = 0; this.draw(); return true; }
@@ -192,5 +198,7 @@ class ScheduledList extends Screen {
   }
 }
 
+const QUALITIES = ['auto', '1080', '720', '540', '360'];
+function qualityName(q) { return !q || q === 'auto' ? 'Auto' : `${q}p`; }
 function clamp(v, lo, hi) { return Math.max(lo, Math.min(hi, v)); }
 function cycle(list, current, d) { const i = list.indexOf(current); return list[(i + d + list.length) % list.length]; }

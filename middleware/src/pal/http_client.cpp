@@ -31,8 +31,8 @@ size_t onHeader(char* data, size_t size, size_t count, void* user) {
 
 void HttpClient::globalInit() { curl_global_init(CURL_GLOBAL_DEFAULT); }
 
-HttpResponse HttpClient::get(const std::string& url, const std::string& bearerToken) const {
-  return perform(url, nullptr, bearerToken);
+HttpResponse HttpClient::get(const std::string& url, const std::string& bearerToken, int timeoutMs) const {
+  return perform(url, nullptr, bearerToken, timeoutMs);
 }
 
 HttpResponse HttpClient::postJson(const std::string& url, const std::string& jsonBody,
@@ -41,7 +41,8 @@ HttpResponse HttpClient::postJson(const std::string& url, const std::string& jso
 }
 
 HttpResponse HttpClient::perform(const std::string& url, const std::string* postBody,
-                                 const std::string& bearerToken) const {
+                                 const std::string& bearerToken, int timeoutMs) const {
+  long timeout = long(timeoutMs > 0 ? timeoutMs : timeoutMs_);
   HttpResponse response;
   CURL* curl = curl_easy_init();
   if (!curl) {
@@ -53,8 +54,8 @@ HttpResponse HttpClient::perform(const std::string& url, const std::string* post
   if (postBody) headers = curl_slist_append(headers, "Content-Type: application/json");
 
   curl_easy_setopt(curl, CURLOPT_URL, url.c_str());
-  curl_easy_setopt(curl, CURLOPT_TIMEOUT_MS, long(timeoutMs_));
-  curl_easy_setopt(curl, CURLOPT_CONNECTTIMEOUT_MS, long(timeoutMs_));
+  curl_easy_setopt(curl, CURLOPT_TIMEOUT_MS, timeout);
+  curl_easy_setopt(curl, CURLOPT_CONNECTTIMEOUT_MS, timeout);
   curl_easy_setopt(curl, CURLOPT_NOSIGNAL, 1L);          // bezbedno u više niti
   curl_easy_setopt(curl, CURLOPT_WRITEFUNCTION, onBody);
   curl_easy_setopt(curl, CURLOPT_WRITEDATA, &response.body);

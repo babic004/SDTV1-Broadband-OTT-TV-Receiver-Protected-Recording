@@ -5,7 +5,11 @@ pakuje MPEG-DASH segmente i automatski registruje i osvežava kanal u head-end-u
 
 Primeri upotrebe:
   python3 scripts/yt_dl.py --url "https://www.youtube.com/watch?v=..." --name "Novi Kanal"
-  python3 scripts/yt_dl.py --url "..." --res 720 --no-encrypted --json
+  python3 scripts/yt_dl.py --url "..." --no-encrypted --json
+
+Svi kanali se prave u istoj ABR lestvici (adaptive streaming, Q-130): najviši kvalitet je MP4 profil
+1920x1080 (kopira se bez ponovnog enkodiranja), a niži kvaliteti (v720, v540, v360) se enkodiraju iz njega.
+Lestvica se menja ključem "abr_ladder" u headend/headend_config.json (isto kao prepare_media.py).
 """
 import argparse
 import fcntl
@@ -50,12 +54,16 @@ from media_utils import (
     atomic_copy_file,
     atomic_write_json,
     check_ffmpeg_tools,
+    build_abr_dash_cmd,
     collect_dash_segments,
+    load_abr_ladder,
     load_headend_config,
     probe_media,
 )
 
 FPS = 25
+LADDER = load_abr_ladder(load_headend_config(REPO_ROOT)["config"])
+TARGET_W, TARGET_H = LADDER[0]["width"], LADDER[0]["height"]   # vrh ABR lestvice = profil MP4 fajla
 CHANNEL_ID_RE = re.compile(r"^[A-Za-z0-9_-]+$")
 SERBIAN_MAP = str.maketrans({
     "č": "c", "ć": "c", "ž": "z", "š": "s", "đ": "dj",
@@ -278,6 +286,7 @@ def transcode_dash_mp4(
 ) -> None:
     """Enkodira video u DASH-kompatibilan H.264/AAC MP4 (fiksni GOP, yuv420p, faststart)."""
     gop = FPS * segment_seconds
+    top_k = LADDER[0]["bitrate_k"]
     cmd = ["ffmpeg", "-hide_banner", "-loglevel", "error", "-y", "-i", str(src_file)]
     if not probe["has_audio"]:
         cmd += ["-f", "lavfi", "-i", "anullsrc=r=48000:cl=stereo"]
@@ -288,7 +297,8 @@ def transcode_dash_mp4(
         "-vf", f"scale={width}:{height}:force_original_aspect_ratio=decrease,"
                f"pad={width}:{height}:(ow-iw)/2:(oh-ih)/2,fps={FPS},setsar=1",
         "-c:v", "libx264", "-profile:v", "main", "-preset", "fast",
-        "-crf", "20", "-maxrate", "4500k", "-bufsize", "9000k",
+        # Isti režim kao ostatak ABR lestvice (ciljni bitrate), da bi najviši kvalitet uvek imao najveći bitrate.
+        "-b:v", f"{top_k}k", "-maxrate", f"{int(top_k * 1.1)}k", "-bufsize", f"{top_k * 2}k",
         "-pix_fmt", "yuv420p",
         "-g", str(gop), "-keyint_min", str(gop), "-sc_threshold", "0",
         "-c:a", "aac", "-b:a", "128k", "-ar", "48000", "-ac", "2",
@@ -302,21 +312,15 @@ def transcode_dash_mp4(
 
 
 def segment_mp4_to_dash(mp4_file: Path, dash_dir: Path, segment_seconds: int) -> None:
-    """Pakuje DASH-kompatibilan MP4 u inicijalne i medijske fMP4 segmente bez ponovnog enkodiranja."""
+    """
+    Pakuje DASH-kompatibilan MP4 u ABR lestvicu fMP4 segmenata: najviši kvalitet se kopira bez ponovnog
+    enkodiranja, niži kvaliteti se enkodiraju iz njega (isti fiksni GOP → poravnati segmenti).
+    """
     dash_dir.mkdir(parents=True, exist_ok=True)
-    cmd = [
-        "ffmpeg", "-hide_banner", "-loglevel", "error", "-y",
-        "-i", str(mp4_file),
-        "-c:v", "copy", "-c:a", "copy",
-        "-f", "dash",
-        "-seg_duration", str(segment_seconds),
-        "-use_template", "1",
-        "-use_timeline", "0",
-        "-init_seg_name", "init-$RepresentationID$.mp4",
-        "-media_seg_name", "$RepresentationID$-$Number%05d$.m4s",
-        "-adaptation_sets", "id=0,streams=v id=1,streams=a",
-        str(dash_dir / "manifest.mpd"),
-    ]
+    cmd = build_abr_dash_cmd(
+        ["-i", str(mp4_file)], "0:v:0", "0:a:0", dash_dir, LADDER, FPS, segment_seconds,
+        copy_top=True, preset="fast",
+    )
     proc = subprocess.run(cmd, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True)
     if proc.returncode != 0:
         detail = proc.stderr.strip() or f"ffmpeg exit {proc.returncode}"
@@ -327,9 +331,7 @@ def validate_staging_dir(staging_dir: Path, mp4_name: str) -> dict:
     """Proverava integritet pripremljenog kanala pre atomičnog premeštanja."""
     info_path = staging_dir / "info.json"
     mp4_path = staging_dir / mp4_name
-    init_v = staging_dir / "init-video.mp4"
-    init_a = staging_dir / "init-audio.mp4"
-    for p in (info_path, mp4_path, init_v, init_a):
+    for p in (info_path, mp4_path):
         if not p.exists() or p.stat().st_size == 0:
             raise YtDlError(f"Nedostaje ili je prazan obavezni fajl: {p.name}", exit_code=1, code="STAGING_INVALID")
 
@@ -337,9 +339,14 @@ def validate_staging_dir(staging_dir: Path, mp4_name: str) -> dict:
     segments = int(info.get("segments", 0))
     if segments <= 0:
         raise YtDlError("Kanal nema nijedan validan DASH segment.", exit_code=1, code="NO_SEGMENTS")
+    tracks = [r["id"] for r in info.get("representations", [])] + ["audio"]
+    for track in tracks:
+        init = staging_dir / f"init-{track}.mp4"
+        if not init.exists() or init.stat().st_size == 0:
+            raise YtDlError(f"Nedostaje ili je prazan obavezni fajl: {init.name}", exit_code=1, code="STAGING_INVALID")
 
     for idx in (0, segments - 1):
-        for track in ("video", "audio"):
+        for track in tracks:
             seg = staging_dir / track / f"{idx:05d}.m4s"
             if not seg.exists() or seg.stat().st_size == 0:
                 raise YtDlError(f"Nedostaje segment {track}/{idx:05d}.m4s", exit_code=1, code="MISSING_SEGMENT")
@@ -478,8 +485,6 @@ def parse_args(argv: list[str]) -> argparse.Namespace:
     parser.add_argument("--name", help="Naziv kanala u head-end-u (podrazumevano iz naslova videa)")
     parser.add_argument("--channel-id", help="Eksplicitni ID kanala (npr. ch5; dozvoljeno [A-Za-z0-9_-])")
     parser.add_argument("--number", type=int, help="Broj kanala za izbor na daljinskom (>= 1)")
-    parser.add_argument("--res", type=int, choices=[720, 1080], default=None,
-                        help="Ciljna rezolucija (720 ili 1080, podrazumevano 1080)")
     parser.add_argument("--output-dir", help="Ciljni media direktorijum (podrazumevano iz headend_config.json / env)")
     parser.add_argument("--channels-file", help="Putanja do headend/channels.json")
     parser.add_argument("--headend-url", help="URL head-end servera (podrazumevano iz konfiguracije)")
@@ -515,16 +520,10 @@ def run(argv: list[str]) -> dict:
                 entered_name = input("Naziv kanala [iz naslova videa]: ").strip()
                 if entered_name:
                     args.name = entered_name
-            if args.res is None:
-                res_raw = input("Ciljna rezolucija (720 ili 1080) [1080]: ").strip() or "1080"
-                if res_raw not in {"720", "1080"}:
-                    raise YtDlError("Podržane rezolucije su 720 ili 1080.", exit_code=2, code="INVALID_RES")
-                args.res = int(res_raw)
         else:
             raise YtDlError("Nedostaje obavezni argument --url.", exit_code=2, code="MISSING_URL")
 
-    res = int(args.res or 1080)
-    target_w, target_h = (1280, 720) if res == 720 else (1920, 1080)
+    target_w, target_h = TARGET_W, TARGET_H
 
     try:
         import yt_dlp  # noqa: PLC0415
@@ -567,8 +566,8 @@ def run(argv: list[str]) -> dict:
     tmp_dir = Path(tempfile.mkdtemp(prefix="o03_yt_"))
     staging_dir: Path | None = None
     try:
-        log(f"Preuzimam video ({res}p max) u privremeni folder...", quiet=quiet)
-        raw_file, yt_info = download_source(yt_dlp, url, res, tmp_dir, quiet=quiet)
+        log(f"Preuzimam video ({target_h}p max) u privremeni folder...", quiet=quiet)
+        raw_file, yt_info = download_source(yt_dlp, url, target_h, tmp_dir, quiet=quiet)
 
         video_id = str(yt_info.get("id") or "")
         raw_title = str(yt_info.get("title") or channel_id)
@@ -606,7 +605,7 @@ def run(argv: list[str]) -> dict:
                 code="INVALID_TRANSCODE",
             )
 
-        log("Pakujem MPEG-DASH segmente...", quiet=quiet)
+        log("Pakujem MPEG-DASH segmente (ABR: " + ", ".join(r["id"] for r in LADDER) + ")...", quiet=quiet)
         dash_raw_dir = tmp_dir / "dash_raw"
         segment_mp4_to_dash(tmp_mp4, dash_raw_dir, segment_seconds)
 
@@ -621,8 +620,7 @@ def run(argv: list[str]) -> dict:
             staging_dir,
             channel_id=channel_id,
             segment_seconds=segment_seconds,
-            width=target_w,
-            height=target_h,
+            ladder=LADDER,
             fps=FPS,
             extra_info={
                 "source": url,
@@ -691,6 +689,9 @@ def run(argv: list[str]) -> dict:
             "duration": actual_duration,
             "segments": int(dash_info["segments"]),
             "segment_seconds": int(dash_info["segment_seconds"]),
+            "representations": [
+                {k: r[k] for k in ("id", "width", "height", "bandwidth")} for r in dash_info["representations"]
+            ],
             "encrypted": encrypted,
             "registered": not args.skip_register,
             "headend_reloaded": headend_reloaded,

@@ -48,6 +48,10 @@ struct RecordingPeriod {
   uint32_t videoTimescale = 12800, audioTimescale = 48000;
   uint64_t videoPto = 0, audioPto = 0;   // tfdt prvog sačuvanog segmenta
   std::string videoCodec = "avc1.4d4028", audioCodec = "mp4a.40.2";
+  // Video kvalitet perioda (adaptive streaming, Q-132): promena kvaliteta tokom snimanja = novi period.
+  std::string repId;              // "" kod starih snimaka i „SIGNAL LOST” perioda
+  int width = 1920, height = 1080;
+  int64_t bandwidth = 4500000;
 };
 
 struct RecordingMeta {

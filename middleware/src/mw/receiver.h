@@ -56,6 +56,7 @@ class Receiver {
 
   // ---- UC-08: podešavanja
   nlohmann::json settings() const;
+  void applyQualitySetting(const nlohmann::json& settings);
   nlohmann::json updateSettings(const nlohmann::json& changes);
   nlohmann::json storageStats() const;
 

@@ -3,7 +3,7 @@
 **Dokument:** Slučajevi korišćenja (*Use Cases*)  
 **Oznaka projekta:** O03 | **Grupa:** G7 (Grupa 7)  
 **Članovi tima:** Obradović Duško (RA 40/2023), Stevanović Siniša (RA 58/2023), Babić Nikola (RA 94/2023)  
-**Datum:** 26.11.2026. | **Verzija:** 1.2
+**Datum:** 02.12.2026. | **Verzija:** 1.5
 
 ---
 
@@ -13,6 +13,7 @@
 * **Sekundarni akteri / spoljašnji sistemi:**
   * **OTT Middleware (MW) server** — autentifikacija, izdavanje tokena i periodično rotirajućih ključeva (zaseban ključ za svaki kanal), lista kanala i EPG podaci.
   * **Broadband OTT medijski server** — isporuka enkriptovanih Live TV tokova.
+  * **Operater head-end-a** — dodaje nove kanale na simulirani head-end alatom `scripts/yt_dl.py` (proširenje, `UC-09`).
   * **Lokalno skladište uređaja** — čuvanje enkriptovanih snimaka, metapodataka, tokena i podešavanja, kao i **sistemski deo memorije** u kojem se u posebnim fajlovima čuvaju tabele ključeva (eksterni/USB medijumi nisu dozvoljeni za prenos snimaka iz sigurnosnih razloga).
 
 ---
@@ -60,6 +61,14 @@
 
 ---
 
+### UC-02 — dopuna: kvalitet slike na promenljivoj mreži (proširenje, `US-22`, `REQ-49`)
+
+* **A-Q1 — Mreža oslabi tokom gledanja:** Prijemnik meri propusnost i u roku od nekoliko sekundi spušta kvalitet slike na onaj koji mreža može da iznese (bez „No Signal”), a na dnu ekrana se na 3 s pojavi obaveštenje *"Loša internet konekcija, kvalitet prikaza smanjen"*. Info Banner prikazuje trenutni kvalitet (npr. `360p · Auto`).
+* **A-Q2 — Mreža se oporavi:** Kvalitet raste postepeno, nivo po nivo, bez obaveštenja, najviše do ručno izabranog kvaliteta (`UC-08`).
+* **A-Q3 — Aktivno snimanje:** Snimanje se ne prekida; snima se kvalitet koji se gleda, a reprodukcija snimka prolazi kroz delove različitog kvaliteta.
+
+---
+
 ### UC-03: Kontrola zvuka
 **Povezane priče:** `US-06`
 
@@ -86,15 +95,16 @@
   2. Sistem odmah na početku kreira enkriptovanu datoteku na podrazumevanoj lokalnoj lokaciji sa podrazumevanim nazivom `YYYY:MM:DD_HH:MM_CHANNEL` i poseban fajl sa **tabelom ključeva** u **sistemskom delu memorije**, započinje upis enkriptovanih paketa, beleži aktivni ključ kanala sa pripadajućim periodom/opsegom paketa i prikazuje indikator `● REC`.
   3. Pri svakoj periodičnoj promeni ključa aktivnog kanala sistem dopunjava tabelu ključeva novim unosom za naredni opseg paketa.
   4. Po potrebi, gledalac pritiskom na `SPACE` pauzira snimanje (`⏸ PAUZA`; live program ide dalje, dok se pauzirani segmenti ne čuvaju) i ponovnim `SPACE` nastavlja upis u isti fajl (uz dopunu tabele ključeva ako se ključ promenio tokom pauze).
-  5. Ponovnim pritiskom na `R` gledalac prekida/završava snimanje; sistem zaustavlja upis, zaključuje tabelu ključeva i otvara dijalog u kojem korisnik može da izmeni naziv datoteke (podrazumevano `YYYY:MM:DD_HH:MM_CHANNEL`) i izabere drugu internu lokaciju na uređaju (podrazumevano lokacija iz podešavanja).
-  6. Gledalac potvrđuje unos (`ENTER`); sistem bezbedno finalizuje i čuva snimak sa metapodacima pod izabranim nazivom na izabranoj lokaciji uređaja, ažurira referencu ka tabeli ključeva u sistemskom delu memorije i prikazuje potvrdu o čuvanju.
+  5. Ponovnim pritiskom na `R` gledalac prekida/završava snimanje; sistem zaustavlja upis, zaključuje tabelu ključeva i otvara dijalog u kojem korisnik može da izmeni naziv datoteke (podrazumevano `YYYY:MM:DD_HH:MM_CHANNEL`) i izabere drugu internu lokaciju na uređaju (podrazumevano lokacija iz podešavanja). Ispod polja su dugmad `Sačuvaj` i `Odustani`.
+  6. Gledalac potvrđuje unos (`ENTER` ili dugme `Sačuvaj`); sistem bezbedno finalizuje i čuva snimak sa metapodacima pod izabranim nazivom na izabranoj lokaciji uređaja, ažurira referencu ka tabeli ključeva u sistemskom delu memorije i prikazuje potvrdu o čuvanju.
 * **Alternativni tokovi:**
   * **A1 — Zatvaranje dijaloga (`ESC`) pri završetku snimanja:** Dijalog se zatvara bez izmena, a snimak i njegova tabela ključeva ostaju sačuvani pod podrazumevanim nazivom `YYYY:MM:DD_HH:MM_CHANNEL` i podrazumevanom lokacijom.
   * **A2 — Nestanak struje / nagli prekid rada tokom snimanja:** Pošto se datoteka od samog početka upisuje na podrazumevanu lokaciju sa podrazumevanim nazivom `YYYY:MM:DD_HH:MM_CHANNEL`, a tabela ključeva se paralelno održava u sistemskom delu memorije, do tog trenutka snimljeni sadržaj ostaje sačuvan i spreman za reprodukciju.
   * **A3 — Promena kanala tokom snimanja:** Snimanje se ne prekida, već se u isti snimak nastavlja snimanje novog kanala, a u tabelu ključeva se upisuje novi unos sa ključem promenjenog kanala.
   * **A4 — Nedovoljno prostora (< 500 MB):** Pre pokretanja snimanje se odbija; ako prostor padne ispod 500 MB tokom snimanja, snimanje se automatski zaustavlja, dotadašnji snimak i njegova tabela ključeva ostaju sačuvani pod podrazumevanim nazivom i lokacijom i prikazuje se obaveštenje.
   * **A5 — Pokušaj snimanja tokom reprodukcije snimka ili izbor eksterne/USB lokacije:** Zahtev se odbija (snimanje radi isključivo nad Live TV kanalom i čuva se isključivo na internom skladištu uređaja).
-* **Postuslov:** Enkriptovani snimak je sačuvan na uređaju sa pripadajućom tabelom ključeva u sistemskom delu memorije i dostupan u listi snimaka vlasnika.
+  * **A6 — Odustajanje od snimka:** U dijalogu iz koraka 5 gledalac bira dugme `Odustani`. Sistem traži potvrdu (*"Snimak `<naziv>` neće biti sačuvan i biće trajno obrisan. Nastaviti?"*). Na `ENTER` sistem trajno briše snimak, njegove metapodatke i tabelu ključeva iz sistemskog dela memorije (kao brisanje u `UC-07`) i prikazuje poruku *"Snimak je odbačen"*. Na `ESC` se vraća dijalog za čuvanje, a snimak ostaje.
+* **Postuslov:** Enkriptovani snimak je sačuvan na uređaju sa pripadajućom tabelom ključeva u sistemskom delu memorije i dostupan u listi snimaka vlasnika. Izuzetak je A6: odbačeni snimak i njegova tabela ključeva više ne postoje.
 
 ---
 
@@ -159,7 +169,7 @@
 * **Preduslov:** Korisnik je prijavljen u aplikaciji.
 * **Osnovni tok:**
   1. Gledalac pritiskom na `S` otvara meni podešavanja sa **četiri kategorije**:
-     * **Video:** osvetljenje, kontrast, veličina OSD fonta, rezolucija prozora aplikacije (ne menja kvalitet OTT streama).
+     * **Video:** osvetljenje, kontrast, veličina OSD fonta, kvalitet slike (`Auto` ili ručno `1080p`/`720p`/`540p`/`360p` kao gornja granica; zamenjuje raniju rezoluciju prozora, Q-132).
      * **Audio:** profil (*Mono* / *Stereo*), jačina zvuka (%), fiksni izlaz (*Speaker*).
      * **Recordings:** *Počni snimanje*, *Zakaži snimanje*, *Zakazana snimanja*, *Prikaži listu snimljenih videa*, *Slobodna memorija* (MB + procena minuta snimanja), *Zauzeta memorija* (ukupno i po korisnicima), *Podrazumevana lokacija čuvanja* (isključivo interna lokacija na uređaju).
      * **Log Out:** zasebna kategorija za odjavu korisnika sa sistema.
@@ -168,3 +178,22 @@
 * **Alternativni tokovi:**
   * **A1 — Odjava tokom aktivnog snimanja:** Prikazuje se potvrda; `ENTER` bezbedno zaustavlja i čuva snimak (sa podrazumevanim nazivom/lokacijom i pratećom tabelom ključeva) pre brisanja tokena i odjave, a `ESC` vraća korisnika u meni bez odjave.
 * **Postuslov:** Podešavanja su sačuvana ili je korisnik bezbedno odjavljen (bez gubitka tabela ključeva za snimke).
+
+---
+
+### UC-09: Dodavanje kanala tokom rada (proširenje)
+**Povezane priče:** `US-21`
+
+* **Akteri:** Operater head-end-a (pokreće dodavanje), prijavljeni gledalac (vidi i koristi novi kanal)
+* **Preduslov:** Head-end je pokrenut; izvor videa je dostupan (YouTube ili drugi URL koji podržava `yt-dlp`); na računaru head-end-a su instalirani `FFmpeg` i `yt-dlp`.
+* **Osnovni tok:**
+  1. Operater pokreće `scripts/yt_dl.py --url <izvor> [--name <naziv>]`.
+  2. Alat preuzima video, prevodi ga u fiksni profil svih kanala (1920×1080, 25 fps, H.264 Main, zatvoreni GOP 2 s, AAC-LC 48 kHz stereo), deli ga na DASH segmente od 2 s i pod sledećim slobodnim ID-jem i brojem kanala (npr. `ch5`, broj 5) atomično upisuje medije i unos u `channels.json`. Kanal je podrazumevano kriptovan.
+  3. Alat traži od head-end-a ponovno učitavanje liste kanala (`POST /admin/reload`); postojeći kanali i ključevi rade bez prekida.
+  4. Alat obaveštava prijemnik (`POST /api/channels/refresh`); prijemnik preuzima novu listu kanala i EPG i šalje Web UI-ju događaj `CHANNELS_UPDATED`.
+  5. Web UI zamenjuje listu kanala, zadržava tekući kanal i osvežava otvorenu listu kanala; gledalac može odmah da pređe na novi kanal (`UC-02`) i da ga snima (`UC-04`).
+* **Alternativni tokovi:**
+  * **A1 — Prijemnik nije pokrenut ili niko nije prijavljen:** Korak 4 ne uspeva, ali kanal ostaje na head-end-u; prijemnik ga dobija pri sledećoj prijavi ili otvaranju Live TV-a (`GET /api/channels`).
+  * **A2 — Greška pri preuzimanju ili konverziji:** Alat briše privremene fajlove, `channels.json` ostaje nepromenjen, a greška se prijavljuje izlaznim kodom.
+  * **A3 — Zauzet ID ili broj kanala:** Alat odbija dodavanje, osim uz izričito `--force`.
+* **Postuslov:** Novi kanal je dostupan na head-end-u i u listi kanala prijemnika, bez prekida gledanja i snimanja.

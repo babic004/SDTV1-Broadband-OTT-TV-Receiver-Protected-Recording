@@ -44,7 +44,7 @@ json Setup::defaultSettings() {
       {"last_channel", ""},
       {"volume", 50},
       {"muted", false},
-      {"video", {{"brightness", 100}, {"contrast", 100}, {"font_size", "srednji"}, {"resolution", "1920x1080"}}},
+      {"video", {{"brightness", 100}, {"contrast", 100}, {"font_size", "srednji"}, {"quality", "auto"}}},   // Q-132
       {"audio", {{"profile", "stereo"}}},
       {"default_location", "recordings"},
   };

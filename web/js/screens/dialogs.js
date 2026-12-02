@@ -48,7 +48,7 @@ export class FormDialog extends Screen {
     setTimeout(() => this.inputs[0] && this.inputs[0].input.focus(), 0);
   }
   values() {
-    return Object.fromEntries(this.inputs.map((i) => [i.key, i.input.value.trim()]));
+    return Object.fromEntries(this.inputs.filter((i) => i.key).map((i) => [i.key, i.input.value.trim()]));
   }
   moveFocus(delta) {
     const index = this.inputs.findIndex((i) => i.input === document.activeElement);
@@ -71,6 +71,9 @@ export class FormDialog extends Screen {
 
 // Dijalog posle zaustavljanja snimanja: naziv i interna lokacija (REQ-26).
 // ESC: snimak ostaje pod podrazumevanim nazivom i lokacijom.
+// Dugmad ispod polja (Tab / ↓ do njih, ← → između njih):
+//   "Sačuvaj"  — čuva pod unetim nazivom i lokacijom (isto kao ENTER u polju);
+//   "Odustani" — snimak se ne čuva, briše se posle potvrde.
 export class SaveDialog extends FormDialog {
   constructor(app, info) {
     super(app, 'Sačuvaj snimak', [
@@ -79,7 +82,50 @@ export class SaveDialog extends FormDialog {
     ], async (v) => {
       await app.model.recordSave(info.recording_id, v.name, v.location);
       toast(`Snimak je sačuvan: ${v.name}`);
-    }, 'ENTER — sačuvaj · ESC — zadrži podrazumevani naziv');
+    }, 'Tab / ↑ ↓ — polja i dugmad · ← → — Sačuvaj / Odustani · ENTER — potvrdi · ESC — zadrži podrazumevani naziv');
+    this.info = info;
+  }
+
+  render() {
+    super.render();
+    this.save = el('button', 'choice save', 'Sačuvaj');
+    this.discard = el('button', 'choice discard', 'Odustani (obriši snimak)');
+    const row = el('div', 'choice-row spread');
+    for (const button of [this.save, this.discard]) {
+      button.type = 'button';
+      row.appendChild(button);
+      this.inputs.push({ key: null, input: button });      // ulaze u Tab / ↑ ↓ redosled, ne u values()
+    }
+    this.error.before(row);
+  }
+
+  onKey(key) {
+    const active = document.activeElement;
+    const onButton = active === this.save || active === this.discard;
+    if (onButton && (key === 'left' || key === 'right')) {
+      (active === this.save ? this.discard : this.save).focus();
+      return true;
+    }
+    if (key === 'enter' && active === this.discard) {
+      this.confirmDiscard();
+      return true;
+    }
+    return super.onKey(key);                                 // ENTER u polju ili na "Sačuvaj" → čuvanje
+  }
+
+  confirmDiscard() {
+    const { recording_id: id, name } = this.info;
+    this.app.router.push(new ConfirmDialog(this.app, 'Odustani od snimka',
+      `Snimak „${name}” neće biti sačuvan i biće trajno obrisan. Nastaviti?`, async () => {
+        try {
+          await this.app.model.remove(id);
+          this.app.router.pop(this);
+          toast('Snimak je odbačen');
+        } catch (e) {
+          toast(e.message, true);
+          this.discard.focus();
+        }
+      }));
   }
 }
 

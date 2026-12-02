@@ -3,7 +3,7 @@
 **Dokument:** UML sekvencijalni dijagrami i dijagrami stanja (*Specifikacija dizajna, Faza 5*)  
 **Oznaka projekta:** O03 | **Grupa:** G7 (Grupa 7)  
 **Članovi tima:** Obradović Duško (RA 40/2023), Stevanović Siniša (RA 58/2023), Babić Nikola (RA 94/2023)  
-**Datum:** 30.11.2026. | **Verzija:** 1.0
+**Datum:** 02.12.2026. | **Verzija:** 1.3
 
 ---
 
@@ -20,11 +20,13 @@ Dokument zatvara Fazu 5 (dizajn) pre implementacije. Predavanja 5–7 traže sek
 | SEQ-1 | Pokretanje, prijava, lista kanala i EPG | `UC-01`; `REQ-01`, `REQ-02`, `REQ-03`, `REQ-07`; `TR-SW-01`–`TR-SW-03`, `TR-SW-09` |
 | SEQ-2 | Promena kanala: debounce, otkazivanje, ključ i pokretanje Live-a | `UC-02`; `REQ-03`, `REQ-08`, `REQ-09`, `REQ-13`; `TR-SW-05`–`TR-SW-08`, `TR-SW-25` |
 | SEQ-3 | Rotacija ključa, prekid mreže i pogrešan ključ | `UC-01` A3; `REQ-04`, `REQ-06`; `TR-SW-07`, `TR-SW-09`, `TR-SW-13`; `TC-04`, `TC-06`, `TC-49` |
-| SEQ-4 | Ručno zaštićeno snimanje: start, pauza, promena kanala, stop i čuvanje | `UC-04`; `REQ-20`–`REQ-27`; `TR-SW-10`–`TR-SW-15`, `TR-SW-19`; `TC-20`–`TC-27`, `TC-50` |
+| SEQ-4 | Ručno zaštićeno snimanje: start, pauza, promena kanala, stop i čuvanje | `UC-04`; `REQ-20`–`REQ-27`; `TR-SW-10`–`TR-SW-15`, `TR-SW-19`, `TR-SW-23`; `TC-20`–`TC-27`, `TC-50` |
 | SEQ-5 | Lista i reprodukcija snimka sa tri scenarija ključa | `UC-06`; `REQ-28`–`REQ-33`; `TR-SW-16`–`TR-SW-18`; `TC-28`–`TC-33` |
 | SEQ-6 | Zakazano snimanje (proširenje) | `UC-05`; `REQ-43`–`REQ-47`; `TR-SW-28`; `TC-43`–`TC-47` |
+| SEQ-8 | Adaptive streaming: pad i oporavak kvaliteta, ručni izbor (proširenje) | `UC-02` A-Q1–A-Q3, `UC-08`; `REQ-14`, `REQ-40`, `REQ-49`; `TR-SW-13`, `TR-SW-30`; `TC-52`–`TC-54` |
+| SEQ-7 | Dodavanje kanala tokom rada (proširenje) | `UC-09`; `REQ-48`; `TR-SW-24`, `TR-SW-29`; `TC-51` |
 | ST-1 | Stanja aplikacije (ekrani i tasteri) | `REQ-19` i svi UI zahtevi; `TR-SW-26` |
-| ST-2 | Stanja snimanja (PVR Control) | `REQ-20`–`REQ-26`; `TR-SW-10`–`TR-SW-15` |
+| ST-2 | Stanja snimanja (PVR Control) | `REQ-20`–`REQ-26`; `TR-SW-10`–`TR-SW-15`, `TR-SW-23` |
 | ST-3 | Stanja Live signala (Player & Route Manager) | `REQ-03`–`REQ-06`; `TR-SW-06`, `TR-SW-07`, `TR-SW-09` |
 
 ---
@@ -268,9 +270,9 @@ Slika za slajd: [`diagrams/seq_SEQ-3.png`](./diagrams/seq_SEQ-3.png)
 
 ## 5. SEQ-4 — Ručno zaštićeno snimanje: start, pauza, promena kanala, stop i čuvanje
 
-`R` odmah pokreće snimanje u podrazumevani direktorijum. Segmenti se upisuju enkriptovani uz `fsync`; CH4 se šifruje lokalno (`key_id < 0`). Pauza, promena kanala i nastavak otvaraju novi Period. Dijalog za naziv se otvara tek pri zaustavljanju.
+`R` odmah pokreće snimanje u podrazumevani direktorijum. Segmenti se upisuju enkriptovani uz `fsync`; CH4 se šifruje lokalno (`key_id < 0`). Pauza, promena kanala i nastavak otvaraju novi Period. Dijalog za naziv se otvara tek pri zaustavljanju; iz njega se snimak može i odbaciti (`Odustani` + potvrda = isto brisanje kao `Delete`).
 
-Sledljivost: `UC-04`; `REQ-20`–`REQ-27`; `TR-SW-10`–`TR-SW-15`, `TR-SW-19`; `TC-20`–`TC-27`, `TC-50`.
+Sledljivost: `UC-04`; `REQ-20`–`REQ-27`; `TR-SW-10`–`TR-SW-15`, `TR-SW-19`, `TR-SW-23`; `TC-20`–`TC-27`, `TC-50`.
 
 ```mermaid
 sequenceDiagram
@@ -335,7 +337,7 @@ sequenceDiagram
   PVR-)API: REC_STATUS stopped
   API-)M: SSE REC_STATUS stopped
   M-->>P: dijalog za naziv i lokaciju
-  alt ENTER
+  alt ENTER ili Sačuvaj
     K->>P: naziv, lokacija
     M->>API: POST /api/record/save {recording_id, name, location}
     API->>STO: resolveInternalPath(location) — realpath unutar data_root
@@ -349,6 +351,12 @@ sequenceDiagram
     end
   else ESC
     M-->>P: zatvori, snimak ostaje pod podrazumevanim nazivom
+  else Odustani, potvrda ENTER
+    M->>API: DELETE /api/recordings/{recording_id}
+    API->>PVR: remove(recording_id, owner)
+    PVR->>STO: ukloni direktorijum snimka i recording.json
+    PVR->>CRY: deleteKeyTable(recording_id)
+    API-->>M: 200, poruka "Snimak je odbačen"
   end
 ```
 
@@ -501,7 +509,10 @@ stateDiagram-v2
   LiveTV --> EPG_grid : G
   EPG_grid --> LiveTV : ENTER (zap) / ESC / G
   LiveTV --> Dijalog_cuvanja : R (zaustavljanje snimanja)
-  Dijalog_cuvanja --> LiveTV : ENTER (200) / ESC
+  Dijalog_cuvanja --> LiveTV : ENTER / Sačuvaj (200) / ESC
+  Dijalog_cuvanja --> Potvrda_odbacivanja : Odustani
+  Potvrda_odbacivanja --> Dijalog_cuvanja : ESC
+  Potvrda_odbacivanja --> LiveTV : ENTER (DELETE 200)
   Dijalog_cuvanja --> Dijalog_cuvanja : 409 / 400 poruka
 
   LiveTV --> Settings : S
@@ -516,6 +527,7 @@ stateDiagram-v2
     Recordings --> Kategorije : ESC
     Kategorije --> Potvrda_odjave : Log Out
     Potvrda_odjave --> Kategorije : ESC
+    Kategorije --> Kategorije : M (Mute, globalni taster)
   }
   Settings --> LiveTV : ESC (iz Kategorije)
   Potvrda_odjave --> Login : ENTER
@@ -556,7 +568,7 @@ Slika za slajd: [`diagrams/state_ST-1.png`](./diagrams/state_ST-1.png)
 
 Svaki prelaz koji menja kanal, ključ ili prekida tok otvara novi Period i novi unos u `.keys.json`.
 
-Sledljivost: `REQ-20`–`REQ-26`; `TR-SW-10`–`TR-SW-15`.
+Sledljivost: `REQ-20`–`REQ-26`; `TR-SW-10`–`TR-SW-15`, `TR-SW-23`.
 
 ```mermaid
 stateDiagram-v2
@@ -568,12 +580,13 @@ stateDiagram-v2
   Paused --> Recording : SPACE (novi Period, novi unos u keys.json)
   Recording --> NoSignal_Recording : SIGNAL_LOST (mreža ili pogrešan ključ)
   NoSignal_Recording --> Recording : SIGNAL_RESTORED (novi Period, novi unos)
-  Recording --> Recording : promena kanala ili key_id (novi Period / novi unos)
+  Recording --> Recording : promena kanala, key_id ili kvaliteta slike (novi Period / novi unos)
   Recording --> Stopping : R / kraj termina / manje od 500 MB
   Paused --> Stopping : R
   NoSignal_Recording --> Stopping : R / manje od 500 MB
   Stopping --> AwaitSave : closeKeyEntry, recording.json
   AwaitSave --> Idle : ENTER (save) / ESC (podrazumevani naziv)
+  AwaitSave --> Idle : Odustani + potvrda (delete snimka i keys.json)
 
   note right of NoSignal_Recording
     upisuje se SIGNAL LOST segment
@@ -614,3 +627,92 @@ stateDiagram-v2
 ```
 
 Slika za slajd: [`diagrams/state_ST-3.png`](./diagrams/state_ST-3.png)
+
+## 11. SEQ-7 — Dodavanje kanala tokom rada (proširenje)
+
+Operater dodaje kanal alatom `yt_dl.py`; head-end ga učitava bez prekida postojećih kanala i ključeva, a prijemnik dobija novu listu kanala bez ponovnog pokretanja (SSE `CHANNELS_UPDATED`). Ako obaveštenje ne stigne, kanal se pojavljuje pri sledećem `GET /api/channels`.
+
+Sledljivost: `UC-09`; `REQ-48`; `TR-SW-24`, `TR-SW-29`; `TC-51`.
+
+```mermaid
+sequenceDiagram
+  autonumber
+  actor O as Operater head-end-a
+  participant YT as Alat yt_dl.py
+  participant HE as Head-end OTT MW i DASH
+  participant API as MW I_WebControlAPI
+  participant SVC as MW Service Control i EPG Control
+  participant M as UI Model
+  participant P as UI Presenter
+
+  O->>YT: yt_dl.py --url IZVOR --name NAZIV
+  YT->>YT: yt-dlp preuzimanje (najviše 1080p)
+  YT->>YT: FFmpeg 1920x1080, 25 fps, GOP 2 s, AAC 48 kHz, DASH segmenti 2 s (staging)
+  YT->>HE: atomično: media/channel_id + unos u channels.json
+  YT->>HE: POST /admin/reload
+  HE-->>YT: 200 {channels, missing} — postojeći kanali i ključevi rade dalje
+  YT->>API: POST /api/channels/refresh
+  API->>SVC: refreshChannels()
+  SVC->>HE: GET /api/v1/services (token)
+  HE-->>SVC: lista sa novim kanalom
+  SVC->>HE: GET /api/v1/epg
+  SVC-)API: CHANNELS_UPDATED
+  API-)M: SSE CHANNELS_UPDATED {channels, from_cache}
+  M-->>P: zameni listu, zadrži tekući kanal, osveži otvorenu listu kanala
+  API-->>YT: 200 {channels}
+  opt prijemnik nije pokrenut ili niko nije prijavljen (401)
+    Note over YT,API: kanal ostaje na head-end-u, a prijemnik ga dobija pri sledećem GET /api/channels
+  end
+  Note over HE,P: zap na novi kanal i snimanje dalje idu kao SEQ-2 i SEQ-4
+```
+
+Slika za slajd: [`diagrams/seq_SEQ-7.png`](./diagrams/seq_SEQ-7.png)
+
+## 12. SEQ-8 — Adaptive streaming: pad i oporavak kvaliteta, ručni izbor (proširenje)
+
+Kvalitet bira middleware (`AbrController`): meri preuzimanje svakog segmenta, na slabijoj mreži odmah spušta kvalitet i javlja UI-ju (`QUALITY_CHANGED`), a Shaka (sa isključenim sopstvenim ABR-om) prelazi na isti kvalitet na granici segmenta. Oporavak je postepen; ručni izbor iz Podešavanja je gornja granica.
+
+Sledljivost: `UC-02` A-Q1–A-Q3, `UC-08`; `REQ-14`, `REQ-40`, `REQ-49`; `TR-SW-13`, `TR-SW-30`; `TC-52`–`TC-54`.
+
+```mermaid
+sequenceDiagram
+  autonumber
+  actor K as Korisnik
+  participant P as UI Presenter i Shaka
+  participant M as UI Model
+  participant API as MW I_WebControlAPI
+  participant RX as MW Stream RX i AbrController
+  participant PVR as MW PVR Control
+  participant HE as Head-end
+
+  RX->>HE: GET /live/ch/v1080/n.m4s
+  HE-->>RX: segment (merenje: bajtovi / vreme)
+  Note over HE: mreža oslabi (demo POST /admin/bandwidth)
+  RX->>HE: GET /live/ch/v1080/n+1.m4s
+  HE--xRX: istek posle 2,5 s (delimično preuzeto = merenje)
+  RX->>RX: procena ispod 1080p i 720p, izbor v360
+  RX-)API: QUALITY_CHANGED v360, reason network
+  API-)M: SSE QUALITY_CHANGED
+  M-->>P: selectVariantTrack 360p, obaveštenje odozdo 3 s
+  RX->>HE: GET /live/ch/v360/n+1.m4s
+  HE-->>RX: segment
+  P->>RX: GET /media/live/ch/v1080/n+1.m4s (stari kvalitet)
+  RX-->>P: 404, plejer ponavlja u 360p
+  P->>RX: GET /media/live/ch/v360/n+1.m4s
+  RX-->>P: dešifrovan segment
+  opt snimanje u toku
+    RX->>PVR: segment 360p
+    PVR->>PVR: novi Period (init, rezolucija, bitrate)
+  end
+  Note over HE: mreža se oporavi
+  loop 3 uzastopna brza segmenta
+    RX->>HE: GET /live/ch/v360/k.m4s
+  end
+  RX-)API: QUALITY_CHANGED v540, reason recovered (bez obaveštenja)
+  K->>P: S, Video, Kvalitet slike 720p
+  M->>API: PUT /api/settings video.quality 720
+  API->>RX: gornja granica 720p
+  RX-)API: QUALITY_CHANGED, reason manual
+```
+
+Slika za slajd: [`diagrams/seq_SEQ-8.png`](./diagrams/seq_SEQ-8.png)

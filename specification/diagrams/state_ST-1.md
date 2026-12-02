@@ -28,7 +28,10 @@ stateDiagram-v2
   LiveTV --> EPG_grid : G
   EPG_grid --> LiveTV : ENTER (zap) / ESC / G
   LiveTV --> Dijalog_cuvanja : R (zaustavljanje snimanja)
-  Dijalog_cuvanja --> LiveTV : ENTER (200) / ESC
+  Dijalog_cuvanja --> LiveTV : ENTER / Sačuvaj (200) / ESC
+  Dijalog_cuvanja --> Potvrda_odbacivanja : Odustani
+  Potvrda_odbacivanja --> Dijalog_cuvanja : ESC
+  Potvrda_odbacivanja --> LiveTV : ENTER (DELETE 200)
   Dijalog_cuvanja --> Dijalog_cuvanja : 409 / 400 poruka
 
   LiveTV --> Settings : S
@@ -43,6 +46,7 @@ stateDiagram-v2
     Recordings --> Kategorije : ESC
     Kategorije --> Potvrda_odjave : Log Out
     Potvrda_odjave --> Kategorije : ESC
+    Kategorije --> Kategorije : M (Mute, globalni taster)
   }
   Settings --> LiveTV : ESC (iz Kategorije)
   Potvrda_odjave --> Login : ENTER
