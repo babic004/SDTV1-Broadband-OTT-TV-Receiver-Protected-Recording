@@ -137,6 +137,7 @@ class PvrControl : public LiveSegmentSink {
   RecState state_ = RecState::Idle;
   std::optional<RecordingMeta> active_;
   bool needNewPeriod_ = true;
+  bool spaceWarned_ = false;          // upozorenje „malo prostora” je poslato za aktivni snimak
   int64_t lastLiveNumber_ = -1;
   std::string lastChannelId_;
   ChannelKey localKey_;               // lokalni ključ za nekriptovan kanal (key_id < 0)

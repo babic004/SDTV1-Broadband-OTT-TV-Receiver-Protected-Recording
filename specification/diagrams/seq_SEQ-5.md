@@ -1,64 +1,70 @@
-# SEQ-5 — Lista i reprodukcija snimka sa tri scenarija ključa
-
-Reprodukcija radi offline. Svaki segment prolazi kroz sistemsku funkciju za dekriptovanje, koja jedina čita `.keys.json`. Ishodi: ispravan ključ, `ERR_KEY_MISSING`, `ERR_KEY_INVALID`. Skok je tačno ±5 s.  
-Sledljivost: `UC-06`; `REQ-28`–`REQ-33`; `TR-SW-16`–`TR-SW-18`; `TC-28`–`TC-33`. Opis: [sequence_state_diagrams.md](../sequence_state_diagrams.md).
+# SEQ-5 — Lista i reprodukcija snimka (online/offline) i greške ključa
 
 ```mermaid
 sequenceDiagram
   autonumber
   actor K as Korisnik
-  participant P as UI RecordingsPresenter
+  participant UI as UI Recordings / PlaybackScreen
   participant M as UI Model
-  participant SH as Shaka Player MSE
-  participant API as MW I_WebControlAPI
-  participant PVR as MW PVR Control i Reader
-  participant LMS as MW I_LocalMediaStream
-  participant CRY as PAL I_SystemCryptoPAL
-  participant STO as PAL I_StoragePAL
+  participant PL as UI Player (Shaka 5.3.6)
+  participant API as MW WebControlApi
+  participant PVR as MW PvrControl
+  participant LMS as MW LocalMediaStream
+  participant CRY as PAL SystemCryptoPal
+  participant STO as PAL StoragePal / files
 
-  K->>P: P
+  K->>UI: P
+  UI->>M: recordings()
   M->>API: GET /api/recordings
-  API->>PVR: list(owner)
-  PVR->>STO: čita recording.json (samo snimci vlasnika)
-  API-->>M: {recordings}
-  M-->>P: lista snimaka (radi i offline)
-  K->>P: ENTER, drop-down, Play
+  API->>PVR: list(currentUser())
+  PVR->>STO: scanRecordings() → čita recording.json (samo owner)
+  API-->>M: 200 {recordings} (radi online i offline)
+  M-->>UI: prikaz liste snimaka
+
+  K->>UI: ENTER → meni → Play
+  UI->>M: play(recording_id)
   M->>API: POST /api/recordings/{id}/play {request_id}
   API->>PVR: openPlayback(id, owner)
-  alt snimak se trenutno snima
+  alt snimak ne postoji ili pripada drugom vlasniku
+    API-->>M: 404 NOT_FOUND
+  else snimak se trenutno snima
     API-->>M: 409 RECORDING_ACTIVE
-  else
-    PVR->>LMS: publishMpd(id, multi-Period MPD)
-    API-->>M: 200 {manifest}
-    M->>SH: load(http://127.0.0.1:8091/media/playback/id/manifest.mpd)
-    loop svaki potreban segment k
-      SH->>LMS: GET p00x/video/k.m4s
-      LMS->>PVR: readSegment(id, k)
-      PVR->>STO: read(enkriptovan segment)
-      PVR->>CRY: decryptRecordingSegment(id, k)
-      CRY->>STO: read(sys_mem/keys/id.keys.json)
-      alt ispravan ključ
-        CRY-->>PVR: dešifrovan segment, moof/mdat OK
-        PVR-->>LMS: segment
-        LMS-->>SH: 200 segment
-      else .keys.json ne postoji
+  else spreman
+    API-->>M: 200 {manifest, duration_s, name}
+    M-->>UI: otvori PlaybackScreen
+    UI->>PL: load(http://127.0.0.1:8091/media/playback/{id}/manifest.mpd, 0)
+    PL->>LMS: GET /media/playback/{id}/manifest.mpd
+    LMS->>PVR: playbackManifest(id) (statički Multi-Period MPD)
+    LMS-->>PL: 200 MPD + p00x/init-{video,audio}.mp4
+
+    loop svaki traženi segment (period p00x, localIndex)
+      PL->>LMS: GET /media/playback/{id}/p00x/{video,audio}/NNNNNN.m4s
+      LMS->>PVR: playbackSegment(id, p00x, track, localIndex)
+      PVR->>STO: files::readFile(enkriptovani .m4s)
+      PVR->>CRY: decryptRecordingSegment(id, globalIndex, data)
+      CRY->>STO: readFile(sys_mem/keys/{id}.keys.json)
+      alt OK (ključ validan i moof/mdat prepoznat)
+        CRY-->>PVR: DecryptStatus::Ok (dešifrovano u RAM-u)
+        PVR-->>LMS: {200, plain fMP4}
+        LMS-->>PL: 200 segment
+      else .keys.json ili opseg nedostaje
         CRY-->>PVR: ERR_KEY_MISSING
-        LMS-->>SH: greška
-        PVR-)API: KEY_ERROR
-        API-)M: SSE KEY_ERROR
-        M-->>P: "Ključ nedostaje ili je neispravan! Reprodukcija nije moguća."
-      else ključ ne odgovara (provera ne prolazi)
+        PVR-)API: EventBus KEY_ERROR {recording_id, code="ERR_KEY_MISSING"} (1× po sesiji)
+        LMS-->>PL: 403 Forbidden
+        API-)UI: SSE KEY_ERROR → PlaybackScreen.showKeyError() (player.unload)
+      else JSON oštećen ili moof/mdat ne prolazi
         CRY-->>PVR: ERR_KEY_INVALID
-        PVR-)API: KEY_ERROR
-        API-)M: SSE KEY_ERROR, ista poruka
+        PVR-)API: EventBus KEY_ERROR {recording_id, code="ERR_KEY_INVALID"}
+        LMS-->>PL: 403 Forbidden
+        API-)UI: SSE KEY_ERROR → ista poruka greške korisniku
       end
     end
   end
-  K->>P: ← ili →
-  P->>SH: currentTime = t ∓ 5 s
-  SH->>LMS: GET segment koji sadrži t ∓ 5 s
-  Note over SH: dekodiranje od I-frejma tog segmenta (GOP 2 s)
-  K->>P: ESC (ili kraj snimka)
-  P->>SH: unload()
-  M-->>P: povratak na listu snimaka
+
+  K->>UI: ← ili → (ponavljanje na 250 ms pri držanju)
+  UI->>PL: video.currentTime = t ∓ 5 s
+  PL->>LMS: GET segment koji sadrži ciljnu poziciju (GOP 2 s)
+  K->>UI: ESC (ili kraj snimka ended)
+  UI->>PL: unload() → app.resumeLive()
+  UI-->>UI: povratak u RecordingsScreen (pozicija se ne pamti)
 ```

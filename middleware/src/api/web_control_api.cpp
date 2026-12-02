@@ -114,6 +114,9 @@ void WebControlApi::registerRoutes(httplib::Server& s) {
   s.Delete(R"(/api/schedule/([\w-]+))", [this](const Request& req, Response& res) {
     sendResult(res, receiver_.scheduleCancel(req.matches[1]));
   });
+  s.Post(R"(/api/schedule/([\w-]+)/extend)", [this](const Request& req, Response& res) {   // REQ-50
+    sendResult(res, receiver_.scheduleExtend(req.matches[1], bodyOf(req).value("end", "")));
+  });
   s.Post(R"(/api/schedule/([\w-]+)/decision)", [this](const Request& req, Response& res) {
     sendResult(res, receiver_.scheduleDecide(req.matches[1], bodyOf(req).value("action", "")));
   });

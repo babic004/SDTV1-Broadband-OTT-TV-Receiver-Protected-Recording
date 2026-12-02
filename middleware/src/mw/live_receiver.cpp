@@ -242,7 +242,13 @@ void LiveReceiver::setState(Session& s, LiveState newState, const std::string& r
       events_.publish("ZAP_READY", {{"request_id", s.requestId}, {"channel_id", ch}, {"manifest", localManifestUrl(ch)},
                                     {"quality", quality}});
     } else {
-      events_.publish("SIGNAL_RESTORED", {{"channel_id", ch}, {"manifest", localManifestUrl(ch)}});
+      json quality;
+      {
+        std::lock_guard<std::mutex> lock(s.mutex);
+        quality = qualityJson(s);
+      }
+      // Nosi i kvalitet: ako je kanal pokrenut tokom prekida, ZAP_READY nije ni poslat (UI inače ne bi znao kvalitet).
+      events_.publish("SIGNAL_RESTORED", {{"channel_id", ch}, {"manifest", localManifestUrl(ch)}, {"quality", quality}});
       if (sink_) sink_->onSignalRestored();
     }
   } else if (newState == LiveState::NoSignalNetwork || newState == LiveState::NoSignalWrongKey) {
@@ -322,7 +328,9 @@ void LiveReceiver::applyDecision(Session& s, const AbrController::Decision& d) {
   bool announce;
   {
     std::lock_guard<std::mutex> lock(s.mutex);
-    if (int(d.index) == s.repIndex || d.index >= s.reps.size()) return;
+    if (d.index >= s.reps.size()) return;
+    // Isti nivo: javlja se samo ručna promena (osvežavanje oznake „Auto”), bez prelaska.
+    if (int(d.index) == s.repIndex && d.reason != AbrController::Reason::Manual) return;
     from = s.repIndex >= 0 ? s.reps[size_t(s.repIndex)].id : "-";
     s.repIndex = int(d.index);
     to = s.reps[d.index].id;
@@ -522,7 +530,10 @@ void LiveReceiver::run(std::shared_ptr<Session> session) {
   if (s.channel.encrypted) refreshKeys(s);
 
   std::atomic<int64_t>& next = s.nextNumber;            // vidljivo i mediaSegment()-u
-  next = liveEdge(s) - config_.liveDelaySegments;
+  // Broj segmenta nikad ispod 0: kada je head-end tek pokrenut (npr. scripts/run_demo.sh), live ivica je 0–1, pa bi
+  // „ivica − kašnjenje” bio negativan segment koji ne postoji (404) — posle 5 s to je bio lažni „No Signal” pri startu.
+  auto firstNumber = [&](int64_t n) { return std::max<int64_t>(0, n); };
+  next = firstNumber(liveEdge(s) - config_.liveDelaySegments);
   auto lastGood = Clock::now();
   double lastDownload = -1;                             // trajanje poslednjeg preuzimanja (ABR)
 
@@ -560,7 +571,7 @@ void LiveReceiver::run(std::shared_ptr<Session> session) {
         sleepFor(config_.wrongKeyRetryMs);
         if (!s.running) return;
         refreshKeys(s);
-        next = liveEdge(s);                               // signal uvek ide live (Q-108)
+        next = firstNumber(liveEdge(s));                  // signal uvek ide live (Q-108)
         break;
 
       case FetchResult::Network:
@@ -577,7 +588,7 @@ void LiveReceiver::run(std::shared_ptr<Session> session) {
           noSignal = s.state == LiveState::NoSignalNetwork || s.state == LiveState::NoSignalWrongKey;
         }
         if (noSignal) {
-          next = liveEdge(s);                             // posle prekida: odmah na live (Q-108)
+          next = firstNumber(liveEdge(s));                // posle prekida: odmah na live (Q-108)
           if (s.channel.encrypted) refreshKeys(s);
         }
         break;

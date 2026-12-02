@@ -94,11 +94,9 @@ AbrController::Decision AbrController::choose(const std::vector<VideoRep>& reps,
   if (capChanged_) {                                            // korisnik je promenio ručni izbor
     capChanged_ = false;
     stable_ = 0;
-    size_t target = hasEstimate_ ? fit(reps, top, audioBandwidth, pessimistic) : top;
-    if (target != cur) {
-      d.index = target;
-      d.reason = Reason::Manual;
-    }
+    // Uvek Manual, i kada nivo ostaje isti: UI mora da osveži oznaku (npr. „1080p · Auto” → „1080p”).
+    d.index = hasEstimate_ ? fit(reps, top, audioBandwidth, pessimistic) : top;
+    d.reason = Reason::Manual;
     return d;
   }
   if (cur < top) {                                              // iznad granice (npr. promenjen kanal)
@@ -107,10 +105,15 @@ AbrController::Decision AbrController::choose(const std::vector<VideoRep>& reps,
     stable_ = 0;
     return d;
   }
-  if (!hasEstimate_) return d;
-
   // Pad: tekući kvalitet ne staje u procenu ili je poslednji segment stigao presporo.
   bool slow = lastDownloadSeconds > params_.slowRatio * segmentSeconds;
+  if (!hasEstimate_) {               // još nijedno merenje (npr. prvi segment istekao bez ijednog bajta)
+    if (slow && cur + 1 < reps.size()) {
+      d.index = cur + 1;
+      d.reason = Reason::Network;
+    }
+    return d;
+  }
   size_t down = fit(reps, top, audioBandwidth, pessimistic);
   if (down > cur || (slow && cur + 1 < reps.size())) {
     d.index = std::max(down, slow ? cur + 1 : cur);

@@ -1,119 +1,199 @@
 # Grupa 7 — O03 — Broadband OTT TV prijemnik: Zaštićeno snimanje
 
-**Dokument:** Dataflow / signal path dijagrami (*Specifikacija dizajna, Faza 5*)  
+**Dokument:** Dataflow / Signal Path dijagrami (objedinjeni + pojedinačni `DF-1`–`DF-6`)  
 **Oznaka projekta:** O03 | **Grupa:** G7 (Grupa 7)  
 **Članovi tima:** Obradović Duško (RA 40/2023), Stevanović Siniša (RA 58/2023), Babić Nikola (RA 94/2023)  
-**Datum:** 30.11.2026. | **Verzija:** 1.0
+**Datum:** 02.12.2026. | **Verzija:** 2.2
 
 ---
 
 ## 1. Svrha i konvencije
 
-Dokument prikazuje putanje signala (*signal path / route*) na strani potrošnje (*Consumption: Reception → Processing → Presentation*), kako to traži Predavanje 2 („Practice Project: Dataflow and Sequence Diagrams”) i Sekcija 1 instrukcija („pokažite kuda prolaze medijski podaci a kuda metapodaci, ko ih proizvodi i troši i ko upravlja baferima”). Blokovi su isti kao u [architecture_design.md](./architecture_design.md) (Sekcija 3).
+Dokument prikazuje putanje medijskog signala (*Data path*) i komandi/metapodataka (*C&C / Metadata*) na strani potrošnje (*Reception → Processing → Presentation*), u skladu sa **Predavanjem 2 (Slike 4 i 5)** i kodom v1.1. Radi lakšeg snalaženja i ubacivanja u PDF/slajdove dostupni su **jedan objedinjeni dijagram celog sistema** i **šest pojedinačnih dijagrama (`DF-1`–`DF-6`)**:
 
-| Oznaka u dijagramu | Značenje |
-| :--- | :--- |
-| **Debela strelica sa brojem** (`1`, `2`, …) | **Data** — medijski sadržaj (segmenti, elementarni tokovi, frejmovi), redosled operacija |
-| **Isprekidana strelica sa slovom** (`A`, `B`, …) | **Metadata / C&C** — ključevi, indeksi, komande, događaji |
-| Cilindar (žuto) | Bafer ili skladište: *Shared memory* (RAM / Flash / Disk) |
-| Plavo / zeleno / narandžasto / sivo | Implementira tim / biblioteka / simulirano / hardver i OS drajver |
+* **Debela strelica sa brojem (`1`, `2`, …):** **Data** — medijski sadržaj, format i baferi.
+* **Isprekidana strelica sa slovom (`A`, `B`, …):** **Metadata / C&C** — ključevi, EPG, komande, SSE događaji.
+* **Žuti cilindri:** *Shared memory* / baferi i trajna skladišta (`RAM` / `ext4` disk).
+* **Boja bloka:** plava = implementira tim · zelena = biblioteka · narandžasta = simulira tim · crvena = obrada greške (`NoSignal` / `KEY_ERROR`) · siva = HW/OS.
 
-Izvori dijagrama su u folderu [`diagrams/`](./diagrams/) (`dataflow_DF-n.md`, svaki sa jednim `mermaid` blokom), sa izvozom u `.png` i `.svg` za slajdove.
-
-| ID | Scenario | Zahtevi |
-| :--- | :--- | :--- |
-| DF-1 | Live TV na zaštićenom kanalu + periodična rotacija ključa | `REQ-03`, `REQ-04`, `REQ-06`; `TR-SW-05`–`08`; `NFR-10`, `NFR-11` |
-| DF-2 | Live TV + paralelno zaštićeno snimanje, promena kanala, pauza, prag diska | `REQ-20`–`REQ-25`; `TR-SW-10`–`14`; `NFR-06`, `NFR-09`, `NFR-13` |
-| DF-3 | Reprodukcija snimka (online i offline) + nedostajući / neispravan ključ | `REQ-30`–`REQ-33`; `TR-SW-16`–`18`; `NFR-07`, `NFR-12` |
-| DF-4 | Skraćivanje snimka (`Cut`) | `REQ-37`, `REQ-38`; `TR-SW-22`; `NFR-06`, `NFR-15` |
-| DF-5 | Komande i metapodaci (C&C / Metadata): prijava, lista kanala, EPG, događaji | `REQ-01`, `REQ-02`, `REQ-08`–`REQ-18`; `TR-SW-01`, `02`, `09`, `24`, `25` |
-| DF-6 | EPG: dobavljanje sa OTT MW REST servera, keš i prikaz (Info Banner, EPG ekran) | `REQ-02`, `REQ-13`, `REQ-14`, `REQ-17`, `REQ-18`; `UC-02` A2; `TR-SW-09` |
+| Dijagram | Scenariji i opseg | Glavna sledljivost | Izvor / slika |
+| :--- | :--- | :--- | :--- |
+| **Objedinjeni (`dataflow_signal_path`)** | Sve Data (`1`–`8`) i C&C (`A`–`D`) putanje sistema (uklj. ABR i PVR) | `REQ-01`–`76`, `TR-SW-01`–`50`, `NFR-01`–`16` | [`dataflow_signal_path.md`](./diagrams/dataflow_signal_path.md) / [`.png`](./diagrams/dataflow_signal_path.png) |
+| **DF-1** | Live TV na zaštićenom kanalu, ABR (`AbrController`), rotacija i greška ključa | `REQ-03`–`07`, `09`, `10`, `14`, `28`, `55`, `72`–`75`; `TR-SW-07`–`12`, `47`–`49` | [`dataflow_DF-1.md`](./diagrams/dataflow_DF-1.md) / [`.png`](./diagrams/dataflow_DF-1.png) |
+| **DF-2** | Live TV + paralelno zaštićeno snimanje, `SIGNAL LOST`, pauza, ABR Multi-Period, pragovi diska | `REQ-26`–`32`, `72`, `76`; `TR-SW-15`–`21`, `50` | [`dataflow_DF-2.md`](./diagrams/dataflow_DF-2.md) / [`.png`](./diagrams/dataflow_DF-2.png) |
+| **DF-3** | Reprodukcija snimka (online i offline) + nedostajući / neispravan ključ | `REQ-39`–`43`, `76`; `TR-SW-24`–`26`, `43`, `50` | [`dataflow_DF-3.md`](./diagrams/dataflow_DF-3.md) / [`.png`](./diagrams/dataflow_DF-3.png) |
+| **DF-4** | Bez-dekripcijsko skraćivanje snimka (`Cut`) | `REQ-48`, `49`; `TR-SW-29`, `50` | [`dataflow_DF-4.md`](./diagrams/dataflow_DF-4.md) / [`.png`](./diagrams/dataflow_DF-4.png) |
+| **DF-5** | Komande i metapodaci (C&C / Metadata): prijava, lista, `Kvalitet slike`, `13` SSE događaja | `REQ-01`–`04`, `08`–`22`, `50`–`76`; `TR-SW-01`–`06`, `31`–`42`, `46`, `48`, `49` | [`dataflow_DF-5.md`](./diagrams/dataflow_DF-5.md) / [`.png`](./diagrams/dataflow_DF-5.png) |
+| **DF-6** | EPG: dobavljanje sa OTT MW REST servera, keš (`30 min`/`60 s`) i prikaz | `REQ-02`, `14`, `15`, `18`, `19`, `72`; `TR-SW-13`, `31`, `38` | [`dataflow_DF-6.md`](./diagrams/dataflow_DF-6.md) / [`.png`](./diagrams/dataflow_DF-6.png) |
 
 ---
 
 ## 2. Gde je demux u OTT prijemniku
 
-U broadcast prijemniku **hardverski demux** filtrira TS pakete po PID-u (Predavanje 2). U OTT prijemniku to ne postoji, ali Predavanje 2 naglašava: *„A demux still exists conceptually, but it is often implemented as a software demux… the software demux splits the received streams and sends audio and video data toward the corresponding decoders.”* U O03 razdvajanje se odvija u dva koraka:
+U broadcast prijemniku **hardverski demux** filtrira TS pakete po PID-u (Predavanje 2). U našem OTT prijemniku klasični TS/PID demux ne postoji, već je uloga raspoređena u skladu sa Predavanjem 2 (*„software demux”*) i Predavanjem 4 (*„OTT commonly stores separate tracks”*):
 
-1. **Razdvajanje na nivou traka — head-end i Shaka Player:** OTT ne multipleksira sve u jedan tok (*„OTT commonly stores separate tracks”*). Video i audio su odvojeni *AdaptationSet*-ovi sa sopstvenim `.m4s` segmentima (odluka AD-08). Shaka Player svaki tip dodaje u poseban MSE `SourceBuffer`.
-2. **Demux kontejnera — A/V SDK pregledača:** MSE parsira fMP4/CMAF (`moof`/`mdat`), izdvaja H.264 i AAC jedinice sa PTS/DTS i predaje ih dekoderima.
+1. **Razdvajanje na nivou traka — head-end i Shaka Player:** Video (`v1080–v360`) i audio su odvojeni *AdaptationSet*-ovi sa poravnatim `.m4s` segmentima (`2 s`, odluka `AD-08`). Shaka Player `5.3.6` (`abr.enabled = false`) predaje svaki tip u poseban MSE `SourceBuffer`.
+2. **Raspakivanje kontejnera — MSE pregledača:** MSE u Chromium-u raspakuje fMP4/CMAF (`moof`/`mdat`) u H.264 AVC i AAC-LC jedinice sa PTS/DTS vremenskim oznakama i predaje ih dekoderima.
 
-**Naš middleware ne demultipleksira.** XOR-128 radi nad celim segmentom, pa su segmenti za `Stream RX`, `PVR Writer`/`Reader` i kripto modul neprozirni blokovi. Jedina provera sadržaja je ISO BMFF potpis posle dešifrovanja (`TR-SW-17`). To je u skladu sa instrukcijama: biblioteka sme da preuzme demux i dekodiranje, jer zadatak O03 traži zaštitu i snimanje, a ne sopstveni parser kontejnera.
-
-**Titlovi** nisu deo zahteva (nema ih ni u jednom US/REQ), pa ih nema ni u dijagramima. Ako ih tim doda, bili bi još jedna traka (WebVTT *AdaptationSet*) koju Shaka Player prikazuje kao tekstualnu traku.
+**C++ middleware ne demultipleksira.** XOR-128 radi nad celim segmentom (`out[i] = in[i] XOR key[i mod 16]`), pa su segmenti za `LiveReceiver`, `PvrControl` i `SystemCryptoPal` neprozirni binarni blokovi. Jedina provera sadržaja jeste ISO BMFF potpis (`moof`+`mdat`) posle dešifrovanja u `SystemCryptoPal` (`util/mp4::looksLikeMediaSegment`, `TR-SW-09`, `TR-SW-11`, `TR-SW-26`). Titlovi nisu deo zahteva.
 
 ---
 
-## 3. DF-1 — Live TV na zaštićenom kanalu i rotacija ključa
+## 3. Objedinjeni Dataflow / Signal Path dijagram
 
 ```mermaid
-%%{init: {"flowchart": {"nodeSpacing": 26, "rankSpacing": 40, "padding": 10, "wrappingWidth": 240, "curve": "basis"}, "themeVariables": {"fontFamily": "Ubuntu, Noto Sans, DejaVu Sans, sans-serif", "fontSize": "14px"}}}%%
-flowchart TB
-  subgraph EXT["Izvan uređaja (simulirano)"]
-    SRC[("<b>Mediji CH1–CH4</b><br/>na disku head-end-a<br/>(pripremljeni iz 4 HLS izvora,<br/>FFmpeg 1080p · 2 s segmenti)")]
-    HE["<b>DASH head-end</b><br/>channels.json · petlja (klizni MPD)<br/>CH1–CH3 XOR-128 · X-Key-Id<br/>CH4 bez enkripcije"]
-    SRV["<b>OTT MW REST</b><br/>GET CHANNEL KEY"]
+%%{init: {"flowchart": {"nodeSpacing": 18, "rankSpacing": 24, "padding": 18, "subGraphTitleMargin": {"top": 14, "bottom": 22}, "wrappingWidth": 190, "curve": "basis"}, "themeVariables": {"fontFamily": "Ubuntu, Noto Sans, DejaVu Sans, sans-serif", "fontSize": "13px"}}}%%
+flowchart LR
+
+  subgraph EXT["1. Head-end (P3 · headend.py)"]
+    SRV["<b>OTT MW REST (:8080)</b><br/>login · services · epg<br/>channels/{ch}/key · /admin/*"]
+    HE["<b>DASH + LinkShaper</b><br/>ABR v1080–v360 · 2 s<br/>CH1–CH3 XOR-128 · CH4 · yt_dl"]
+  end
+
+  subgraph MW["2. Middleware / AL + PAL (P2 o03_receiver)"]
+    MWC["<b>MW Kontrolni moduli</b><br/>Receiver · ServiceControl<br/>EpgControl · Reminder · Setup"]
+    RX["<b>LiveReceiver + AbrController</b><br/>EWMA 0.5/0.15 · 2,5 s timeout<br/>NoSignalNet 5 s / Key 2 s"]
+    CR["<b>SystemCryptoPal (CA)</b><br/>XOR-128 · moof/mdat provera<br/>sys_mem/keys/*.keys.json (0600)"]
+  end
+
+  subgraph BUF["3. Baferi i Disk (RAM / ext4)"]
+    STATE[("<b>Stanje & EPG keš</b><br/>session.token · settings.json<br/>EPG 24 h (30 min/60 s) · schedule")]
+    RAM[("<b>Live RAM keš</b><br/>40 segmenata (n, rep)<br/>segmentReady CV")]
+    DISK[("<b>PvrControl + Disk ext4</b><br/>pvrQueue 16 · writer_/slate_ 2 s<br/>p00x/ · recording.json · Copy/Cut")]
+  end
+
+  subgraph APP["4. Apps + Media Player (P1 Chromium --kiosk)"]
+    UI["<b>Live TV Web App (MVP)</b><br/>Router · Ekrani · Banner · OSD<br/>3 s ABR notice · Dijalozi"]
+    SH["<b>:8091 + Shaka 5.3.6 + MSE</b><br/>abr.enabled=false · selectVariantTrack<br/>fMP4 → H.264/AAC · Web Audio"]
+  end
+
+  subgraph PRES["5. Drivers / HAL Izlaz"]
+    OUT["<b>VDEC / ADEC → Izlaz</b><br/>GPU (DRM/KMS) → HDMI<br/>ALSA/PipeWire (Mono/Stereo)"]
+  end
+
+  %% C&C / Metadata (isprekidane strelice)
+  SRV -. "A: HTTP/JSON<br/>+ Bearer" .-> MWC
+  MWC <-. "čita/piše" .-> STATE
+  MWC <-. "B: :8090 REST<br/>/ 13 SSE" .-> UI
+  SRV -. "C: GET key<br/>(zap/rot./2 s)" .-> RX
+  MWC -. "D: zap / cap<br/>/ rec" .-> RX
+  UI -. "load /<br/>selectVariantTrack" .-> SH
+
+  %% Data path — Live + ABR (debele strelice 1-5)
+  HE == "1: .mpd · init-{rep}<br/>{rep}/{n}.m4s" ==> RX
+  RX <-. "2: decryptLive" .-> CR
+  RX == "3: dešifrovano" ==> RAM
+  RAM == "4: :8091<br/>/media/live/*" ==> SH
+  SH == "5: YUV / PCM" ==> OUT
+
+  %% Data path — PVR snimanje, ključevi i offline reprodukcija (6-8)
+  RX == "6: enkript. /<br/>slate 2 s" ==> DISK
+  CR <-. "7: .keys.json /<br/>offline / ERR_KEY" .-> DISK
+  DISK == "8: :8091<br/>/media/playback/*" ==> SH
+
+  classDef sim fill:#ffedd5,stroke:#ea580c,stroke-width:1.5px,color:#4a1d05
+  classDef mw fill:#dbeafe,stroke:#2563eb,stroke-width:1.5px,color:#0b1f4d
+  classDef pal fill:#e0e7ff,stroke:#4338ca,stroke-width:1.5px,color:#1e1b4b
+  classDef buf fill:#fef9c3,stroke:#ca8a04,stroke-width:1.8px,color:#422006
+  classDef out fill:#dcfce7,stroke:#16a34a,stroke-width:1.5px,color:#0b3d1c
+
+  class SRV,HE sim
+  class MWC,RX,UI mw
+  class CR pal
+  class STATE,RAM,DISK buf
+  class SH,OUT out
+
+  style EXT fill:#fff7ed,stroke:#c2410c,stroke-width:1.5px,stroke-dasharray:5 4,color:#7c2d12
+  style MW fill:#f0f9ff,stroke:#0369a1,stroke-width:1.5px,color:#0c4a6e
+  style BUF fill:#fefce8,stroke:#a16207,stroke-width:1.5px,color:#713f12
+  style APP fill:#eef2ff,stroke:#4338ca,stroke-width:1.5px,color:#1e1b4b
+  style PRES fill:#f0fdf4,stroke:#15803d,stroke-width:1.5px,color:#14532d
+```
+
+Slika za PDF / slajdove: [`diagrams/dataflow_signal_path.png`](./diagrams/dataflow_signal_path.png) ([`.svg`](./diagrams/dataflow_signal_path.svg)).
+
+---
+
+## 4. Tabela tokova, bafera i izuzetaka (za objedinjeni dijagram)
+
+### 4.1 Pregled putanja (`1`–`8` Data i `A`–`D` C&C / Metadata)
+
+| Tok | Putanja | Format / protokol | Napomena i obrada grešaka |
+| :--- | :--- | :--- | :--- |
+| **1** | Head-end (`LinkShaper`) → `LiveReceiver` | HTTP/1.1 `.mpd`, `init-{rep}.mp4`, `{rep}/{n}.m4s` (`2 s`, `v1080–v360`) | Preuzima se `libcurl`-om; za video iznad najnižeg kvaliteta važi `2,5 s` timeout (`TR-SW-48`). `AbrController` meri bajtove/vreme i bira `{rep}` (poštujući `cap_height`). |
+| **2** | `LiveReceiver` ↔ `SystemCryptoPal` | `decryptLive()` (XOR-128 + `moof`/`mdat` provera) | Neuspeh (`moof`/`mdat` nedostaje) → `NoSignalWrongKey`, retry `GET key` svake `2 s`; mreža `> 5 s` → `NoSignalNetwork`, retry `0,5 s` (`TR-SW-11`, `TR-SW-12`). |
+| **3–4** | `LiveReceiver` → `Live RAM keš (40)` → `:8091` → Shaka/MSE | `HTTP 200` `/media/live/{ch}/{rep}/{n}.m4s`, fMP4 u 2 `SourceBuffer`-a | Keš indeksiran po `(n, rep)`. Shaka (`abr.enabled = false`) traži kvalitet koji odredi MW; zahtev za višim kvalitetom posle ABR pada vraća `404` (`TR-SW-49`). |
+| **5** | Shaka/MSE → `VDEC/ADEC` → HDMI/Audio | `YUV` + `PCM` (`Mono`/`Stereo` Web Audio downmix) | A/V sinhronizacija $\le 150\text{ ms}$ (`NFR-11`). |
+| **6** | `LiveReceiver` → `PvrControl` + Disk (`ext4`) | `pvrQueue = 16`, `p00x/`, `recording.json`, `writeDurable` | Šifrovani segmenti se ne dekriptuju pri snimanju (`CH4` dobija lokalni ključ `key_id < 0`); `NoSignal` pokreće `slate_` nit (`2 s` crni segment); promena kanala/ABR kvaliteta/pauza otvara novi `p00x` (`TR-SW-16`–`20`, `TR-SW-50`). `Copy`/`Cut` rade direktno na enkriptovanom disku (`TR-SW-28`, `TR-SW-29`). |
+| **7–8** | Disk + `SystemCryptoPal` → `:8091` → Shaka/MSE | `.keys.json` (`0600`) + `/media/playback/{id}/p00x/*.m4s` | Offline i online reprodukcija bez head-end-a; nedostajući ili neispravan `.keys.json` → HTTP `403` + SSE `KEY_ERROR` (`TR-SW-24`–`26`). |
+| **A–D** | OTT MW REST ↔ `MW Kontrolni moduli` / `RX` ↔ `UI` | `:8080` JSON+Bearer, `:8090` REST + `13` SSE događaja | `C&C` i `Metadata` potpuno odvojeni od `:8091` Data putanje. EPG se kešira `24 h` (`30 min` / `60 s` retry); `QUALITY_CHANGED` pokreće `selectVariantTrack` i `#notice` na `3000 ms`, `REC_SPACE_LOW` prikazuje `6 s` upozorenje, `SCHEDULE_END_REMINDER` otvara `ExtendDialog`. |
+
+### 4.2 Baferi i zaštite u putanji signala
+
+| Bafer / ograničenje | Veličina / prag | Uloga |
+| :--- | :--- | :--- |
+| `LiveReceiver` RAM keš | `40` segmenata `(n, rep)` | Besprekidno napajanje `:8091` i brza promena ABR kvaliteta bez ponovnog skidanja istog segmenta |
+| `PvrControl::pvrQueue` | `16` elemenata (`~32 s`) | Producer–Consumer odvajanje sporog `fsync` diska od Live toka (`NFR-10`, `TR-SW-15`) |
+| Pragovi slobodnog prostora | `500 MB` stop / `60 min` upozorenje (`StoragePal`) | Upozorenje (`REC_SPACE_LOW`) kad oprezna `1080p` procena padne ispod `60 min` uz nastavak; stop (`507` / `REC_DISK_LOW`) ispod `500 MB` (`NFR-13`) |
+| Izolacija ključeva | `sys_mem/keys/` (`0700`/`0600`) | Ključevi za Live žive samo u RAM-u sesije, a za snimke isključivo u `SystemCryptoPal` (`NFR-07`) |
+
+---
+
+## 5. DF-1 — Live TV na zaštićenom kanalu, ABR, rotacija ključa i pogrešan ključ
+
+```mermaid
+%%{init: {"flowchart": {"nodeSpacing": 20, "rankSpacing": 26, "padding": 10, "wrappingWidth": 185, "curve": "basis"}, "themeVariables": {"fontFamily": "Ubuntu, Noto Sans, DejaVu Sans, sans-serif", "fontSize": "14px"}}}%%
+flowchart LR
+  subgraph EXT["Izvan uređaja (headend.py · :8080)"]
+    HE["<b>DASH + LinkShaper + yt_dl</b><br/>ABR v1080–v360 (2 s) · klizni MPD<br/>CH1–3 XOR-128 (X-Key-Id) · CH4 otvoren"]
+    SRV["<b>OTT MW REST (:8080)</b><br/>GET /api/v1/channels/{ch}/key<br/>(rotacija na 16 s)"]
   end
 
   subgraph REC["RECEPTION — CPU"]
-    NIC["<b>NIC</b><br/>TCP/IP"]
-    RX["<b>Stream RX</b><br/>Producer · libcurl"]
-    Q1[("<b>liveQueue</b><br/>bounded buffer · RAM")]
+    RX["<b>NIC + LiveReceiver + AbrController</b><br/>EWMA 0.5/0.15 · libcurl (5 s / 2,5 s ABR)<br/>start liveEdge-3 · skok &gt;10"]
   end
 
-  subgraph PROC["PROCESSING"]
-    CRY["<b>I_SystemCryptoPAL</b><br/>XOR-128 dekripcija<br/>Consumer"]
-    KEY[("<b>Ključevi aktivnog kanala</b><br/>RAM · trenutni + sledeći<br/>(brišu se pri promeni kanala)")]
-    NS["<b>No Signal</b><br/>pogrešan ključ: provera<br/>moof/mdat ne prolazi"]
-    LMS["<b>I_LocalMediaStream</b><br/>/media/live/…"]
-    DJS["<b>Shaka Player</b><br/>bira video / audio<br/>AdaptationSet"]
-    DMX["<b>SW Demux</b><br/>MSE SourceBuffer<br/>fMP4 parser pregledača"]
+  subgraph PROC["PROCESSING (o03_receiver + Chromium)"]
+    SVC["<b>Receiver / ServiceControl</b><br/>zap (500 ms) · cap_height · OttClient"]
+    KEY[("<b>RAM ključevi sesije</b><br/>current + next<br/>(bez keša po kanalu)")]
+    CRY["<b>SystemCryptoPal</b><br/>decryptLive() XOR-128<br/>provera moof/mdat"]
+    NS["<b>NoSignal / ABR događaji</b><br/>SIGNAL_LOST/RESTORED · QUALITY_CHANGED"]
+    LMS["<b>RAM keš (40 (n, rep)) + :8091</b><br/>segmentReady (1,5 s / edge-25)<br/>HTTP :8091 /media/live/{ch}/{rep}/"]
+    PL["<b>Shaka 5.3.6 (abr=off) + Browser MSE</b><br/>selectVariantTrack · tol=0<br/>fMP4 raspakivanje → H.264 / AAC"]
     VDEC["<b>VDEC</b><br/>H.264"]
-    ADEC["<b>ADEC</b><br/>AAC"]
-    SVC["<b>Service Control</b><br/>start kanala · zap<br/>(posle debounce-a 500 ms)"]
-    PRM["<b>Player & Route Manager</b>"]
-    OTTC["<b>I_OttMiddlewareClient</b><br/>+ token"]
+    ADEC["<b>ADEC + Web Audio</b><br/>AAC · Mono/Stereo"]
   end
 
   subgraph PRES["PRESENTATION"]
-    OSD["<b>Web OSD</b><br/>Banner · Volume · REC"]
-    GPU["<b>GPU</b><br/>kompozicija<br/>video + OSD"]
-    HDMI["<b>HDMI TX</b><br/>ekran"]
-    SPK["<b>Zvučnici</b>"]
+    OSD["<b>Web OSD</b><br/>Banner (kvalitet) · No Signal<br/>donje obaveštenje 3 s (ABR pad)"]
+    OUT["<b>GPU (DRM/KMS) → HDMI TX</b><br/>YUV 4:2:0 + RGBA"]
+    SPK["<b>ALSA / PipeWire</b><br/>zvučnici"]
   end
 
-  SRC ==>|"0 · čitanje sa diska<br/>(indeks mod broj segmenata)"| HE
-  HE ==>|"1 · HTTP GET .m4s<br/>(enkriptovano)"| NIC
-  NIC ==>|"2 · TCP soket"| RX
-  RX ==>|"3 · segment + key_id"| Q1
-  Q1 ==>|"4 · pop"| CRY
-  CRY ==>|"5 · dešifrovan fMP4"| LMS
-  CRY -.->|"F · pogrešan ključ"| NS
-  NS -.->|"G · poruka"| OSD
-  LMS ==>|"6 · HTTP localhost<br/>.mpd · init.mp4 · .m4s"| DJS
-  DJS ==>|"7 · appendBuffer"| DMX
-  DMX ==>|"8 · H.264 AU"| VDEC
-  DMX ==>|"9 · AAC okviri"| ADEC
-  VDEC ==>|"10 · YUV 4:2:0 + PTS"| GPU
-  OSD ==>|"11 · RGBA sloj"| GPU
-  GPU ==>|"12"| HDMI
-  ADEC ==>|"13 · PCM + PTS<br/>lipsync ≤ 150 ms"| SPK
+  HE ==>|"1 · HTTP/1.1 GET {rep}/{n}.m4s"| RX
+  RX ==>|"2 · encrypted .m4s + key"| CRY
+  CRY ==>|"3 · plain fMP4 (n, rep)"| LMS
+  LMS ==>|"4 · HTTP :8091 MPD/init/.m4s"| PL
+  PL ==>|"5 · H.264 AU"| VDEC
+  PL ==>|"6 · AAC okviri"| ADEC
+  VDEC ==>|"7 · YUV + PTS"| OUT
+  OSD ==>|"8 · RGBA sloj"| OUT
+  ADEC ==>|"9 · PCM + PTS (≤150 ms)"| SPK
 
-  SVC -.->|"A1 · start Live TV / promena kanala"| PRM
-  RX -.->|"A2 · rotacija (prelaz na keširani<br/>sledeći) ili oporavak mreže"| PRM
-  PRM -.->|"B"| OTTC
-  OTTC -.->|"C · GET CHANNEL KEY<br/>(token, key_id)"| SRV
-  SRV -.->|"D · trenutni + sledeći ključ"| KEY
-  KEY -.->|"E"| CRY
+  SVC -.->|"A1 · zap() / setCapHeight()"| RX
+  SVC -.->|"B · GET KEY (Bearer)"| SRV
+  RX -.->|"A2 · next promote / retry"| SRV
+  SRV -.->|"C · {current, next}"| KEY
+  KEY -.->|"D · 128 B ključ"| CRY
+  CRY -.->|"E · moof/mdat greška / ABR"| NS
+  NS -.->|"F · SSE stanje / QUALITY_CHANGED"| OSD
 
-  class RX,CRY,LMS,SVC,PRM,OTTC,OSD impl
-  class DJS,DMX lib
+  class RX,CRY,LMS,SVC,OSD impl
+  class PL lib
   class HE,SRV sim
-  class SRC buf
-  class NIC,VDEC,ADEC,GPU,HDMI,SPK hw
-  class Q1,KEY buf
+  class VDEC,ADEC,OUT,SPK hw
+  class KEY buf
   class NS err
-  classDef err fill:#fee2e2,stroke:#dc2626,stroke-width:1.5px,color:#450a0a
   classDef impl fill:#dbeafe,stroke:#2563eb,stroke-width:1.5px,color:#0b1f4d
   classDef lib fill:#dcfce7,stroke:#16a34a,stroke-width:1.5px,color:#0b3d1c
   classDef sim fill:#ffedd5,stroke:#ea580c,stroke-width:1.5px,color:#4a1d05
@@ -126,158 +206,142 @@ flowchart TB
   style PRES fill:#f0fdf4,stroke:#15803d,stroke-width:1.5px,color:#14532d
 ```
 
-Slika za slajd: [`diagrams/dataflow_DF-1.png`](./diagrams/dataflow_DF-1.png)
+Slika za slajd: [`diagrams/dataflow_DF-1.png`](./diagrams/dataflow_DF-1.png) ([`.svg`](./diagrams/dataflow_DF-1.svg)).
 
 | # | Producent → potrošač | Format / protokol | Vlasnik bafera / napomena |
 | :--- | :--- | :--- | :--- |
-| 0 | Disk head-end-a → head-end | lokalni MPEG-DASH segmenti CH1–CH4 (jednokratno pripremljeni iz 4 HLS izvora, `FFmpeg` 1920×1080, 2 s); petlja preko kliznog live MPD-a | Demo ne zavisi od interneta (Q-110); CH1–CH3 se šifruju XOR-128, CH4 ostaje nekriptovan (Q-111) |
-| 1–2 | Head-end → NIC → `Stream RX` | HTTP GET preko TCP/IP; enkriptovani video i audio `.m4s` + zaglavlje `X-Key-Id` | `Stream RX` je **Producer**; preuzima 2–4 segmenta unapred |
-| 3–4 | `Stream RX` → `liveQueue` → kripto modul | enkriptovani segment + `key_id` | `liveQueue` je ograničen red (mutex + condvar) u vlasništvu `Player & Route Manager`-a; dekripcija je **Consumer** |
-| 5–6 | kripto → `I_LocalMediaStream` → Shaka Player | dešifrovan fMP4; HTTP `localhost` | Ključ ne napušta MW/PAL (AD-02) |
-| 7–9 | Shaka Player → SW demux → VDEC / ADEC | `appendBuffer`; H.264 AU i AAC okviri sa PTS/DTS | MSE baferi pripadaju pregledaču |
-| 10–13 | Dekoderi → GPU / zvučnici; OSD → GPU | YUV 4:2:0 + PTS; RGBA OSD; PCM | Kompozicija video + OSD → HDMI; lipsync ≤ 150 ms (`NFR-11`) |
-| A1, B–E | Prvi ključ kanala | start Live TV ili promena kanala → `GET CHANNEL KEY` (token, `channel_id`, `key_id`) → ključ u RAM | Pre dešifrovanja prvog segmenta novog kanala (`REQ-03`, `REQ-08`, `UC-02` korak 2). Pri brzom listanju ključ se traži samo za kanal na kome se korisnik zaustavio (debounce 500 ms, `REQ-09`) |
-| A2, B–E | Rotacija ključa / oporavak mreže | novi `X-Key-Id` → odmah se koristi **keširani sledeći** ključ → `GET CHANNEL KEY` vraća novi par (trenutni + sledeći) | Nema čekanja na REST pri rotaciji, pa slika ne puca (`REQ-04`, `TR-SW-07`). Posle prekida mreže isti tok se pokreće po oporavku (`UC-01` A3) |
-| F–G | Pogrešan ključ | dešifrovani segment ne prolazi proveru `moof`/`mdat` | Prosleđivanje se prekida, na ekranu **"No Signal"** (`REQ-04`, `TR-SW-07`, `TC-49`; demo opcija head-end-a) |
+| 1 | Head-end (`headend.py` + `LinkShaper`) → `LiveReceiver` | HTTP/1.1 GET (`libcurl`, `5000 ms` opšti / `2500 ms` ABR video timeout); MPD (`v1080–v360`), `init-{rep}.mp4`, `{rep}/{n}.m4s` | Start od `liveEdge - 3` (`6 s`); pri zaostajanju `> 10` segmenata preskok napred (`TR-SW-07`). `AbrController` spušta kvalitet odmah pri sporom/nedovoljnom segmentu i podiže oprezno posle `3` stabilna (`TR-SW-48`). |
+| 2–3 | `LiveReceiver` → `SystemCryptoPal` → RAM keš (`40`) | Enkriptovani `.m4s` + 16 B ključ → dešifrovan fMP4 (`moof`+`mdat` OK) | RAM keš `kCacheSegments = 40` indeksiran po `(n, rep)` u aktivnoj `Session` (bez deljenog keša ključeva između kanala, `TR-SW-08`, `TR-SW-09`). |
+| 4 | RAM keš / `LocalMediaStream (:8091)` → Shaka Player `5.3.6` | Lokalni multi-rep MPD, `init-{rep}.mp4` i `{rep}/{n}.m4s` | `:8091` čeka do `1500 ms` ili nudi `404` pri zahtevu za višim kvalitetom posle ABR pada (`TR-SW-49`); Shaka (`abr.enabled=false`) poziva `selectVariantTrack()`. |
+| 5–9 | Shaka + Browser MSE → VDEC / ADEC (+ Web Audio) → GPU / zvučnici | fMP4 raspakivanje → H.264 AU / AAC-LC → `YUV 4:2:0` + `RGBA OSD` → HDMI; `PCM` → ALSA/PipeWire | A/V lipsync $\le 150\text{ ms}$ (`NFR-11`); Mono/Stereo downmix preko Web Audio API-ja (`TR-SW-41`). |
+| A1, B–D | Kontrola ključeva i ABR granice | `GET /api/v1/channels/{ch}/key` (`Bearer`, `{current, next}`); `setCapHeight()` | Pri startu/zap-u uzimaju se oba ključa; pri rotaciji (`16 s`) `nextKey` se promoviše bez čekanja (`TR-SW-10`). Svi ABR nivoi dele isti `key_id` po `n`. |
+| E–F | `NoSignal` / `QUALITY_CHANGED` | `wrong_key` (`2 s` retry) / `network` (`> 5 s`, `0,5 s` retry); `QUALITY_CHANGED` | SSE `QUALITY_CHANGED (network)` prikazuje donje obaveštenje `#notice` na `3000 ms` (`TR-SW-49`); `SIGNAL_RESTORED` nosi trenutni `quality`. |
 
 ---
 
-## 4. DF-2 — Live TV i paralelno zaštićeno snimanje
+## 6. DF-2 — Live TV, paralelno zaštićeno snimanje i `SIGNAL LOST`
 
 ```mermaid
-%%{init: {"flowchart": {"nodeSpacing": 26, "rankSpacing": 40, "padding": 10, "wrappingWidth": 240, "curve": "basis"}, "themeVariables": {"fontFamily": "Ubuntu, Noto Sans, DejaVu Sans, sans-serif", "fontSize": "14px"}}}%%
-flowchart TB
+%%{init: {"flowchart": {"nodeSpacing": 26, "rankSpacing": 42, "padding": 10, "wrappingWidth": 195, "curve": "basis"}, "themeVariables": {"fontFamily": "Ubuntu, Noto Sans, DejaVu Sans, sans-serif", "fontSize": "14px"}}}%%
+flowchart LR
   subgraph EXT["Izvan uređaja (simulirano)"]
-    HE["<b>DASH head-end</b><br/>kanal A → kanal B<br/>XOR-128 · X-Key-Id"]
+    HE["<b>DASH head-end (:8080)</b><br/>Kanal A → Kanal B · ABR<br/>XOR-128 · X-Key-Id"]
   end
 
   subgraph REC["RECEPTION — CPU"]
-    NIC["<b>NIC</b><br/>TCP/IP"]
-    RX["<b>Stream RX</b><br/>Producer · grana segmente"]
+    RX["<b>NIC + LiveReceiver::run()</b><br/>validira moof/mdat,<br/>grana Live i Sink"]
   end
 
-  subgraph PROC["PROCESSING"]
-    Q1[("<b>liveQueue</b><br/>RAM")]
-    Q2[("<b>pvrQueue</b><br/>RAM · samo dok traje snimanje")]
-    LIVE["<b>Live putanja</b><br/>dekripcija → Shaka Player → SW demux<br/>→ dekoderi → GPU (DF-1)"]
-    PVRW["<b>PVR Writer</b><br/>Consumer · bez dešifrovanja<br/>CH4 → lokalni XOR slučajnim ključem<br/>(novi ključ po bloku, key_id &lt; 0)<br/>SPACE = pauza → segment se odbacuje"]
-    PVRC["<b>PVR Control</b><br/>indeks snimka · periodi"]
-    CRY["<b>I_SystemCryptoPAL</b><br/>appendKeyEntry / closeKeyEntry"]
-    STG["<b>I_StoragePAL</b><br/>statvfs ≥ 500 MB · fsync"]
-    SVC["<b>Service Control</b><br/>zap kanal A → B"]
-    PRM["<b>Player & Route Manager</b>"]
+  subgraph PROC["PROCESSING (o03_receiver)"]
+    CACHE[("<b>RAM keš (40)</b><br/>dešifrovano (n, rep)")]
+    LIVE["<b>Live putanja</b><br/>:8091 → Shaka → MSE<br/>→ GPU/Audio (DF-1)"]
+    Q2[("<b>pvrQueue (kQueueLimit = 16)</b><br/>RAM · RecState::Recording")]
+    PVRW["<b>PvrControl::writer_</b><br/>CH1–3 bez dekripcije · ABR p00x<br/>CH4 → xorInPlace (key_id &lt; 0)<br/>SPACE pauza → odbacuje"]
+    SLATE["<b>PvrControl::slate_ (2 s)</b><br/>NoSignal: uklanja sidx,<br/>tfdt/mfhd → SIGNAL LOST"]
+    CRY["<b>SystemCryptoPal</b><br/>recordSegmentKey()"]
+    FIL["<b>StoragePal + util/files</b><br/>statvfs ≥500 MB / 60 min · fsync"]
+    BUS["<b>EventBus → SSE</b><br/>REC_STATUS · REC_DISK_LOW · REC_SPACE_LOW"]
   end
 
-  subgraph MEM["SHARED MEMORY — Flash / Disk"]
-    SEG[("<b>recordings/&lt;naziv&gt;/</b><br/>init_n.mp4 · seg_xxxxx.m4s<br/>ENKRIPTOVANO")]
-    META[("<b>recording.json</b><br/>vlasnik · kanal · periodi")]
-    KT[("<b>sys_mem/keys/&lt;id&gt;.keys.json</b><br/>segment_start/end · channel_id<br/>key_id · key_hex")]
+  subgraph MEM["SHARED MEMORY — Disk (data_root)"]
+    SEG[("<b>recordings/naziv/p00x/</b><br/>init-*.mp4 · NNNNNN.m4s<br/>ENKRIPTOVANO")]
+    META[("<b>recording.json</b><br/>recording_id · owner<br/>periods[] (PTO, rep, w/h, bitrate)")]
+    KT[("<b>sys_mem/keys/id.keys.json</b><br/>(0700/0600) opsezi ključeva")]
   end
 
-  HE ==>|"1 · HTTP GET .m4s"| NIC
-  NIC ==>|"2"| RX
-  RX ==>|"3a · kopija ka Live"| Q1
-  Q1 ==>|"4a"| LIVE
-  RX ==>|"3b · ista enkriptovana kopija"| Q2
-  Q2 ==>|"4b"| PVRW
-  PVRW ==>|"5 · write + fsync"| STG
-  STG ==>|"6"| SEG
-  PVRW -.->|"A · (channel_id, key_id)"| PVRC
-  PVRC -.->|"B · novi unos pri<br/>rotaciji / promeni kanala"| CRY
-  CRY -.->|"C · atomičan upis"| KT
-  PVRC -.->|"D · indeks segmenata"| META
-  SVC -.->|"E · zap"| PRM
-  PRM -.->|"F · novi URL kanala B"| RX
-  PRM -.->|"G · nastavi u isti snimak<br/>(novi period)"| PVRC
-  STG -.->|"H · &lt; 500 MB → stop"| PVRC
+  HE ==>|"1 · HTTP/1.1 GET .m4s"| RX
+  RX ==>|"2a · plain fMP4"| CACHE
+  CACHE ==>|"3a · :8091"| LIVE
+  RX ==>|"2b · onLiveSegment()<br/>(encrypted .m4s + rep + key)"| Q2
+  Q2 ==>|"3b · pop"| PVRW
+  PVRW ==>|"4 · writeDurable"| FIL
+  SLATE ==>|"4' · 2 s slate"| FIL
+  FIL ==>|"5 · POSIX fsync"| SEG
 
-  class RX,PVRW,PVRC,CRY,STG,SVC,PRM impl
+  RX -.->|"A · NoSignal / zap / ABR / key"| PVRW
+  PVRW -.->|"B · key opseg"| CRY
+  SLATE -.->|"B' · key_id = 0"| CRY
+  CRY -.->|"C · atomicWrite"| KT
+  PVRW -.->|"D · p00x u recording.json"| META
+  FIL -.->|"E · &lt;60 min / &lt;500 MB"| BUS
+
+  class RX,PVRW,SLATE,CRY,FIL,BUS impl
   class LIVE lib
   class HE sim
-  class NIC hw
-  class Q1,Q2,SEG,META,KT buf
+  class CACHE,Q2,SEG,META,KT buf
   classDef impl fill:#dbeafe,stroke:#2563eb,stroke-width:1.5px,color:#0b1f4d
   classDef lib fill:#dcfce7,stroke:#16a34a,stroke-width:1.5px,color:#0b3d1c
   classDef sim fill:#ffedd5,stroke:#ea580c,stroke-width:1.5px,color:#4a1d05
-  classDef hw fill:#f5f5f4,stroke:#57534e,stroke-width:1.5px,color:#1c1917
   classDef buf fill:#fef9c3,stroke:#ca8a04,stroke-width:1.5px,color:#422006
-  classDef err fill:#fee2e2,stroke:#dc2626,stroke-width:1.5px,color:#450a0a
   style EXT fill:#fff7ed,stroke:#c2410c,stroke-width:1.5px,stroke-dasharray:6 4,color:#7c2d12
   style REC fill:#f0f9ff,stroke:#0369a1,stroke-width:1.5px,color:#0c4a6e
   style PROC fill:#f8fafc,stroke:#475569,stroke-width:1.5px,color:#0f172a
   style MEM fill:#fefce8,stroke:#a16207,stroke-width:1.5px,color:#422006
 ```
 
-Slika za slajd: [`diagrams/dataflow_DF-2.png`](./diagrams/dataflow_DF-2.png)
+Slika za slajd: [`diagrams/dataflow_DF-2.png`](./diagrams/dataflow_DF-2.png) ([`.svg`](./diagrams/dataflow_DF-2.svg)).
 
 | # | Producent → potrošač | Format / protokol | Vlasnik bafera / napomena |
 | :--- | :--- | :--- | :--- |
-| 3a–4a | `Stream RX` → `liveQueue` → Live putanja | kao DF-1 | Gledanje se ne prekida (`REQ-20`) |
-| 3b–4b | `Stream RX` → `pvrQueue` → `PVR Writer` | **ista enkriptovana kopija** segmenta | `pvrQueue` postoji samo dok traje snimanje; `PVR Writer` je Consumer i **nikad ne dešifruje** (`NFR-06`). Segment **neenkriptovanog** kanala šifruje lokalno XOR-128 slučajnim ključem, koji se upisuje u `keys.json` kao i ostali (`TR-SW-10`, `TR-SW-13`, `TC-50`) |
-| 5–6 | `PVR Writer` → `I_StoragePAL` → disk | `seg_xxxxx.m4s` + `fsync` | Segment se upisuje pre unosa u indeks (AD-05), pa nestanak struje ostavlja čitljiv snimak (`NFR-09`) |
-| A–D | `PVR Control` → kripto modul → `keys.json`; indeks → `recording.json` | `(channel_id, key_id, key_hex, segment_start/end)` | Novi unos pri rotaciji ključa, promeni kanala i nastavku posle pauze (`TR-SW-13`) |
-| E–G | Promena kanala A → B | `zap` → novi URL za `Stream RX` → isti snimak, novi period | Snimanje se ne prekida (`REQ-23`); novi period u MPD-u (AD-04) |
-| — | „No Signal” tokom snimanja (bilo koji uzrok) | „SIGNAL LOST” segment, `key_id = 0` | Upisuje se umesto programa; OSD se ne snima (Q-35, Q-124, Q-125) |
-| H | `I_StoragePAL` → `PVR Control` | slobodno < 500 MB | Automatski stop, dotadašnji snimak ostaje (`REQ-24`) |
-| — | `SPACE` (pauza) | — | `PVR Writer` odbacuje segmente bez upisa (`REQ-25`) |
+| 3a–4a | `LiveReceiver` → RAM keš (`40`) → Live putanja | Kao `DF-1` | Gledanje uživo se ne prekida pokretanjem snimanja (`REQ-26`) |
+| 3b–4b | `LiveReceiver` → `pvrQueue (16)` → `PvrControl::writer_` | Isti **enkriptovani** `.m4s` + ključ + metapodaci aktivnog ABR nivoa (`CH4` dobija lokalni ključ `key_id = -1, -2, ...`) | Pri punom redu odbacuje se najstariji segment uz log upozorenja; tokom pauze (`SPACE`) `onLiveSegment()` odbacuje segmente (`TR-SW-15`, `TR-SW-16`) |
+| 5–6 | `writer_` / `slate_` → `util/files::writeDurable` → disk | `p00x/init-{video,audio}.mp4` i `p00x/{video,audio}/NNNNNN.m4s` + `fsync` | Segment se upisuje trajno pre ažuriranja indeksa radi otpornosti na `SIGKILL` (`TR-SW-18`, `NFR-09`) |
+| 5', B' | `PvrControl::slate_` (`2 s`) → disk i `.keys.json` | ISO BMFF segment bez `sidx`, sa novim `tfdt`/`mfhd` i `key_id = 0` | U stanju `NoSignal` upisuje `"SIGNAL LOST"` sekvencu umesto programa (`TR-SW-20`) |
+| A–D | Promena kanala / **ABR kvaliteta** / rotacija / pauza | Novi `<Period>` (`p001/`, ...) sa `init`, `PTO` i `video_rep`/`width`/`height`/`bandwidth` u `recording.json`; `recordSegmentKey()` | Promena ABR kvaliteta otvara nov `Period` sa novim `init-video.mp4` (`TR-SW-50`, `REQ-76`); susedni segmenti istog ključa spajaju se u `.keys.json` (`TR-SW-17`, `TR-SW-19`) |
+| E | `StoragePal::freeMegabytes()` | POSIX `statvfs()` (< `60 min` / < `500 MB`) | Ispod `60 min` oprezne `1080p` procene jednom po snimku emituje `REC_SPACE_LOW` (`6 s` toast) uz nastavak snimanja; ispod `500 MB` odbija start sa `507 LOW_SPACE` ili zaustavlja aktivno snimanje razlogom `"disk_low"` uz SSE `REC_DISK_LOW` (`TR-SW-21`, `NFR-13`) |
 
 ---
 
-## 5. DF-3 — Reprodukcija snimka (online i offline)
+## 7. DF-3 — Reprodukcija snimka (online i offline) i obrada greške ključa
 
 ```mermaid
-%%{init: {"flowchart": {"nodeSpacing": 26, "rankSpacing": 40, "padding": 10, "wrappingWidth": 240, "curve": "basis"}, "themeVariables": {"fontFamily": "Ubuntu, Noto Sans, DejaVu Sans, sans-serif", "fontSize": "14px"}}}%%
-flowchart TB
-  subgraph MEM["SHARED MEMORY — Flash / Disk (bez mreže → radi offline)"]
-    SEG[("<b>recordings/&lt;naziv&gt;/</b><br/>enkriptovani seg_xxxxx.m4s")]
-    KT[("<b>sys_mem/keys/&lt;id&gt;.keys.json</b>")]
+%%{init: {"flowchart": {"nodeSpacing": 20, "rankSpacing": 26, "padding": 10, "wrappingWidth": 175, "curve": "basis"}, "themeVariables": {"fontFamily": "Ubuntu, Noto Sans, DejaVu Sans, sans-serif", "fontSize": "14px"}}}%%
+flowchart LR
+  subgraph MEM["SHARED MEMORY — Disk (data_root, radi offline)"]
+    SEG[("<b>recordings/naziv/p00x/</b><br/>init-*.mp4 · NNNNNN.m4s<br/>ENKRIPTOVANO")]
+    META[("<b>recording.json</b><br/>vlasnik · periods[] (rep, w/h)")]
+    KT[("<b>sys_mem/keys/id.keys.json</b><br/>(0600 · opsezi ključeva)")]
   end
 
-  subgraph PROC["PROCESSING"]
-    PVRR["<b>PVR Reader</b><br/>Producer na zahtev<br/>seek → granica segmenta"]
-    CRY["<b>Sistemska funkcija za dekriptovanje</b><br/>I_SystemCryptoPAL.decryptRecordingSegment<br/>provera: fajl · JSON · moof/mdat"]
-    LMS["<b>I_LocalMediaStream</b><br/>/media/playback/… · multi-Period MPD"]
-    DJS["<b>Shaka Player</b>"]
-    DMX["<b>SW Demux</b><br/>MSE SourceBuffer"]
-    VDEC["<b>VDEC</b>"]
-    ADEC["<b>ADEC</b>"]
-    ERR["<b>ERR_KEY_MISSING / ERR_KEY_INVALID</b><br/>isporuka se prekida"]
-    BUS["<b>Event Bus</b> → SSE"]
+  subgraph PROC["PROCESSING (o03_receiver + Chromium, bez mreže)"]
+    PVRC["<b>PvrControl</b><br/>openPlayback(owner) → 200/404/409<br/>playbackManifest() / playbackSegment()"]
+    CRY["<b>SystemCryptoPal</b><br/>decryptRecordingSegment(id, globalIdx)<br/>XOR-128 u RAM-u · moof/mdat"]
+    ERR["<b>ERR_KEY_MISSING / INVALID</b><br/>HTTP 403 · 1× SSE KEY_ERROR"]
+    LMS["<b>LocalMediaStream (:8091)</b><br/>/media/playback/{id}/...<br/>HTTP 200 fMP4 ili 403"]
+    PL["<b>Shaka 5.3.6 + Browser MSE</b><br/>Multi-Period MPD · seek ±5 s<br/>fMP4 raspakivanje → H.264 / AAC"]
+    VDEC["<b>VDEC</b><br/>H.264"]
+    ADEC["<b>ADEC + Web Audio</b><br/>AAC · Mono/Stereo"]
   end
 
   subgraph PRES["PRESENTATION"]
-    OSD["<b>Web OSD</b>"]
-    GPU["<b>GPU</b>"]
-    HDMI["<b>HDMI TX</b>"]
-    SPK["<b>Zvučnici</b>"]
+    OSD["<b>PlaybackScreen (Web OSD)</b><br/>4 s auto-hide · poruka greške"]
+    OUT["<b>GPU (DRM/KMS) → HDMI TX</b>"]
+    SPK["<b>ALSA / PipeWire</b>"]
   end
 
-  DJS ==>|"1 · GET seg_k (± 5 s → k)"| LMS
-  LMS ==>|"2"| PVRR
-  PVRR ==>|"3 · čita enkriptovan seg_k"| SEG
-  PVRR ==>|"4 · bajtovi + indeks k"| CRY
-  KT -.->|"A · ključ za opseg sa k<br/>(čita SAMO ova funkcija)"| CRY
-  CRY ==>|"5 · OK: dešifrovan fMP4"| LMS
-  LMS ==>|"6 · HTTP odgovor"| DJS
-  DJS ==>|"7 · appendBuffer"| DMX
-  DMX ==>|"8 · H.264"| VDEC
-  DMX ==>|"9 · AAC"| ADEC
-  VDEC ==>|"10"| GPU
-  OSD ==>|"11"| GPU
-  GPU ==>|"12"| HDMI
-  ADEC ==>|"13 · lipsync ≤ 150 ms"| SPK
-  CRY -.->|"B · greška ključa"| ERR
-  ERR -.->|"C"| BUS
-  BUS -.->|"D · KEY_ERROR → poruka"| OSD
+  SEG ==>|"1 · readFile .m4s"| PVRC
+  PVRC ==>|"2 · bajtovi + globalIdx"| CRY
+  CRY ==>|"3 · plain fMP4 (RAM)"| LMS
+  LMS ==>|"4 · HTTP 200 :8091"| PL
+  PL ==>|"5 · H.264 AU"| VDEC
+  PL ==>|"6 · AAC okviri"| ADEC
+  VDEC ==>|"7 · YUV + PTS"| OUT
+  OSD ==>|"8 · RGBA sloj"| OUT
+  ADEC ==>|"9 · PCM + PTS (≤150 ms)"| SPK
 
-  class PVRR,CRY,LMS,BUS,OSD impl
-  class DJS,DMX lib
-  class VDEC,ADEC,GPU,HDMI,SPK hw
-  class SEG,KT buf
+  META -.->|"A · periods za MPD"| PVRC
+  KT -.->|"B · jedini čitač .keys.json"| CRY
+  PL -.->|"C · HTTP GET MPD / .m4s"| LMS
+  CRY -.->|"D · greška ključa"| ERR
+  ERR -.->|"E · HTTP 403 + SSE"| OSD
+
+  class PVRC,CRY,LMS,OSD impl
+  class PL lib
+  class VDEC,ADEC,OUT,SPK hw
+  class SEG,META,KT buf
   class ERR err
   classDef impl fill:#dbeafe,stroke:#2563eb,stroke-width:1.5px,color:#0b1f4d
   classDef lib fill:#dcfce7,stroke:#16a34a,stroke-width:1.5px,color:#0b3d1c
-  classDef sim fill:#ffedd5,stroke:#ea580c,stroke-width:1.5px,color:#4a1d05
   classDef hw fill:#f5f5f4,stroke:#57534e,stroke-width:1.5px,color:#1c1917
   classDef buf fill:#fef9c3,stroke:#ca8a04,stroke-width:1.5px,color:#422006
   classDef err fill:#fee2e2,stroke:#dc2626,stroke-width:1.5px,color:#450a0a
@@ -286,236 +350,235 @@ flowchart TB
   style MEM fill:#fefce8,stroke:#a16207,stroke-width:1.5px,color:#422006
 ```
 
-Slika za slajd: [`diagrams/dataflow_DF-3.png`](./diagrams/dataflow_DF-3.png)
+Slika za slajd: [`diagrams/dataflow_DF-3.png`](./diagrams/dataflow_DF-3.png) ([`.svg`](./diagrams/dataflow_DF-3.svg)).
 
 | # | Producent → potrošač | Format / protokol | Vlasnik bafera / napomena |
 | :--- | :--- | :--- | :--- |
-| 1–2 | Shaka Player → `I_LocalMediaStream` → `PVR Reader` | HTTP GET `seg_k`; generisani multi-Period MPD | Pull model: plejer traži, `PVR Reader` proizvodi na zahtev. Seek ±5 s se mapira na indeks `k` (`TR-SW-18`) |
-| 3–4 | Disk → `PVR Reader` → sistemska funkcija za dekriptovanje | enkriptovani `seg_k` + indeks | **Nema mreže u putanji**, pa reprodukcija radi offline (`NFR-12`) |
-| A | `keys.json` → sistemska funkcija | ključ za opseg koji sadrži `k` | Tabelu čita **samo** ova funkcija (`NFR-07`) |
-| 5–13 | kripto → Shaka Player → SW demux → dekoderi → GPU / zvučnici | kao DF-1 | — |
-| B–D | Greška ključa | `ERR_KEY_MISSING` / `ERR_KEY_INVALID` → `KEY_ERROR` (SSE) | Isporuka se prekida; OSD: *„Ključ nedostaje ili je neispravan! Reprodukcija nije moguća.”* (`REQ-31`) |
-
-**Tri demo scenarija ključa (O03):** *ispravan* = tok 1–13; *nedostajući/neispravan* (snimak) = grana B–D; *pogrešan stari ključ* (Live) = DF-1, grana A–E posle prekida mreže.
+| 1–2, A–B | Disk → `PvrControl` → `SystemCryptoPal` | Enkriptovani `.m4s` + `globalIndex`; `recording.json` (`video_rep`, `width`, `height`, `bandwidth` po periodu); `.keys.json` (`0600`) | **Nema mreže u putanji** (`100%` offline, `TR-SW-24`, `NFR-12`). `playbackManifest()` generiše `<Representation>` po metapodacima svakog perioda (`TR-SW-50`). |
+| 3–4, C | `SystemCryptoPal` → `LocalMediaStream (:8091)` → Shaka Player `5.3.6` | HTTP GET statički Multi-Period MPD + `p00x/{video,audio}/NNNNNN.m4s`; dekripcija samo u RAM-u (`HTTP 200`) | Dešifrovani segmenti se ne zapisuju na disk (`NFR-06`); seek `←`/`→` je tačno `±5 s` (GOP `2 s`, `Q-67`, `TR-SW-43`) |
+| 5–9 | Shaka + MSE → VDEC / ADEC (+ Web Audio) → GPU / zvučnici | H.264/AAC → `YUV` + `RGBA` → HDMI i ALSA/PipeWire | A/V lipsync $\le 150\text{ ms}$ (`NFR-11`) |
+| D–E | Greška ključa | `ERR_KEY_MISSING` ili `ERR_KEY_INVALID` (`moof`/`mdat` ne prolazi) → **HTTP `403`** + 1× SSE `KEY_ERROR` | `PlaybackScreen` zaustavlja plejer i prikazuje: *„Ključ nedostaje ili je neispravan! Reprodukcija nije moguća.”* (`TR-SW-26`, `TR-SW-43`) |
 
 ---
 
-## 6. DF-4 — Skraćivanje snimka (`Cut`)
+## 8. DF-4 — Bez-dekripcijsko skraćivanje snimka (`Cut`)
 
 ```mermaid
-%%{init: {"flowchart": {"nodeSpacing": 26, "rankSpacing": 40, "padding": 10, "wrappingWidth": 240, "curve": "basis"}, "themeVariables": {"fontFamily": "Ubuntu, Noto Sans, DejaVu Sans, sans-serif", "fontSize": "14px"}}}%%
-flowchart TB
-  subgraph MEM["SHARED MEMORY — Flash / Disk"]
-    SEG[("<b>recordings/&lt;naziv&gt;/</b><br/>seg_00001 … seg_N")]
-    SEG2[("<b>recordings/&lt;naziv&gt;/</b><br/>seg_k … seg_N<br/>(početak odsečen)")]
-    KT[("<b>keys.json</b> pre")]
-    KT2[("<b>keys.json</b> posle<br/>reindeksiran opseg")]
-    META[("<b>recording.json</b><br/>novo trajanje")]
+%%{init: {"flowchart": {"nodeSpacing": 20, "rankSpacing": 30, "padding": 10, "wrappingWidth": 190, "curve": "basis"}, "themeVariables": {"fontFamily": "Ubuntu, Noto Sans, DejaVu Sans, sans-serif", "fontSize": "14px"}}}%%
+flowchart LR
+  subgraph MEM_PRE["DISK PRE REZA (data_root)"]
+    SEG[("<b>recordings/naziv/p00x/</b><br/>segmenti 0 … N-1<br/>(ENKRIPTOVANO)")]
+    META[("<b>recording.json</b><br/>periods[] (firstLocal, count, PTO)")]
+    KT[("<b>id.keys.json</b><br/>entries[]")]
   end
 
-  subgraph PROC["PROCESSING — bez dešifrovanja na disk"]
-    PVRC["<b>PVR Control.cut</b><br/>trajanje → indeks k<br/>(granica segmenta / I-frejm)"]
-    CRY["<b>I_SystemCryptoPAL</b><br/>reindexKeyTable"]
-    STG["<b>I_StoragePAL</b><br/>atomicWrite · fsync"]
+  subgraph PROC["PROCESSING (odvojena nit · bez dekripcije na disk)"]
+    API["<b>WebControlApi + Receiver::cutAsync</b><br/>POST /api/recordings/{id}/cut<br/>seconds ≤ 0 → 400 · inače 202 {request_id}"]
+    CUT["<b>PvrControl::cut()</b><br/>std::llround(seconds/2.0) · min 1 seg<br/>provera vlasnika (404) i aktivnog (409)<br/>fs::remove() odsečenih .m4s"]
+    CRY["<b>SystemCryptoPal</b><br/>loadKeyTable() / saveKeyTable()<br/>koriguje opsege i start_index"]
+    FIL["<b>util/files::atomicWrite</b><br/>*.tmp → fsync → chmod → rename"]
+    BUS["<b>EventBus → SSE</b><br/>OP_DONE {new_duration_s} / OP_FAILED"]
   end
 
-  subgraph EXT["Provera (samo test, van izvršne putanje)"]
-    FFP["<b>ffprobe</b><br/>nad dešifrovanim izlazom"]
+  subgraph MEM_POST["DISK POSLE REZA (in-place)"]
+    SEG2[("<b>p00x/ segmenti k … N-1</b><br/>(ostaju ENKRIPTOVANI)")]
+    META2[("<b>recording.json</b><br/>novi firstLocal, count, PTO, duration_s")]
+    KT2[("<b>&lt;id&gt;.keys.json (0600)</b><br/>prilagođeni segment_start/end")]
   end
 
-  SEG ==>|"1 · zadržani enkriptovani<br/>segmenti k…N"| PVRC
-  PVRC ==>|"2 · kopija/preimenovanje"| STG
-  STG ==>|"3"| SEG2
-  PVRC -.->|"A · opseg k…N"| CRY
-  KT -.->|"B"| CRY
-  CRY -.->|"C · tmp → fsync → rename"| KT2
-  PVRC -.->|"D"| META
-  SEG2 -.->|"E · TC: decrypt + ffprobe"| FFP
+  subgraph EXT["TEST VERIFIKACIJA (van runtime putanje)"]
+    FFP["<b>ffprobe</b><br/>nad RAM-dekriptovanim<br/>tokom preko :8091 (NFR-15)"]
+  end
 
-  class PVRC,CRY,STG impl
+  API ==>|"1 · detached nit"| CUT
+  SEG ==>|"2 · in-place brisanje<br/>odsečenih .m4s (start/end)"| CUT
+  CUT ==>|"3 · zadržani enkriptovani<br/>.m4s fajlovi"| SEG2
+
+  META -.->|"A · čitanje perioda"| CUT
+  CUT -.->|"B · ažurirani periodi"| FIL
+  FIL -.->|"C · atomicWrite"| META2
+  KT -.->|"D · loadKeyTable"| CRY
+  CUT -.->|"E · preostali opsezi"| CRY
+  CRY -.->|"F · atomicWrite (0600)"| KT2
+  CUT -.->|"G · rezultat operacije"| BUS
+  SEG2 -.->|"H · CTest/ffprobe"| FFP
+
+  class API,CUT,CRY,FIL,BUS impl
   class FFP lib
-  class SEG,SEG2,KT,KT2,META buf
+  class SEG,META,KT,SEG2,META2,KT2 buf
   classDef impl fill:#dbeafe,stroke:#2563eb,stroke-width:1.5px,color:#0b1f4d
   classDef lib fill:#dcfce7,stroke:#16a34a,stroke-width:1.5px,color:#0b3d1c
-  classDef sim fill:#ffedd5,stroke:#ea580c,stroke-width:1.5px,color:#4a1d05
-  classDef hw fill:#f5f5f4,stroke:#57534e,stroke-width:1.5px,color:#1c1917
   classDef buf fill:#fef9c3,stroke:#ca8a04,stroke-width:1.5px,color:#422006
-  classDef err fill:#fee2e2,stroke:#dc2626,stroke-width:1.5px,color:#450a0a
-  style EXT fill:#fff7ed,stroke:#c2410c,stroke-width:1.5px,stroke-dasharray:6 4,color:#7c2d12
+  style MEM_PRE fill:#fefce8,stroke:#a16207,stroke-width:1.5px,color:#422006
   style PROC fill:#f8fafc,stroke:#475569,stroke-width:1.5px,color:#0f172a
-  style MEM fill:#fefce8,stroke:#a16207,stroke-width:1.5px,color:#422006
+  style MEM_POST fill:#fefce8,stroke:#a16207,stroke-width:1.5px,color:#422006
+  style EXT fill:#fff7ed,stroke:#c2410c,stroke-width:1.5px,stroke-dasharray:6 4,color:#7c2d12
 ```
 
-Slika za slajd: [`diagrams/dataflow_DF-4.png`](./diagrams/dataflow_DF-4.png)
+Slika za slajd: [`diagrams/dataflow_DF-4.png`](./diagrams/dataflow_DF-4.png) ([`.svg`](./diagrams/dataflow_DF-4.svg)).
 
 | # | Producent → potrošač | Format / protokol | Napomena |
 | :--- | :--- | :--- | :--- |
-| 1–3 | Disk → `PVR Control` → `I_StoragePAL` → disk | zadržani **enkriptovani** segmenti `k…N` | Rez je poravnat na granicu segmenta / I-frejm zatvorenog GOP-a; dešifrovani video se nikad ne upisuje (`TR-SW-22`) |
-| A–C | `PVR Control` → kripto modul → `keys.json` | reindeksiran opseg; `tmp → fsync → rename` | Uklanjaju se unosi koji više ne pokrivaju nijedan segment |
-| D | `PVR Control` → `recording.json` | novo trajanje | — |
-| E | Snimak → `ffprobe` | dešifrovan izlaz (samo u testu) | Nezavisna provera (`NFR-15`); `ffprobe` nije u izvršnoj putanji |
+| 1–3 | `Receiver::cutAsync()` → `PvrControl::cut()` → disk | `POST /api/recordings/{id}/cut` (`202` + `request_id`; `400 INVALID_CUT` za `seconds <= 0` ili $\ge$ ukupno); `fs::remove()` briše odsečene `.m4s` fajlove | Rez je zaokružen na najbližu granicu segmenta od `2 s` (`std::llround`, najmanje `1` segment ostaje); `Cut` radi *in-place* bez dekripcije (`TR-SW-29`, `NFR-06`) |
+| A–C | `recording.json` → `PvrControl::cut()` → `atomicWrite` → `recording.json` | Ažurirani `first_local`, `count`, `video_pto`/`audio_pto` (kod `side="start"`), `start_index`, `duration_s` i očuvani ABR atributi (`video_rep`, `width`, `height`, `bandwidth`) | Prazni periodi se uklanjaju; preostali periodi čuvaju tačan DASH `PTO` i parametre rezolucije/bitrate-a (`TR-SW-50`, `NFR-11`) |
+| D–F | `.keys.json` → `SystemCryptoPal` (`load`/`saveKeyTable`) → `.keys.json` (`0600`) | Prilagođeni i pomereni `segment_start`/`segment_end` opsezi | Uklanjaju se unosi izvan novog trajanja, ostali se reindeksiraju od `0` |
+| G–H | `EventBus` → UI; `ffprobe` (samo u testu) | SSE `OP_DONE {new_duration_s}` / `OP_FAILED`; `ffprobe` | Nezavisna verifikacija (`TC-36`, `NFR-15`) |
 
 ---
 
-## 7. DF-5 — Komande i metapodaci (C&C / Metadata)
+## 9. DF-5 — Komande i metapodaci (C&C / Metadata)
 
 ```mermaid
-%%{init: {"flowchart": {"nodeSpacing": 26, "rankSpacing": 40, "padding": 10, "wrappingWidth": 240, "curve": "basis"}, "themeVariables": {"fontFamily": "Ubuntu, Noto Sans, DejaVu Sans, sans-serif", "fontSize": "14px"}}}%%
-flowchart TB
-  subgraph PRES["APLIKACIJA — proces pregledača"]
+%%{init: {"flowchart": {"nodeSpacing": 20, "rankSpacing": 34, "padding": 10, "wrappingWidth": 220, "curve": "basis"}, "themeVariables": {"fontFamily": "Ubuntu, Noto Sans, DejaVu Sans, sans-serif", "fontSize": "14px"}}}%%
+flowchart LR
+  subgraph APP["APLIKACIJA — Chromium (web/js/)"]
     KB["<b>Tastatura</b><br/>USB HID → KeyboardEvent"]
-    PR["<b>KeyRouter → Presenter</b><br/>debounce 500 ms · request_id"]
-    MOD["<b>Model</b><br/>fetch + SSE"]
-    OSD["<b>View / OSD</b>"]
+    RTR["<b>Router + Screens</b><br/>normalizeKey() · ESC korak nazad<br/>500 ms zap · 2 s unos/vol"]
+    MOD["<b>Model (model.js)</b><br/>fetch REST · EventSource<br/>dodeljuje request_id"]
+    OSD["<b>View / OSD</b><br/>DOM · --font-scale · CSS filter<br/>● REC / ⏸ PAUZA · 3 s ABR notice"]
   end
 
-  subgraph PROC["MIDDLEWARE — C/C++17 servis"]
-    API["<b>I_WebControlAPI</b><br/>REST /api · SSE /api/events"]
-    SVC["<b>Service Control</b><br/>Service List"]
-    EPG["<b>EPG Control</b><br/>Event Info Cache"]
-    SET["<b>Setup</b>"]
-    OTTC["<b>I_OttMiddlewareClient</b><br/>Metadata Parser JSON/MPD"]
-    BUS["<b>Event Bus</b>"]
+  subgraph MW["MIDDLEWARE — o03_receiver (C++17)"]
+    API["<b>WebControlApi (:8090)</b><br/>REST /api/* · SSE /api/events<br/>200/201 ili 202 + request_id"]
+    REC["<b>Receiver</b><br/>session · login · logout · quality<br/>channels · zap · record · schedule"]
+    MODS["<b>ServiceControl · Setup · AbrCtrl</b><br/><b>EpgControl · Reminder · PvrControl</b><br/>poslovna logika i stanja"]
+    OTTC["<b>OttClient + HttpClient</b><br/>libcurl · Bearer · 5 s / 2,5 s ABR"]
+    BUS["<b>EventBus</b><br/>13 SSE tipova događaja"]
   end
 
-  subgraph MEM["SHARED MEMORY — Flash / Disk"]
-    TOK[("<b>session.token</b><br/>chmod 600")]
-    CFG[("<b>config.json</b><br/>poslednji kanal")]
+  subgraph MEM["SHARED MEMORY — Disk (data_root/state/)"]
+    TOK[("<b>session.token</b><br/>chmod 0600")]
+    SET[("<b>settings.json</b><br/>last_channel · volume · video.quality<br/>audio · default_location")]
+    CHC[("<b>channels_cache.json</b><br/>TTL 30 min")]
+    SCH[("<b>schedule.json</b><br/>zakazani i propušteni termini")]
   end
 
-  subgraph EXT["Izvan uređaja (simulirano)"]
-    SRV["<b>OTT MW REST server</b><br/>LOG IN · GET SERVICES<br/>GET EPG · GET CHANNEL KEY"]
+  subgraph EXT["Izvan uređaja (simulirano · :8080)"]
+    SRV["<b>OTT MW REST server</b><br/>/api/v1/{auth/login, services,<br/>epg, channels/{ch}/key} · /admin/*"]
   end
 
-  KB -->|"1 · taster"| PR
-  PR -->|"2 · namera korisnika"| MOD
-  MOD -->|"3 · POST /api/… (JSON)<br/>202 + request_id"| API
-  API -->|"4"| SVC
-  API -->|"4"| SET
-  SVC -->|"5"| EPG
-  SVC -->|"6 · GET SERVICES"| OTTC
-  EPG -->|"6 · GET EPG"| OTTC
-  SET -->|"6 · LOG IN"| OTTC
-  OTTC -->|"7 · HTTP/JSON · timeout 5 s"| SRV
-  SRV -->|"8 · JSON odgovor"| OTTC
-  SET -->|"9 · token / poslednji kanal"| TOK
-  SET --> CFG
-  OTTC -->|"10 · parsirani podaci"| BUS
-  BUS -->|"11 · ZAP_READY · SIGNAL_LOST<br/>KEY_ERROR · REC_STATUS …"| API
+  KB -->|"1 · KeyboardEvent"| RTR
+  RTR -->|"2 · akcija ekrana"| MOD
+  MOD -->|"3 · HTTP REST (JSON)"| API
+  API -->|"4 · prosleđivanje"| REC
+  REC -->|"5 · obrada po domenu"| MODS
+  MODS -->|"6 · HTTP/JSON + Bearer"| OTTC
+  OTTC -->|"7 · REST zahtev (5 s)"| SRV
+  SRV -->|"8 · HTTP 200 / 401 / 503"| OTTC
+  MODS -->|"9a · 0600 token"| TOK
+  MODS -->|"9b · merge_patch"| SET
+  MODS -->|"9c · saved_at"| CHC
+  MODS -->|"9d · atomicWrite"| SCH
+  MODS -->|"10 · publish(događaj)"| BUS
+  REC -->|"10' · QUALITY / CHANNELS / OP"| BUS
+  BUS -->|"11 · event: &lt;IME&gt; + data JSON"| API
   API -->|"12 · SSE push"| MOD
-  MOD -->|"13 · stanje"| PR
-  PR -->|"14 · render"| OSD
+  MOD -->|"13 · provera request_id"| RTR
+  RTR -->|"14 · DOM ažuriranje"| OSD
 
-  class PR,MOD,OSD,API,SVC,EPG,SET,OTTC,BUS impl
+  class RTR,MOD,OSD,API,REC,MODS,OTTC,BUS impl
   class SRV sim
   class KB hw
-  class TOK,CFG buf
+  class TOK,SET,CHC,SCH buf
   classDef impl fill:#dbeafe,stroke:#2563eb,stroke-width:1.5px,color:#0b1f4d
-  classDef lib fill:#dcfce7,stroke:#16a34a,stroke-width:1.5px,color:#0b3d1c
   classDef sim fill:#ffedd5,stroke:#ea580c,stroke-width:1.5px,color:#4a1d05
   classDef hw fill:#f5f5f4,stroke:#57534e,stroke-width:1.5px,color:#1c1917
   classDef buf fill:#fef9c3,stroke:#ca8a04,stroke-width:1.5px,color:#422006
-  classDef err fill:#fee2e2,stroke:#dc2626,stroke-width:1.5px,color:#450a0a
   style EXT fill:#fff7ed,stroke:#c2410c,stroke-width:1.5px,stroke-dasharray:6 4,color:#7c2d12
-  style PROC fill:#f8fafc,stroke:#475569,stroke-width:1.5px,color:#0f172a
-  style PRES fill:#f0fdf4,stroke:#15803d,stroke-width:1.5px,color:#14532d
+  style MW fill:#f8fafc,stroke:#475569,stroke-width:1.5px,color:#0f172a
+  style APP fill:#f0fdf4,stroke:#15803d,stroke-width:1.5px,color:#14532d
   style MEM fill:#fefce8,stroke:#a16207,stroke-width:1.5px,color:#422006
 ```
 
-Slika za slajd: [`diagrams/dataflow_DF-5.png`](./diagrams/dataflow_DF-5.png)
+Slika za slajd: [`diagrams/dataflow_DF-5.png`](./diagrams/dataflow_DF-5.png) ([`.svg`](./diagrams/dataflow_DF-5.svg)).
 
 | # | Tok | Format / protokol | Napomena |
 | :--- | :--- | :--- | :--- |
-| 1–2 | Tastatura → KeyRouter → Presenter → Model | `KeyboardEvent` | Presenter drži tajmere (debounce 500 ms) i dodeljuje `request_id` |
-| 3–4 | Model → `I_WebControlAPI` → MW moduli | REST JSON; `202 Accepted + request_id` za duge operacije | Prihvatanje zahteva ≠ završetak (instrukcije, Sek. 1) |
-| 5–8 | MW moduli → `I_OttMiddlewareClient` → OTT MW server | HTTP/JSON: `LOG IN`, `GET SERVICES`, `GET EPG`; timeout 5 s | Parsiranje JSON-a je u MW-u, ne u UI-ju |
-| 9 | `Setup` → disk | `session.token` (`chmod 600`), `config.json` | Token čuva samo MW (`TR-SW-01`) |
-| 10–14 | Event Bus → SSE → Model → Presenter → View | `ZAP_READY`, `SIGNAL_LOST`, `KEY_ERROR`, `REC_STATUS`, … | Zastareli odgovori (manji `request_id`) se odbacuju (`TR-SW-25`) |
+| 1–2 | Tastatura → `Router`/`Screens` → `Model` | `KeyboardEvent` → `normalizeKey()` | `Model` generiše rastući `request_id`; `LiveScreen` drži `500 ms` zap debounce (`TR-SW-36`, `TR-SW-37`) |
+| 3–5 | `Model` → `WebControlApi (:8090)` → `Receiver` → MW moduli | HTTP/1.1 + JSON (`ThreadPool(16)`); `202 + request_id` za `zap`/`copy`/`cut`, `200`/`201` za ostale komande | Potpuna tabela ruta u [interfaces.md](./interfaces.md) Sek. 4 (`TR-SW-31`, `TR-SW-32`); `PUT /api/settings` `video.quality` odmah postavlja ABR granicu (`TR-SW-40`, `Q-132`) |
+| 6–8 | MW moduli → `OttClient` → OTT MW REST server | HTTP/JSON (`libcurl`, timeout `5000 ms`, `Authorization: Bearer`) | Parsiranje JSON-a obavlja C++ MW (`nlohmann/json`), nikad UI (`TR-SW-02`, `TR-SW-04`); `/admin/bandwidth` podešava `LinkShaper` |
+| 9a–9d | `Setup` / `Reminder` → `state/` na disku | `atomicWrite`: `session.token` (`0600`), `settings.json` (`video.quality="auto"`), `channels_cache.json`, `schedule.json` | Podešavanja uređaja su zajednička za naloge na uređaju (`A-25`, `TR-SW-05`, `TR-SW-34`) |
+| 10–14 | `LiveReceiver`/`PvrControl`/`Reminder`/`Receiver` → `EventBus` → SSE → UI | Svih **13** SSE događaja (`ZAP_READY`, `SIGNAL_LOST`, `SIGNAL_RESTORED`, `QUALITY_CHANGED`, `REC_STATUS`, `REC_DISK_LOW`, `REC_SPACE_LOW`, `KEY_ERROR`, `OP_DONE`, `OP_FAILED`, `SCHEDULE_REMINDER`, `SCHEDULE_END_REMINDER`, `CHANNELS_UPDATED`) | `QUALITY_CHANGED (network)` prikazuje `#notice` na `3000 ms`; `REC_SPACE_LOW` prikazuje `6 s` upozorenje; `SCHEDULE_END_REMINDER` otvara `ExtendDialog`; UI odbacuje zastarele `ZAP_READY` odgovore na osnovu `lastZapRequest` (`TR-SW-32`, `TR-SW-46`, `TR-SW-49`) |
 
 ---
 
-## 8. DF-6 — EPG: od OTT MW REST servera do ekrana
-
-Zadatak traži da se servisne informacije i EPG dobavljaju od OTT MW REST servera. U DF-1 do DF-4 EPG se ne vidi namerno: Predavanje 2 traži da prvi dataflow prati samo sadržaj (*content data*), a metapodatke posebno. U DF-5 EPG je samo jedna od komandi, pa je ovde izdvojen kao posebna putanja.
+## 10. DF-6 — EPG: od OTT MW REST servera do ekrana
 
 ```mermaid
-%%{init: {"flowchart": {"nodeSpacing": 26, "rankSpacing": 40, "padding": 10, "wrappingWidth": 240, "curve": "basis"}, "themeVariables": {"fontFamily": "Ubuntu, Noto Sans, DejaVu Sans, sans-serif", "fontSize": "14px"}}}%%
-flowchart TB
-  subgraph EXT["Izvan uređaja (simulirano)"]
-    SRV["<b>OTT MW REST server</b><br/>GET SERVICES · GET EPG<br/>simulirani EPG: blokovi od 15 min<br/>vezani za sistemsko vreme"]
+%%{init: {"flowchart": {"nodeSpacing": 20, "rankSpacing": 26, "padding": 10, "wrappingWidth": 175, "curve": "basis"}, "themeVariables": {"fontFamily": "Ubuntu, Noto Sans, DejaVu Sans, sans-serif", "fontSize": "14px"}}}%%
+flowchart LR
+  subgraph EXT["Izvan uređaja (:8080)"]
+    SRV["<b>OTT MW REST server</b><br/>GET /api/v1/epg (24 h)<br/>blokovi od 15 min<br/>(ISO 8601 + zona)"]
   end
 
-  subgraph PROC["MIDDLEWARE — C/C++17 servis"]
-    TRG["<b>Setup / Service Control</b><br/>start · uspešna prijava<br/>(REQ-02)"]
-    EPGC["<b>EPG Control</b>"]
-    OTTC["<b>I_OttMiddlewareClient</b><br/>Metadata Parser JSON<br/>timeout 5 s"]
-    CACHE[("<b>Event Info Cache</b><br/>RAM · po channel_id:<br/>naziv · početak · kraj")]
-    API["<b>I_WebControlAPI</b><br/>REST /api · SSE /api/events"]
-    ERR["<b>Neuspelo preuzimanje</b><br/>keš se NE briše · ostaje poslednji EPG<br/>nijednom preuzet → available: false"]
-    TMR["<b>Periodični tajmer</b><br/>svakih 30 min"]
+  subgraph PROC["MIDDLEWARE — o03_receiver (C++17)"]
+    EPGM["<b>Receiver + EpgControl::run()</b><br/>start/login/refreshChannels<br/>tajmer 30 min (60 s retry)"]
+    OTTC["<b>OttClient::epg()</b><br/>libcurl (5 s) · nlohmann/json"]
+    CACHE[("<b>EpgControl RAM keš</b><br/>po channel_id:<br/>now · next · events[]")]
+    ERR["<b>Neuspeh / zastareo</b><br/>čuva prethodni keš;<br/>bez now → available: false"]
+    API["<b>WebControlApi (:8090)</b><br/>GET /api/epg?channel_id=id"]
   end
 
-  subgraph PRES["APLIKACIJA — proces pregledača"]
-    BP["<b>InfoBanner Presenter</b><br/>zap · taster I · 5 s"]
-    GP["<b>EPG Presenter</b><br/>taster G · ↑↓ ←→ · ENTER"]
-    OSD["<b>View / OSD</b><br/>banner: trenutna + progress + sledeća<br/>EPG: hronološki raspored"]
+  subgraph PRES["APLIKACIJA — Chromium (web/js/)"]
+    SCREENS["<b>LiveScreen + EpgScreen</b><br/>Banner: zap (5 s) · I (trajno)<br/>EPG (G): 8 kolona · ENTER zap"]
+    OSD["<b>View / OSD</b><br/>now + satnica + progress + next<br/>ili poruka nedostupnosti"]
   end
 
-  TRG -->|"1 · zahtev za EPG"| EPGC
-  EPGC -->|"2 · GET EPG (token)"| OTTC
-  OTTC -->|"3 · HTTP/JSON"| SRV
-  SRV -->|"4 · JSON raspored"| OTTC
-  OTTC -->|"5 · parsirani događaji"| CACHE
-  TMR -->|"1' · osvežavanje"| EPGC
-  BP -->|"6 · GET /api/epg?channel_id<br/>(now / next)"| API
-  GP -->|"6' · GET /api/epg?channel_id<br/>(events)"| API
-  API -->|"7 · čitanje iz keša<br/>(bez mreže)"| CACHE
-  CACHE -->|"8 · JSON odgovor"| API
-  API -->|"9"| BP
-  API -->|"9'"| GP
-  BP -->|"10 · render"| OSD
-  GP -->|"10' · render"| OSD
-  OTTC -.->|"B · greška / timeout"| ERR
-  ERR -.->|"C · status u odgovoru 8"| API
+  EPGM -->|"1 · epg()"| OTTC
+  OTTC -->|"2 · HTTP GET /epg"| SRV
+  SRV -->|"3 · 24 h JSON"| OTTC
+  OTTC -->|"4 · epg_ + haveEpg_"| CACHE
+  OTTC -.->|"B · greška (60 s retry)"| ERR
+  ERR -.->|"C · status"| CACHE
+  SCREENS -->|"5 · GET /api/epg"| API
+  API -->|"6 · query() (bez mreže)"| CACHE
+  CACHE -->|"7 · {available, now, next}"| API
+  API -->|"8 · JSON odgovor"| SCREENS
+  SCREENS -->|"9 · DOM render"| OSD
 
+  class EPGM,OTTC,API,SCREENS,OSD impl
+  class SRV sim
+  class CACHE buf
+  class ERR err
   classDef impl fill:#dbeafe,stroke:#2563eb,stroke-width:1.5px,color:#0b1f4d
   classDef sim fill:#ffedd5,stroke:#ea580c,stroke-width:1.5px,color:#4a1d05
   classDef buf fill:#fef9c3,stroke:#ca8a04,stroke-width:1.5px,color:#422006
   classDef err fill:#fee2e2,stroke:#dc2626,stroke-width:1.5px,color:#450a0a
-  class TRG,TMR,EPGC,OTTC,API,BP,GP,OSD impl
-  class SRV sim
-  class CACHE buf
-  class ERR err
   style EXT fill:#fff7ed,stroke:#c2410c,stroke-width:1.5px,stroke-dasharray:6 4,color:#7c2d12
   style PROC fill:#f8fafc,stroke:#475569,stroke-width:1.5px,color:#0f172a
   style PRES fill:#f0fdf4,stroke:#15803d,stroke-width:1.5px,color:#14532d
 ```
 
-Slika za slajd: [`diagrams/dataflow_DF-6.png`](./diagrams/dataflow_DF-6.png)
+Slika za slajd: [`diagrams/dataflow_DF-6.png`](./diagrams/dataflow_DF-6.png) ([`.svg`](./diagrams/dataflow_DF-6.svg)).
 
-| # | Tok | Format / protokol | Napomena |
+| # | Producent → potrošač | Format / protokol | Napomena |
 | :--- | :--- | :--- | :--- |
-| 1–5, 1' | `Setup`/`Service Control` ili tajmer → `EPG Control` → `I_OttMiddlewareClient` → OTT MW server → keš | `GET EPG` (token), HTTP/JSON, timeout 5 s | **Pri pokretanju** (posle potvrde sesije i liste kanala) i **periodično na svakih 30 min** (`REQ-02`, `TR-SW-09`). Parsiranje JSON-a radi MW, ne UI |
-| 6–10 | Presenter → `I_WebControlAPI` → `Event Info Cache` → Presenter → OSD | `GET /api/epg?channel_id=<id>` → `{ channel_id, available, now, next, events }` (`TR-SW-24`) | Banner (`REQ-13`, `REQ-14`) i EPG ekran (`REQ-17`, `REQ-18`) čitaju **keš**, bez mrežnog zahteva pri svakom zap-u |
-| B–C | Greška, timeout ili prazan odgovor | keš se ne briše | Pri neuspelom **osvežavanju** ostaje poslednji uspešno preuzet EPG. Samo ako EPG **nijednom** nije preuzet: `available: false` → banner *„Programske informacije nisu dostupne”*, EPG *„Programska šema nije dostupna”* (`TR-SW-09`, `UC-02` A2) |
+| 1–4 | `Receiver`/`EpgControl` → `OttClient::epg()` → OTT MW server → RAM keš | `GET /api/v1/epg` (`Authorization: Bearer`, `5000 ms` timeout, `24 h` u blokovima od `15 min`) | Osvežavanje pri startu/prijavi/dodavanju kanala, zatim na **`30 min`**, odnosno na **`60 s`** pri neuspehu dok se keš ne napuni (`TR-SW-13`, `TR-SW-14`) |
+| 5–9 | `LiveScreen`/`EpgScreen` → `WebControlApi` → `EpgControl::query()` → OSD | `GET /api/epg?channel_id=<id>` → `{ channel_id, available, now, next, events }` | UI nikad ne izaziva `GET /api/v1/epg` ka head-end-u pri zapping-u ni otvaranju Info Bannera/EPG-a (`TR-SW-13`, `TR-SW-38`) |
+| B–C | Greška, timeout ili zastareli podaci | Zadržava se poslednji uspešan keš; ako nijednom nije preuzet ili nema emisije za tekuće vreme → `available: false` | Info Banner prikazuje *„Programske informacije nisu dostupne”* (`REQ-15`); posle zap-a sam se gasi za `5 s`, dok na `I` ostaje otvoren do ponovnog `I` ili `ESC` (`A-53`, `TR-SW-38`) |
 
 ---
 
-## 9. Kada se šalje `GET CHANNEL KEY`
+## 11. Kada se šalje `GET /api/v1/channels/{channel_id}/key`
 
-Ključ se **ne** traži samo pri prvoj prijavi (tada se dobija samo token) i **ne** traži se za svaki segment. `Stream RX` čita `X-Key-Id` iz zaglavlja svakog segmenta, ali to nije zahtev serveru. Zahtev se šalje samo kada je potreban ključ koji MW još nema:
+Zahtev `GET CHANNEL KEY` **ne** šalje se pri prijavi i **ne** šalje se za svaki `.m4s` segment (`LiveReceiver::fetchSegment()` samo čita zaglavlje `X-Key-Id` iz odgovora segmenta). Poziva se isključivo iz `LiveReceiver`:
 
 | Okidač | Izvor u specifikaciji | Grana u DF-1 |
 | :--- | :--- | :--- |
-| Pokretanje Live TV-a (prvi kanal posle prijave / starta) | `REQ-03`, `UC-01` koraci 3 i 5 | A1 |
-| Svaka promena kanala (↑/↓, broj, lista, EPG), **uključujući povratak na kanal čiji je ključ ranije pribavljen** — samo za kanal na kome se korisnik zaustavio posle debounce-a 500 ms | `REQ-08`, `REQ-09`, `UC-02` korak 2, `TR-SW-06` | A1 |
-| Periodična rotacija: segment nosi novi `X-Key-Id` — dešifrovanje odmah nastavlja keširanim sledećim ključem, a zahtev služi da se dobije **novi sledeći** ključ | `REQ-04`, `TR-SW-05`, `TR-SW-07` | A2 |
-| Oporavak posle prekida mreže, kada stari ključ više ne važi | `UC-01` A3, `TR-SW-07`, `NFR-10` | A2 |
+| Pokretanje Live TV-a (prvi kanal posle prijave/starta) | `REQ-03`, `UC-01`, `TR-SW-07`, `TR-SW-09` | A1, B–D |
+| Svaka promena kanala (`↑`/`↓`, broj, lista, EPG), uključujući povratak na prethodni kanal — tek po isteku `500 ms` debounce-a | `REQ-09`, `REQ-10`, `UC-02`, `TR-SW-09`, `TR-SW-37` | A1, B–D |
+| Periodična rotacija ključa (`16 s` / `8` segmenata): `nextKey` se promoviše bez čekanja, a zahtev dovlači **novi sledeći** ključ | `REQ-03`, `REQ-28`, `TR-SW-10`, `NFR-10` | A2, B–D |
+| Oporavak posle prekida mreže (`NoSignalNetwork` → povratak) ako `X-Key-Id` nije među ključevima sesije | `REQ-06`, `UC-01` A3, `TR-SW-12`, `NFR-10` | A2, B–D |
+| Pogrešan ključ (`POST /admin/corrupt-key`): provera `moof`/`mdat` ne prolazi → ponovni `GET CHANNEL KEY` na svake **`2 s`** | `REQ-03`, `REQ-28`, `TR-SW-11`, `TC-49` | E, B–D |
 
 **Kada se NE šalje:**
-- **Neenkriptovani kanal** (`REQ-05`, `TR-SW-06`) radi u pass-through režimu kroz middleware, bez ključa. Ako se snima, middleware sam generiše slučajni ključ (bez poziva serveru, `TR-SW-10`).
-- **Reprodukcija snimka**, online ili offline, koristi `.keys.json` iz sistemske memorije (DF-3).
-- **Snimanje** ne traži poseban ključ: `PVR Control` u tabelu upisuje isti ključ koji Live putanja već ima (DF-2).
+* **Neenkriptovani kanal (`CH4`):** `encrypted=false` ili `key_id=0` u Live TV putanji ne traži ključ (`REQ-04`, `TR-SW-09`). Pri snimanju `PvrControl` lokalno generiše slučajan 128-bitni ključ sa `key_id < 0` (`TR-SW-16`).
+* **Promena ABR kvaliteta na istom kanalu:** svi ABR nivoi (`v1080–v360`) dele isti `key_id` po indeksu segmenta `n` (`TR-SW-47`).
+* **Reprodukcija snimka (online i offline):** `SystemCryptoPal::decryptRecordingSegment()` čita isključivo `./sys_mem/keys/<recording_id>.keys.json` (DF-3, `TR-SW-25`).
+* **Snimanje zaštićenog kanala:** `PvrControl` u `.keys.json` upisuje isti ključ koji `LiveReceiver` već poseduje za aktivni segment (DF-2, `TR-SW-15`, `TR-SW-17`).
 
-**Šta se čuva u RAM-u** (`TR-SW-06`, Q-27): server na `GET CHANNEL KEY` vraća **trenutni i sledeći** ključ (ne i ranije). Trenutni služi za dešifrovanje i upis u tabelu ključeva snimka; sledeći se čuva da pri rotaciji ne bi bilo čekanja. **Između kanala nema keširanja:** pri promeni kanala oba ključa se brišu, a povratak na prethodni kanal se tretira kao prelazak na novi kanal i uvek šalje `GET CHANNEL KEY` (proverava `TC-08`, korak 3).
+---
 
+## 12. Sledljivost dokumenta
+
+Obuhvaćeni opsezi: `REQ-01`–`REQ-76`, `TR-SW-01`–`TR-SW-50` (`48` implementiranih u v1.1; planirani `TR-SW-44`–`TR-SW-45` za `REQ-23`–`25` nisu deo toka v1.1) i `NFR-01`–`NFR-16` (vidi [traceability-matrix.md](./traceability-matrix.md) v1.8).

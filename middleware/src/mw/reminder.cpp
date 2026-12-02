@@ -44,10 +44,11 @@ Reminder::~Reminder() {
   if (thread_.joinable()) thread_.join();
 }
 
-void Reminder::setCallbacks(StartFn start, StopFn stop, UserFn currentUser) {
+void Reminder::setCallbacks(StartFn start, StopFn stop, UserFn currentUser, ActiveFn isActive) {
   startFn_ = std::move(start);
   stopFn_ = std::move(stop);
   userFn_ = std::move(currentUser);
+  activeFn_ = std::move(isActive);
 }
 
 void Reminder::startThread() {
@@ -58,7 +59,8 @@ void Reminder::startThread() {
 json Reminder::toJson(const ScheduleItem& i) {
   return {{"schedule_id", i.id}, {"owner", i.owner}, {"channel_id", i.channelId}, {"channel_name", i.channelName},
           {"start", formatLocal(i.start)}, {"end", formatLocal(i.end)}, {"name", i.name}, {"location", i.location},
-          {"state", i.state}, {"reminded", i.reminded}, {"missed_notified", i.missedNotified}};
+          {"state", i.state}, {"reminded", i.reminded}, {"end_reminded", i.endReminded},
+          {"missed_notified", i.missedNotified}};
 }
 
 void Reminder::load() {
@@ -77,6 +79,7 @@ void Reminder::load() {
       i.location = j.value("location", "recordings");
       i.state = j.value("state", "scheduled");
       i.reminded = j.value("reminded", false);
+      i.endReminded = j.value("end_reminded", false);
       i.missedNotified = j.value("missed_notified", false);
       items_.push_back(i);
     }
@@ -164,6 +167,30 @@ OpResult Reminder::decide(const std::string& id, const std::string& owner, const
   return OpResult::ok();
 }
 
+OpResult Reminder::extend(const std::string& id, const std::string& owner, const std::string& end) {
+  std::time_t e = parseLocal(end), now = std::time(nullptr);
+  auto invalid = [](int status, const std::string& code, const std::string& reason) {
+    OpResult r = OpResult::error(status, code, reason);
+    r.data = {{"reason", reason}};
+    return r;
+  };
+  std::lock_guard<std::mutex> lock(mutex_);
+  auto it = std::find_if(items_.begin(), items_.end(), [&](const auto& i) { return i.id == id && i.owner == owner; });
+  if (it == items_.end()) return invalid(404, "NOT_FOUND", "Termin ne postoji");
+  if (it->state != "recording") return invalid(409, "NOT_RECORDING", "Zakazano snimanje je već završeno");
+  if (!e) return invalid(400, "SCHEDULE_INVALID", "Neispravan format vremena");
+  if (e <= it->end || e <= now) return invalid(400, "SCHEDULE_INVALID", "Novo vreme kraja mora biti posle sadašnjeg kraja");
+  for (const auto& i : items_) {                       // isto pravilo kao pri zakazivanju (REQ-43)
+    if (&i != &*it && i.state == "scheduled" && it->start < i.end && i.start < e)
+      return invalid(400, "SCHEDULE_INVALID", "Termin se preklapa sa postojećim zakazanim snimanjem.");
+  }
+  LOG_INFO("REMINDER", "produženo: " << it->channelName << " do " << end << " (bilo " << formatLocal(it->end) << ")");
+  it->end = e;
+  it->endReminded = false;                             // novo upozorenje 60 s pre novog kraja
+  save();
+  return OpResult::ok(toJson(*it));
+}
+
 json Reminder::takeMissed(const std::string& owner) {
   std::lock_guard<std::mutex> lock(mutex_);
   json out = json::array();
@@ -214,6 +241,17 @@ void Reminder::run() {
           i.state = i.owner == user ? "recording" : "missed";   // vlasnik nije prijavljen → propušteno
           changed = true;
           if (i.state == "recording") toStart.push_back(i);
+        }
+        // 60 s pre kraja termina koji se snima: upozorenje sa mogućnošću produženja (REQ-50). Samo ako je
+        // zakazani snimak i dalje aktivan (korisnik ga nije ručno zaustavio) i vlasnik je prijavljen.
+        if (i.state == "recording" && !i.endReminded && now >= i.end - 60 && now < i.end && i.owner == user &&
+            (!activeFn_ || activeFn_(i))) {
+          i.endReminded = true;
+          changed = true;
+          events_.publish("SCHEDULE_END_REMINDER", {{"schedule_id", i.id}, {"channel_id", i.channelId},
+                                                    {"channel_name", i.channelName}, {"name", i.name},
+                                                    {"end", formatLocal(i.end)},
+                                                    {"seconds_left", std::max<long>(0, i.end - now)}});
         }
         if (i.state == "recording" && now >= i.end) {
           i.state = "done";

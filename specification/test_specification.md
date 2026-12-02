@@ -3,16 +3,16 @@
 **Dokument:** Specifikacija i plan provere (*Test Specification & Verification Plan*)  
 **Oznaka projekta:** O03 | **Grupa:** G7 (Grupa 7)  
 **Članovi tima:** Obradović Duško (RA 40/2023), Stevanović Siniša (RA 58/2023), Babić Nikola (RA 94/2023)  
-**Datum:** 02.12.2026. | **Verzija:** 1.11
+**Datum:** 02.12.2026. | **Verzija:** 2.5
 
 ---
 
 ## 1. Svrha dokumenta, metodologija i testno okruženje
 
-Ovaj dokument definiše formalni plan provere za projekat **O03** (*Broadband OTT TV prijemnik: Zaštićeno snimanje*) u skladu sa desnom stranom V-modela i projektnim smernicama. Svaki test slučaj (`TC-01`–`TC-48`) direktno je vezan za funkcionalne ([FR.md](./FR.md)), nefunkcionalne ([NFR.md](./NFR.md)) i tehničko-softverske zahteve ([TR-SW.md](./TR-SW.md)), sa potpunom sledljivošću u [traceability-matrix.md](./traceability-matrix.md).
+Ovaj dokument definiše formalni plan provere za projekat **O03** (*Broadband OTT TV prijemnik: Zaštićeno snimanje*) u skladu sa desnom stranom V-modela i projektnim smernicama. Svaki test slučaj (`TC-01`–`TC-55`) direktno je vezan za funkcionalne ([FR.md](./FR.md)), nefunkcionalne ([NFR.md](./NFR.md)) i tehničko-softverske zahteve ([TR-SW.md](./TR-SW.md)), sa potpunom sledljivošću u [traceability-matrix.md](./traceability-matrix.md).
 
 ### 1.1 Nivoi verifikacije
-* **Jedinični testovi (*Unit*):** Automatizovani C++ testovi (`CTest`) za izolovane module (`I_SystemCryptoPAL` XOR-128 i `.keys.json` validacija, `I_StoragePAL` `realpath` Storage Guard i `statvfs` prag, `Setup` perzistencija, `Cut` reindeksiranje, `Reminder` validacija 5 pravila).
+* **Jedinični testovi (*Unit*):** Automatizovani C++ testovi (`CTest`) za izolovane module (`I_SystemCryptoPAL` XOR-128 i `.keys.json` validacija, `I_StoragePAL` `realpath` Storage Guard i `statvfs` prag, `Setup` perzistencija, `Cut` reindeksiranje, `Reminder` validacija 5 pravila, `AbrController` izbor kvaliteta).
 * **Integracioni testovi (*Integration*):** Provera saradnje Web UI ↔ lokalni C++ Middleware (`I_WebControlAPI`, `I_LocalMediaStream`) ↔ OTT MW/DASH testni serveri, uz analizu HTTP/SSE logova i Chrome DevTools Network/Console traga.
 * **Sistemski testovi (*System*):** End-to-end provera u ciljnom izvršnom okruženju (prekid mreže, rotacija ključa, nagli prekid `SIGKILL`, pad prostora ispod $500\text{ MB}$, offline režim, izolacija više korisnika, nezavisna `ffprobe` inspekcija).
 * **Testovi prihvatanja (*Acceptance*):** Korisnički scenariji na ciljnom PC-ju sa tastaturom, HDMI izlazom i zvučnicima (osnova za 5-minutnu demonstraciju uživo).
@@ -51,7 +51,7 @@ sha256sum <fajl>
 | ~~`MEDIA-PUB-5`~~ | `https://content.uplynk.com/channel/3353345690554b0e8de31bcd6b73fc37.m3u8` | — | **Nedostupno: HTTP 404 (30.11.2026); ne koristi se** (Q-102) | — |
 | **`MEDIA-REC-CUT`** | Enkriptovani snimak trajanja $\ge 60\text{ s}$ sa $\ge 2$ rotacije ključa (`TC-30`, `TC-33`, `TC-38`) | Enkriptovani fMP4 + `.keys.json` | Nad enkriptovanim fajlom `ffprobe` mora javiti grešku čitanja; nad dešifrovanim izlazom validni H.264/AAC tokovi i PTS/DTS kontinuitet ($\le 150\text{ ms}$) | *Popuniti nakon generisanja u iteraciji PVR* |
 
-**Demo konfiguracija kanala (odluke tima 30.11.2026, Q-109–Q-113):** 4 kanala, pripremljena jednokratno na disku head-end-a iz izvora `MEDIA-PUB-1`–`4`, transkodovana `FFmpeg`-om na profil 1920×1080, 25 fps, H.264 Main, zatvoreni GOP 2 s, AAC-LC 48 kHz stereo, segmenti 2 s, i isporučena kao MPEG-DASH. Lista kanala se nalazi u `channels.json` na head-end-u. Ovi kanali **zamenjuju** `MEDIA-CH1`, `MEDIA-CH2` i `MEDIA-PUB` u test slučajevima.
+**Demo konfiguracija kanala (odluke tima 30.11.–02.12.2026, Q-109–Q-113, Q-130, Q-132):** 4 kanala, pripremljena jednokratno na disku head-end-a iz izvora `MEDIA-PUB-1`–`4`, transkodovana `FFmpeg`-om u zajedničku ABR lestvicu (`v1080` `1920×1080`, `v720` `1280×720`, `v540` `960×540`, `v360` `640×360`; `25 fps`, H.264 Main, zatvoreni GOP 2 s, AAC-LC 48 kHz stereo) i isporučena kao MPEG-DASH. Lista kanala se nalazi u `channels.json` na head-end-u. Ovi kanali **zamenjuju** `MEDIA-CH1`, `MEDIA-CH2` i `MEDIA-PUB` u test slučajevima.
 
 | Kanal | Izvor | Zaštita |
 | :--- | :--- | :--- |
@@ -64,12 +64,12 @@ Ključ se menja na svakih $16\text{ s}$ (8 segmenata od 2 s; Q-22). Slučajevi k
 
 ---
 
-## 3. Detaljni test slučajevi (`TC-01`–`TC-54`)
+## 3. Detaljni test slučajevi (`TC-01`–`TC-55`)
 
 ### 3.1 Autentifikacija, sesija i Live TV prijem (`TC-01`–`TC-07`)
 
 #### TC-01 — Prva prijava korisnika, odbijanje grešaka i `chmod 600` perzistencija tokena
-* **Tip testa:** Integracioni + Prihvatanje | **Zahtevi:** `REQ-01`, `NFR-05`, `TR-SW-01`, `TR-SW-24`
+* **Tip testa:** Integracioni + Prihvatanje | **Zahtevi:** `REQ-01`, `NFR-05`, `TR-SW-01`, `TR-SW-02`, `TR-SW-36`
 * **Preduslovi i ulaz:** Ne postoji sačuvani fajl sesije/tokena na disku; pokrenuti C++ MW i OTT MW server. Ulazi: (a) prazna polja, (b) `user_a` / `pogresna`, (c) isključen OTT MW server, (d) `user_a` / `pass_a`.
 * **Koraci:**
   1. Pokrenuti aplikaciju i potvrditi da se prikazuje login ekran.
@@ -82,17 +82,17 @@ Ključ se menja na svakih $16\text{ s}$ (8 segmenata od 2 s; Q-22). Slučajevi k
 * **Stvarni rezultat i dokaz:** *Očekivani dokazi:* HTTP/SSE log, `stat` izlaz, screenshot ekrana. | **Status:** `nije izvršeno`
 
 #### TC-02 — Automatska prijava pri restartu (važeća sesija, nevažeća sesija, offline)
-* **Tip testa:** Sistemski | **Zahtevi:** `REQ-02`, `NFR-12`, `TR-SW-02`, `TR-SW-24`
+* **Tip testa:** Sistemski | **Zahtevi:** `REQ-02`, `NFR-12`, `TR-SW-03`, `TR-SW-04`, `TR-SW-13`
 * **Preduslovi i ulaz:** Sačuvan token za `user_a` sa bar 1 sopstvenim snimkom na disku.
 * **Koraci:**
   1. Ponovo pokrenuti aplikaciju sa dostupnim OTT MW serverom.
   2. Izmeniti token na disku u nevažeću vrednost i ponovo pokrenuti aplikaciju.
   3. Vratiti važeći token, isključiti mrežnu vezu / OTT MW server, pokrenuti aplikaciju (manje od 30 min posle poslednjeg preuzimanja liste kanala), pritisnuti `L`, pa `P`.
-* **Očekivani rezultat:** (1) Login ekran se preskače, učitavaju se kanali i EPG; (2) prikazuje se *"Neispravni login podaci"*, Live TV se ne pokreće; (3) Live TV prikazuje **"No Signal"**; `L` prikazuje listu kanala iz keša na disku (važi 30 min, `TR-SW-02`, Q-38); lista snimaka (`P`) prikazuje snimke korisnika `user_a` i omogućava `Play`.
+* **Očekivani rezultat:** (1) Login ekran se preskače, učitavaju se kanali i EPG; (2) prikazuje se *"Neispravni login podaci"*, Live TV se ne pokreće; (3) Live TV prikazuje **"No Signal"**; `L` prikazuje listu kanala iz keša na disku (važi 30 min, `TR-SW-04`, Q-38); lista snimaka (`P`) prikazuje snimke korisnika `user_a` i omogućava `Play`.
 * **Stvarni rezultat i dokaz:** *Očekivani dokazi:* Middleware log + screenshot offline liste snimaka. | **Status:** `nije izvršeno`
 
 #### TC-03 — Pokretanje početnog zaštićenog Live TV kanala i A/V sinhronizacija
-* **Tip testa:** Integracioni + Prihvatanje | **Zahtevi:** `REQ-03`, `NFR-11`, `NFR-14`, `TR-SW-05`, `TR-SW-06`, `TR-SW-08`
+* **Tip testa:** Integracioni + Prihvatanje | **Zahtevi:** `REQ-03`, `NFR-11`, `NFR-14`, `TR-SW-07`, `TR-SW-08`, `TR-SW-09`
 * **Preduslovi i ulaz:** Prijavljen `user_a`, aktivan `CH1` (enkriptovan XOR-128). Testirati i slučaj prazne liste kanala i obrisanog poslednjeg kanala.
 * **Koraci:**
   1. Pokrenuti aplikaciju i posmatrati pokretanje kanala na HDMI izlazu i zvučnicima.
@@ -102,7 +102,7 @@ Ključ se menja na svakih $16\text{ s}$ (8 segmenata od 2 s; Q-22). Slučajevi k
 * **Stvarni rezultat i dokaz:** *Očekivani dokazi:* `ffprobe` PTS/DTS log, Chrome DevTools Network log (`/media/live/`). | **Status:** `nije izvršeno`
 
 #### TC-04 — Periodična rotacija ključa kanala i tiha obnova nakon prekida mreže
-* **Tip testa:** Sistemski + Prihvatanje | **Zahtevi:** `REQ-04`, `NFR-10`, `TR-SW-05`, `TR-SW-07`
+* **Tip testa:** Sistemski + Prihvatanje | **Zahtevi:** `REQ-03`, `REQ-06`, `NFR-05`, `NFR-10`, `TR-SW-07`, `TR-SW-10`, `TR-SW-12`
 * **Preduslovi i ulaz:** Aktivan `CH1` sa serverom koji rotira `X-Key-Id` svakih $16\text{ s}$ (8 segmenata).
 * **Koraci:**
   1. Pratiti Live TV tokom najmanje $45\text{ s}$ (najmanje 2 redovne rotacije ključa).
@@ -112,7 +112,7 @@ Ključ se menja na svakih $16\text{ s}$ (8 segmenata od 2 s; Q-22). Slučajevi k
 * **Stvarni rezultat i dokaz:** *Očekivani dokazi:* Middleware log rotacije `X-Key-Id` i SSE događaja + video/screen capture. | **Status:** `nije izvršeno`
 
 #### TC-05 — Podrška za javne (neenkriptovane) kanale
-* **Tip testa:** Integracioni | **Zahtevi:** `REQ-05`, `NFR-14`, `TR-SW-05`, `TR-SW-06`
+* **Tip testa:** Integracioni | **Zahtevi:** `REQ-04`, `NFR-14`, `TR-SW-07`, `TR-SW-08`, `TR-SW-09`
 * **Preduslovi i ulaz:** U listi servisa nalazi se neenkriptovani kanal `CH4` (`encrypted: false` / `key_id = 0`) i jedan nedostupan kanal (npr. stavka u `channels.json` sa nepostojećim fajlom ili URL-om).
 * **Koraci:**
   1. Prebaciti na `CH4` i proveriti middleware log i A/V prikaz.
@@ -121,7 +121,7 @@ Ključ se menja na svakih $16\text{ s}$ (8 segmenata od 2 s; Q-22). Slučajevi k
 * **Stvarni rezultat i dokaz:** *Očekivani dokazi:* Middleware log (*pass-through* režim) + screenshot. | **Status:** `nije izvršeno`
 
 #### TC-06 — Obrada prekida mreže tokom gledanja Live TV-a ($> 5\text{ s}$)
-* **Tip testa:** Sistemski | **Zahtevi:** `REQ-06`, `NFR-05`, `NFR-10`, `TR-SW-07`, `TR-SW-09`
+* **Tip testa:** Sistemski | **Zahtevi:** `REQ-05`, `REQ-06`, `REQ-07`, `NFR-10`, `NFR-16`, `TR-SW-12`, `TR-SW-37`
 * **Preduslovi i ulaz:** Aktivan Live TV kanal `CH1`; varijanta (b): na `CH1` je aktivno snimanje.
 * **Koraci:**
   1. Prekinuti mrežnu vezu ka DASH serveru i izmeriti vreme do pojave poruke na ekranu.
@@ -133,7 +133,7 @@ Ključ se menja na svakih $16\text{ s}$ (8 segmenata od 2 s; Q-22). Slučajevi k
 * **Stvarni rezultat i dokaz:** *Očekivani dokazi:* Vremenski log (`SIGNAL_LOST` timestamp) + screenshot. | **Status:** `nije izvršeno`
 
 #### TC-07 — Pamćenje poslednjeg gledanog kanala
-* **Tip testa:** Jedinični + Sistemski | **Zahtevi:** `REQ-07`, `TR-SW-03`
+* **Tip testa:** Jedinični + Sistemski | **Zahtevi:** `REQ-08`, `TR-SW-05`
 * **Preduslovi i ulaz:** Lista sadrži najmanje 2 kanala (`CH1`, `CH2`).
 * **Koraci:**
   1. Prebaciti sa `CH1` na `CH2` i potvrditi početak reprodukcije.
@@ -146,17 +146,17 @@ Ključ se menja na svakih $16\text{ s}$ (8 segmenata od 2 s; Q-22). Slučajevi k
 ### 3.2 Zapper, lista kanala, Info Banner, zvuk i EPG (`TC-08`–`TC-19`)
 
 #### TC-08 — Sekvencijalna ciklična promena kanala (`↑`/`↓`)
-* **Tip testa:** Integracioni | **Zahtevi:** `REQ-08`, `TR-SW-06`, `TR-SW-24`, `TR-SW-26`
+* **Tip testa:** Integracioni | **Zahtevi:** `REQ-09`, `TR-SW-09`, `TR-SW-37`
 * **Preduslovi i ulaz:** (a) Demo lista sa $N = 4$ kanala (#1 i #2 su zaštićeni), aktivan kanal #1; (b) lista sa $N = 1$ kanalom — posebna test konfiguracija (Q-121).
 * **Koraci:**
   1. Na kanalu #1 pritisnuti `↓`, zatim na kanalu #4 pritisnuti `↑`.
   2. Na listi sa 1 kanalom pritisnuti `↑` i `↓`.
   3. Na listi (a) preći #1 → #2 → #1, sa pauzom $> 500\text{ ms}$ posle svakog pritiska (bez rotacije ključa na serveru u toku testa).
-* **Očekivani rezultat:** `↓` sa #1 prelazi na #4, `↑` sa #4 prelazi na #1 uz preuzimanje odgovarajućeg ključa (za zaštićene kanale); kod 1 kanala ne dolazi do ponovnog učitavanja streama, već se samo prikazuje Info Banner. U koraku 3 middleware log sadrži **tačno 2** zahteva `GET CHANNEL KEY` posle prvog prikaza kanala #1 (za #2 i ponovo za #1), jer se ključevi ne keširaju (`TR-SW-06`).
+* **Očekivani rezultat:** `↓` sa #1 prelazi na #4, `↑` sa #4 prelazi na #1 uz preuzimanje odgovarajućeg ključa (za zaštićene kanale); kod 1 kanala ne dolazi do ponovnog učitavanja streama, već se samo prikazuje Info Banner. U koraku 3 middleware log sadrži **tačno 2** zahteva `GET CHANNEL KEY` posle prvog prikaza kanala #1 (za #2 i ponovo za #1), jer se ključevi ne keširaju (`TR-SW-09`).
 * **Stvarni rezultat i dokaz:** *Očekivani dokazi:* DevTools Network log + Middleware log. | **Status:** `nije izvršeno`
 
 #### TC-09 — Rapid Zapping ($500\text{ ms}$ debounce i otkazivanje prethodnog zahteva)
-* **Tip testa:** Integracioni | **Zahtevi:** `REQ-09`, `NFR-01`, `NFR-02`, `TR-SW-25`, `TR-SW-26`
+* **Tip testa:** Integracioni | **Zahtevi:** `REQ-10`, `NFR-01`, `NFR-02`, `TR-SW-07`, `TR-SW-32`, `TR-SW-37`
 * **Preduslovi i ulaz:** Lista sa $\ge 8$ kanala; aktivan kanal #1.
 * **Koraci:**
   1. Pritisnuti taster `↑` 5 puta uzastopno u razmaku od $150\text{ ms}$ (ciljni kanal #6).
@@ -166,7 +166,7 @@ Ključ se menja na svakih $16\text{ s}$ (8 segmenata od 2 s; Q-22). Slučajevi k
 * **Stvarni rezultat i dokaz:** *Očekivani dokazi:* DevTools Network timeline + Middleware `request_id` log. | **Status:** `nije izvršeno`
 
 #### TC-10 — Direktan numerički unos broja kanala (`0–9`)
-* **Tip testa:** Integracioni | **Zahtevi:** `REQ-10`, `NFR-03`, `TR-SW-26`
+* **Tip testa:** Integracioni | **Zahtevi:** `REQ-11`, `NFR-03`, `TR-SW-37`
 * **Preduslovi i ulaz:** Lista sa kanalima `1`–`8`, aktivan kanal `1`.
 * **Koraci:**
   1. Pritisnuti `2` i sačekati istek tajmera bez pritiska `ENTER`.
@@ -177,7 +177,7 @@ Ključ se menja na svakih $16\text{ s}$ (8 segmenata od 2 s; Q-22). Slučajevi k
 * **Stvarni rezultat i dokaz:** *Očekivani dokazi:* UI tajmer log + screenshot poruke. | **Status:** `nije izvršeno`
 
 #### TC-11 — Prikaz centrirane liste kanala (`L`)
-* **Tip testa:** Prihvatanje | **Zahtevi:** `REQ-11`, `TR-SW-26`
+* **Tip testa:** Prihvatanje | **Zahtevi:** `REQ-12`, `TR-SW-37`
 * **Preduslovi i ulaz:** (a) Lista sa $10$ kanala — posebna test konfiguracija (Q-121); u demo konfiguraciji sa 4 kanala ovaj slučaj ima status `nije moguće proveriti`; (b) demo lista sa $4$ kanala.
 * **Koraci:**
   1. U slučaju (a) na kanalu #4 pritisnuti `L` i izbrojati vidljive stavke i poziciju fokusa.
@@ -187,7 +187,7 @@ Ključ se menja na svakih $16\text{ s}$ (8 segmenata od 2 s; Q-22). Slučajevi k
 * **Stvarni rezultat i dokaz:** *Očekivani dokazi:* Screenshot oba scenarija. | **Status:** `nije izvršeno`
 
 #### TC-12 — Ciklično kretanje i izbor kanala iz liste (`L`)
-* **Tip testa:** Integracioni | **Zahtevi:** `REQ-12`, `NFR-01`, `NFR-02`, `TR-SW-25`, `TR-SW-26`
+* **Tip testa:** Integracioni | **Zahtevi:** `REQ-13`, `NFR-01`, `NFR-02`, `TR-SW-32`, `TR-SW-37`
 * **Preduslovi i ulaz:** Otvorena demo lista od 4 kanala.
 * **Koraci:**
   1. Pomerati fokus sa #1 nagore (`↑`) i sa #4 nadole (`↓`).
@@ -197,7 +197,7 @@ Ključ se menja na svakih $16\text{ s}$ (8 segmenata od 2 s; Q-22). Slučajevi k
 * **Stvarni rezultat i dokaz:** *Očekivani dokazi:* DevTools log + vizuelna potvrda. | **Status:** `nije izvršeno`
 
 #### TC-13 — Automatski i ručni prikaz Info Bannera (`I`)
-* **Tip testa:** Integracioni | **Zahtevi:** `REQ-13`, `NFR-03`, `TR-SW-26`
+* **Tip testa:** Integracioni | **Zahtevi:** `REQ-14`, `NFR-03`, `TR-SW-38`
 * **Preduslovi i ulaz:** Aktivan Live TV.
 * **Koraci:**
   1. Promeniti kanal i izmeriti vreme do automatskog nestanka Info Bannera.
@@ -206,17 +206,17 @@ Ključ se menja na svakih $16\text{ s}$ (8 segmenata od 2 s; Q-22). Slučajevi k
 * **Stvarni rezultat i dokaz:** *Očekivani dokazi:* Console timestamp log tajmera. | **Status:** `nije izvršeno`
 
 #### TC-14 — Sadržaj Info Bannera i obrada nedostupnog EPG-a
-* **Tip testa:** Integracioni | **Zahtevi:** `REQ-14`, `TR-SW-09`, `TR-SW-26`
+* **Tip testa:** Integracioni | **Zahtevi:** `REQ-14`, `REQ-15`, `TR-SW-13`, `TR-SW-38`, `TR-SW-49`
 * **Preduslovi i ulaz:** (a) Kanal sa popunjenim EPG JSON podacima; (b) kanal bez EPG podataka.
 * **Koraci:**
-  1. Otvoriti Info Banner (`I`) na kanalu (a) i uporediti prikaz sa JSON odgovorom `GET EPG`.
+  1. Otvoriti Info Banner (`I`) na kanalu (a) i uporediti prikaz sa JSON odgovorom `GET EPG` i `GET /api/status`.
   2. Prebaciti na kanal (b) bez EPG podataka i proveriti Info Banner.
   3. Tokom koraka 1–2 pratiti mrežni saobraćaj ka OTT MW serveru i DevTools Network log.
-* **Očekivani rezultat:** (a) Prikazani su broj i naziv kanala, trenutna emisija sa satnicom, tačan progress bar ($0\text{–}100\%$) i naredna emisija sa početkom; (b) prikazani su broj i naziv kanala uz **"Programske informacije nisu dostupne"**, a polja emisija i progress bar su skriveni. Prikaz bannera šalje samo lokalni `GET /api/epg?channel_id=<id>` (`available: true` za (a), `available: false` za (b)) i **ne** izaziva `GET EPG` ka OTT MW serveru (`TR-SW-09`, `TR-SW-24`).
+* **Očekivani rezultat:** (a) Prikazani su broj i naziv kanala, trenutni kvalitet slike (npr. `1080p · Auto` ili `720p`), trenutna emisija sa satnicom, tačan progress bar ($0\text{–}100\%$) i naredna emisija sa početkom; (b) prikazani su broj i naziv kanala (uz kvalitet) i poruka **"Programske informacije nisu dostupne"**, a polja emisija i progress bar su skriveni. Prikaz bannera šalje samo lokalni `GET /api/epg?channel_id=<id>` (`available: true` za (a), `available: false` za (b)) i **ne** izaziva `GET EPG` ka OTT MW serveru (`TR-SW-13`, `TR-SW-31`).
 * **Stvarni rezultat i dokaz:** *Očekivani dokazi:* Screenshot oba stanja + `GET EPG` JSON. | **Status:** `nije izvršeno`
 
 #### TC-15 — Regulacija jačine zvuka u koracima od $5\%$ (`+`/`-`)
-* **Tip testa:** Integracioni | **Zahtevi:** `REQ-15`, `NFR-03`, `TR-SW-03`, `TR-SW-26`
+* **Tip testa:** Integracioni | **Zahtevi:** `REQ-16`, `REQ-21`, `NFR-03`, `TR-SW-05`, `TR-SW-39`
 * **Preduslovi i ulaz:** Početna jačina zvuka $50\%$.
 * **Koraci:**
   1. Pritisnuti `+` dva puta, zatim `-` jednom; izmeriti trajanje vidljivosti OSD trake.
@@ -225,7 +225,7 @@ Ključ se menja na svakih $16\text{ s}$ (8 segmenata od 2 s; Q-22). Slučajevi k
 * **Stvarni rezultat i dokaz:** *Očekivani dokazi:* Console log vrednosti i tajmera + screenshot. | **Status:** `nije izvršeno`
 
 #### TC-16 — Utišavanje (`M`) i automatski izlaz iz Mute režima
-* **Tip testa:** Integracioni | **Zahtevi:** `REQ-16`, `TR-SW-26`
+* **Tip testa:** Integracioni | **Zahtevi:** `REQ-17`, `TR-SW-05`, `TR-SW-39`
 * **Preduslovi i ulaz:** Početna jačina zvuka $40\%$.
 * **Koraci:**
   1. Pritisnuti `M`, proveriti zvuk i OSD indikator `Mute`, zatim ponovo `M`.
@@ -235,7 +235,7 @@ Ključ se menja na svakih $16\text{ s}$ (8 segmenata od 2 s; Q-22). Slučajevi k
 * **Stvarni rezultat i dokaz:** *Očekivani dokazi:* Audio/UI log + screenshot. | **Status:** `nije izvršeno`
 
 #### TC-17 — Prikaz elektronskog programskog vodiča (EPG) (`G`)
-* **Tip testa:** Integracioni + Sistemski | **Zahtevi:** `REQ-17`, `TR-SW-09`, `TR-SW-24`, `TR-SW-26`
+* **Tip testa:** Integracioni + Sistemski | **Zahtevi:** `REQ-18`, `TR-SW-13`, `TR-SW-38`
 * **Preduslovi i ulaz:** (a) Dostupan `GET EPG` na OTT MW serveru; (b) prazan ili nedostupan `GET EPG`.
 * **Koraci:**
   1. Pritisnuti `G` u stanju (a) i uporediti hronološku listu emisija sa JSON podacima.
@@ -247,7 +247,7 @@ Ključ se menja na svakih $16\text{ s}$ (8 segmenata od 2 s; Q-22). Slučajevi k
 * **Stvarni rezultat i dokaz:** *Očekivani dokazi:* Screenshot + HTTP odgovor `GET EPG`. | **Status:** `nije izvršeno`
 
 #### TC-18 — Navigacija kroz EPG i promena kanala iz vodiča
-* **Tip testa:** Prihvatanje | **Zahtevi:** `REQ-18`, `TR-SW-26`
+* **Tip testa:** Prihvatanje | **Zahtevi:** `REQ-19`, `TR-SW-13`, `TR-SW-38`
 * **Preduslovi i ulaz:** Otvoren EPG prikaz (`G`), aktivan kanal `CH1`.
 * **Koraci:**
   1. Kretati se strelicama `↑`/`↓` i `←`/`→` do kanala `CH2` i pritisnuti `ENTER`.
@@ -256,7 +256,7 @@ Ključ se menja na svakih $16\text{ s}$ (8 segmenata od 2 s; Q-22). Slučajevi k
 * **Stvarni rezultat i dokaz:** *Očekivani dokazi:* Vizuelna potvrda + log promene kanala. | **Status:** `nije izvršeno`
 
 #### TC-19 — Globalno upravljanje tastaturom, `ESC` korak nazad i tekstualni unos
-* **Tip testa:** Prihvatanje | **Zahtevi:** `REQ-19`, `TR-SW-26`
+* **Tip testa:** Prihvatanje | **Zahtevi:** `REQ-20`, `REQ-22`, `TR-SW-36`
 * **Preduslovi i ulaz:** Prijavljen korisnik na Live TV ekranu.
 * **Koraci:**
   1. Otvoriti `Settings` (`S`) → `Recordings` → `Podrazumevana lokacija` i pritiskati `ESC` korak po korak.
@@ -269,7 +269,7 @@ Ključ se menja na svakih $16\text{ s}$ (8 segmenata od 2 s; Q-22). Slučajevi k
 ### 3.3 Zaštićeno snimanje i zaštita sadržaja (`TC-20`–`TC-27`)
 
 #### TC-20 — Trenutno pokretanje enkriptovanog snimanja Live TV-a (`R`)
-* **Tip testa:** Sistemski | **Zahtevi:** `REQ-20`, `NFR-06`, `NFR-14`, `TR-SW-10`
+* **Tip testa:** Sistemski | **Zahtevi:** `REQ-26`, `NFR-06`, `NFR-14`, `TR-SW-15`, `TR-SW-42`
 * **Preduslovi i ulaz:** Aktivan zaštićeni kanal `CH1`, slobodan prostor $\ge 500\text{ MB}$.
 * **Koraci:**
   1. Pritisnuti `R` na Live TV-u i proveriti da li snimanje počinje odmah bez dijaloga i bez pauze slike.
@@ -280,7 +280,7 @@ Ključ se menja na svakih $16\text{ s}$ (8 segmenata od 2 s; Q-22). Slučajevi k
 * **Stvarni rezultat i dokaz:** *Očekivani dokazi:* `ffprobe` izlaz greške nad enkriptovanim fajlom + screenshot `● REC`. | **Status:** `nije izvršeno`
 
 #### TC-21 — Podrazumevano čuvanje, `.keys.json` i otpornost na nagli prekid (`SIGKILL`)
-* **Tip testa:** Jedinični + Sistemski | **Zahtevi:** `REQ-21`, `NFR-07`, `NFR-09`, `TR-SW-11`, `TR-SW-12`
+* **Tip testa:** Jedinični + Sistemski | **Zahtevi:** `REQ-27`, `NFR-07`, `NFR-09`, `TR-SW-17`, `TR-SW-18`
 * **Preduslovi i ulaz:** Aktivan `CH1`, slobodan prostor $\ge 500\text{ MB}$.
 * **Koraci:**
   1. Pokrenuti snimanje (`R`) i pustiti da traje $20\text{ s}$.
@@ -291,7 +291,7 @@ Ključ se menja na svakih $16\text{ s}$ (8 segmenata od 2 s; Q-22). Slučajevi k
 * **Stvarni rezultat i dokaz:** *Očekivani dokazi:* `CTest` za `fsync`, log `kill -9` testa, `ls` izlaz i potvrda reprodukcije. | **Status:** `nije izvršeno`
 
 #### TC-22 — Ažuriranje tabele ključeva pri rotaciji ključa tokom snimanja
-* **Tip testa:** Jedinični + Integracioni | **Zahtevi:** `REQ-22`, `NFR-10`, `TR-SW-13`
+* **Tip testa:** Jedinični + Integracioni | **Zahtevi:** `REQ-28`, `NFR-10`, `TR-SW-10`, `TR-SW-17`, `TR-SW-19`
 * **Preduslovi i ulaz:** `CH1` sa rotacijom `X-Key-Id` na svakih $16\text{ s}$.
 * **Koraci:**
   1. Snimati `CH1` u trajanju od $40\text{ s}$ (najmanje 2 promene ključa), zatim zaustaviti snimanje (`R` → `ENTER`).
@@ -301,7 +301,7 @@ Ključ se menja na svakih $16\text{ s}$ (8 segmenata od 2 s; Q-22). Slučajevi k
 * **Stvarni rezultat i dokaz:** *Očekivani dokazi:* Anonimizovani isečak `.keys.json` + test log reprodukcije. | **Status:** `nije izvršeno`
 
 #### TC-23 — Kontinuitet snimanja i tabele ključeva pri promeni kanala
-* **Tip testa:** Sistemski | **Zahtevi:** `REQ-23`, `NFR-11`, `TR-SW-13`
+* **Tip testa:** Sistemski | **Zahtevi:** `REQ-29`, `NFR-11`, `TR-SW-19`
 * **Preduslovi i ulaz:** `CH1` i `CH2` sa ujednačenim H.264/AAC parametrima i različitim ključevima (da li head-end ujednačava parametre izvora: Q-113, Q-120).
 * **Koraci:**
   1. Pokrenuti snimanje (`R`) na `CH1` ($15\text{ s}$).
@@ -310,17 +310,18 @@ Ključ se menja na svakih $16\text{ s}$ (8 segmenata od 2 s; Q-22). Slučajevi k
 * **Očekivani rezultat:** Snimanje se ne prekida pri promeni kanala; oba dela su u jednoj datoteci; `.keys.json` ima unose za oba `channel_id`; reprodukcija glatko prelazi sa CH1 na CH2 uz lipsync $\le 150\text{ ms}$.
 * **Stvarni rezultat i dokaz:** *Očekivani dokazi:* `.keys.json` struktura + `ffprobe` izveštaj dešifrovanog izlaza. | **Status:** `nije izvršeno`
 
-#### TC-24 — Nadzor slobodnog prostora na disku (prag $500\text{ MB}$)
-* **Tip testa:** Jedinični + Sistemski | **Zahtevi:** `REQ-24`, `NFR-13`, `TR-SW-14`
-* **Preduslovi i ulaz:** Mock `statvfs` u jediničnom testu i mali loopback fajl sistem (ili ograničena particija) za sistemski test.
+#### TC-24 — Nadzor slobodnog prostora na disku (prag $500\text{ MB}$) i rano upozorenje (`60 min`)
+* **Tip testa:** Jedinični + Sistemski | **Zahtevi:** `REQ-30`, `REQ-31`, `NFR-03`, `NFR-13`, `TR-SW-21`
+* **Preduslovi i ulaz:** Mock `statvfs` u jediničnom testu i mali loopback fajl sistem (ili podešavanje `storage.min_free_mb` u test konfiguraciji).
 * **Koraci:**
   1. Postaviti raspoloživi prostor na $499\text{ MB}$ i pritisnuti `R`.
   2. Postaviti prostor na $505\text{ MB}$, pokrenuti snimanje (`R`) i tokom snimanja popuniti prostor tako da padne ispod $500\text{ MB}$.
-* **Očekivani rezultat:** (1) Snimanje se odbija uz poruku **"Nedovoljno prostora za snimanje"**; (2) pri padu ispod $500\text{ MB}$ emituje se `REC_DISK_LOW`, snimanje se automatski zaustavlja, dotadašnji snimak i `.keys.json` ostaju sačuvani i prikazuje se **"Snimanje prekinuto: nedovoljno prostora. Snimak je sačuvan do ovog trenutka."**.
+  3. Postaviti prostor tako da *Slobodna memorija* pokazuje oko `30 min` (`< storage.warn_free_minutes`) i pokrenuti snimanje; ponoviti sa oko `120 min`.
+* **Očekivani rezultat:** (1) Snimanje se odbija uz poruku **"Nema dovoljno prostora (potrebno najmanje 500 MB)"**; (2) pri padu ispod $500\text{ MB}$ emituje se `REC_DISK_LOW`, snimanje se automatski zaustavlja, dotadašnji snimak i `.keys.json` ostaju sačuvani i prikazuje se **"Slobodan prostor je ispod 500 MB"** / **"Nema dovoljno prostora — snimanje je zaustavljeno"**; (3) pri `~30 min` odmah po početku snimanja jednom se prikazuje **"Malo prostora za snimanje: ostalo još oko 29 min"** (`6 s`, `REC_SPACE_LOW`) uz nastavak snimanja, dok pri `~120 min` upozorenja nema.
 * **Stvarni rezultat i dokaz:** *Očekivani dokazi:* `CTest` za `I_StoragePAL` + sistemski log i screenshot. | **Status:** `nije izvršeno`
 
 #### TC-25 — Pauziranje i nastavljanje snimanja (`SPACE`)
-* **Tip testa:** Sistemski | **Zahtevi:** `REQ-25`, `TR-SW-13`
+* **Tip testa:** Sistemski | **Zahtevi:** `REQ-32`, `TR-SW-15`, `TR-SW-19`, `TR-SW-42`
 * **Preduslovi i ulaz:** Aktivan `CH1` (rotacija ključa na $16\text{ s}$).
 * **Koraci:**
   1. Pokrenuti snimanje (`R`) na $10\text{ s}$.
@@ -331,20 +332,20 @@ Ključ se menja na svakih $16\text{ s}$ (8 segmenata od 2 s; Q-22). Slučajevi k
 * **Stvarni rezultat i dokaz:** *Očekivani dokazi:* Metapodaci trajanja + `.keys.json` + screenshot `⏸ PAUZA`. | **Status:** `nije izvršeno`
 
 #### TC-26 — Zaustavljanje snimanja i dijalog za izmenu naziva i interne lokacije
-* **Tip testa:** Integracioni + Prihvatanje | **Zahtevi:** `REQ-26`, `NFR-06`, `TR-SW-15`, `TR-SW-19`, `TR-SW-23`
+* **Tip testa:** Integracioni + Prihvatanje | **Zahtevi:** `REQ-33`, `REQ-34`, `REQ-35`, `NFR-06`, `NFR-08`, `TR-SW-22`, `TR-SW-27`, `TR-SW-30`, `TR-SW-42`
 * **Preduslovi i ulaz:** Aktivno snimanje na `CH1`.
 * **Koraci:**
   1. Pritisnuti `R`, izmeniti naziv u `vest_test` i internu putanju u `./recordings/sub/`, pa potvrditi sa `ENTER`.
   2. Ponoviti snimanje, na `R` uneti eksternu putanju `/media/usb/test` → `ENTER`, zatim prazan naziv → `ENTER`, zatim `ESC`.
   3. Ponoviti snimanje, na `R` sa `Tab` doći do dugmadi, sa `→` izabrati `Odustani` i pritisnuti `ENTER`; u potvrdi pritisnuti `ESC`. Zatim ponovo izabrati `Odustani` i potvrditi sa `ENTER`.
-* **Očekivani rezultat:** (1) Snimak je premešten/preimenovan, veza ka `.keys.json` očuvana, prikazana poruka **"Snimanje završeno. Snimak je sačuvan: `vest_test`."** i `Play` radi; (2) eksterna putanja odbijena (*"Dozvoljene su samo interne lokacije uređaja"*), prazan naziv odbijen, `ESC` čuva snimak pod podrazumevanim `YYYY:MM:DD_HH:MM_CHANNEL`; (3) posle `ESC` u potvrdi dijalog za čuvanje ostaje otvoren i snimak postoji; posle `ENTER` prikazana je poruka **"Snimak je odbačen"**, direktorijum snimka i `./sys_mem/keys/<recording_id>.keys.json` više ne postoje, a snimak se ne vidi u listi snimaka (`P`). Novo snimanje (`R`) odmah posle toga radi.
+* **Očekivani rezultat:** (1) Snimak je premešten/preimenovan, veza ka `.keys.json` očuvana, prikazana poruka **"Snimak je sačuvan: `vest_test`"** i `Play` radi; (2) eksterna putanja odbijena (*"Lokacija mora biti na internom skladištu uređaja"*), prazan naziv odbijen, `ESC` čuva snimak pod podrazumevanim `YYYY:MM:DD_HH:MM_CHANNEL`; (3) posle `ESC` u potvrdi dijalog za čuvanje ostaje otvoren i snimak postoji; posle `ENTER` prikazana je poruka **"Snimak je odbačen"**, direktorijum snimka i `./sys_mem/keys/<recording_id>.keys.json` više ne postoje, a snimak se ne vidi u listi snimaka (`P`). Novo snimanje (`R`) odmah posle toga radi.
 * **Stvarni rezultat i dokaz:** *Očekivani dokazi:* `ls` izlaz (i pre/posle odbacivanja), screenshot poruka i `Play` potvrda. | **Status:** `nije izvršeno`
 
 #### TC-27 — Zabrana upisa/kopiranja na eksterne medijume i path-traversal zaštita
-* **Tip testa:** Jedinični | **Zahtevi:** `REQ-27`, `NFR-06`, `TR-SW-19`
-* **Preduslovi i ulaz:** `I_StoragePAL` konfigurisan sa internim korenom `./recordings/`. Ulazne putanje: `./recordings/ok`, `/media/usb/a`, `/mnt/flash/b`, `/run/media/user/c`, `./recordings/../../tmp/evil`, symlink unutar `./recordings/` koji pokazuje na `/tmp`.
+* **Tip testa:** Jedinični | **Zahtevi:** `REQ-36`, `NFR-06`, `TR-SW-27`
+* **Preduslovi i ulaz:** `I_StoragePAL` konfigurisan sa internim `data_root`. Ulazne putanje: `./recordings/ok`, `/media/usb/a`, `/mnt/flash/b`, `/run/media/user/c`, `./recordings/../../tmp/evil`, symlink unutar `./recordings/` koji pokazuje na `/tmp`.
 * **Koraci:**
-  1. Pokrenuti `CTest` skup za `StorageGuard::validateInternalPath(...)` nad svim ulaznim putanjama.
+  1. Pokrenuti `CTest` skup za `StoragePal::resolveInternalPath(...)` nad svim ulaznim putanjama (`test_storage.cpp`).
 * **Očekivani rezultat:** Samo `./recordings/ok` prolazi ($100\%$ internih prihvaćeno); svih 5 neovlašćenih/eksternih/symlink putanja odbijeno ($100\%$ blokirano).
 * **Stvarni rezultat i dokaz:** *Očekivani dokazi:* `CTest` izveštaj (`PASS`). | **Status:** `nije izvršeno`
 
@@ -352,18 +353,18 @@ Ključ se menja na svakih $16\text{ s}$ (8 segmenata od 2 s; Q-22). Slučajevi k
 
 ### 3.4 Lista snimaka, reprodukcija (online/offline) i upravljanje (`TC-28`–`TC-38`)
 
-#### TC-28 — Izolacija liste snimaka po korisniku (online i offline) i HTTP `403`
-* **Tip testa:** Integracioni + Sistemski | **Zahtevi:** `REQ-28`, `NFR-08`, `NFR-12`, `TR-SW-20`
+#### TC-28 — Izolacija liste snimaka po korisniku (online i offline) i HTTP `404`
+* **Tip testa:** Integracioni + Sistemski | **Zahtevi:** `REQ-37`, `NFR-08`, `NFR-12`, `TR-SW-17`, `TR-SW-23`, `TR-SW-42`
 * **Preduslovi i ulaz:** `user_a` ima 2 snimka, `user_b` ima 1 snimak (i novi nalog `user_c` ima 0 snimaka).
 * **Koraci:**
   1. Kao `user_a` otvoriti listu (`P`) u online i offline režimu i proveriti sva polja prikaza.
   2. Kao `user_a` poslati direktan REST zahtev za `Play`/`Delete` ID-ja snimka koji pripada `user_b`.
   3. Prijaviti `user_c` i otvoriti `P`.
-* **Očekivani rezultat:** `user_a` vidi isključivo svoja 2 snimka ($0$ snimaka `user_b`) sa svim traženim metapodacima (`Enkriptovano`, `HH:MM:SS`, itd.) i online i offline; direktan API pristup tuđem snimku vraća **HTTP `403`**; `user_c` vidi **"Nema snimljenih sadržaja"**.
-* **Stvarni rezultat i dokaz:** *Očekivani dokazi:* `curl`/DevTools HTTP `403` log + screenshotovi. | **Status:** `nije izvršeno`
+* **Očekivani rezultat:** `user_a` vidi isključivo svoja 2 snimka ($0$ snimaka `user_b`) sa svim traženim metapodacima (`Enkriptovano`, `HH:MM:SS`, itd.) i online i offline; direktan API pristup tuđem snimku vraća **HTTP `404`** (`NOT_FOUND`); `user_c` vidi **"Nema snimljenih sadržaja"**.
+* **Stvarni rezultat i dokaz:** *Očekivani dokazi:* `curl`/DevTools HTTP `404` log + screenshotovi. | **Status:** `nije izvršeno`
 
 #### TC-29 — Kontekstni padajući meni akcija nad snimkom
-* **Tip testa:** Integracioni | **Zahtevi:** `REQ-29`, `TR-SW-26`
+* **Tip testa:** Integracioni | **Zahtevi:** `REQ-38`, `TR-SW-23`, `TR-SW-42`
 * **Preduslovi i ulaz:** Otvorena lista snimaka sa $\ge 1$ snimkom.
 * **Koraci:**
   1. Fokusirati snimak i pritisnuti `ENTER`; proveriti dostupne opcije.
@@ -373,7 +374,7 @@ Ključ se menja na svakih $16\text{ s}$ (8 segmenata od 2 s; Q-22). Slučajevi k
 * **Stvarni rezultat i dokaz:** *Očekivani dokazi:* Screenshot menija + UI event log. | **Status:** `nije izvršeno`
 
 #### TC-30 — Reprodukcija enkriptovanog snimka (online i offline) preko `I_SystemCryptoPAL`
-* **Tip testa:** Sistemski + Prihvatanje | **Zahtevi:** `REQ-30`, `NFR-07`, `NFR-12`, `TR-SW-08`, `TR-SW-16`
+* **Tip testa:** Sistemski + Prihvatanje | **Zahtevi:** `REQ-39`, `NFR-07`, `NFR-12`, `TR-SW-24`, `TR-SW-25`, `TR-SW-43`
 * **Preduslovi i ulaz:** `MEDIA-REC-CUT` (snimak sa rotiranim ključevima i promenom kanala) u vlasništvu `user_a`.
 * **Koraci:**
   1. U online režimu izabrati `Play` nad snimkom i proveriti sliku i zvuk.
@@ -383,7 +384,7 @@ Ključ se menja na svakih $16\text{ s}$ (8 segmenata od 2 s; Q-22). Slučajevi k
 * **Stvarni rezultat i dokaz:** *Očekivani dokazi:* DevTools Network export (bez ključeva) + Middleware log. | **Status:** `nije izvršeno`
 
 #### TC-31 — Blokada reprodukcije pri nedostajućoj ili neispravnoj tabeli ključeva (Demo O03)
-* **Tip testa:** Jedinični + Prihvatanje | **Zahtevi:** `REQ-31`, `NFR-07`, `TR-SW-17`
+* **Tip testa:** Jedinični + Prihvatanje | **Zahtevi:** `REQ-40`, `NFR-07`, `TR-SW-26`, `TR-SW-43`
 * **Preduslovi i ulaz:** Validan snimak `rec_1` sa `./sys_mem/keys/rec_1.keys.json`.
 * **Koraci:**
   1. Privremeno ukloniti `rec_1.keys.json` i pokrenuti `Play` nad `rec_1`.
@@ -393,7 +394,7 @@ Ključ se menja na svakih $16\text{ s}$ (8 segmenata od 2 s; Q-22). Slučajevi k
 * **Stvarni rezultat i dokaz:** *Očekivani dokazi:* `CTest` za `ERR_KEY_*` + screenshot poruke u sva 3 scenarija. | **Status:** `nije izvršeno`
 
 #### TC-32 — Osnovne kontrole reprodukcije snimka (`SPACE`, `ESC`)
-* **Tip testa:** Integracioni | **Zahtevi:** `REQ-32`, `TR-SW-18`, `TR-SW-26`
+* **Tip testa:** Integracioni | **Zahtevi:** `REQ-41`, `REQ-42`, `TR-SW-24`, `TR-SW-43`
 * **Preduslovi i ulaz:** Aktivna reprodukcija snimka dužeg od $30\text{ s}$.
 * **Koraci:**
   1. Na `00:00:10` pritisnuti `SPACE`, sačekati $5\text{ s}$, pa ponovo `SPACE`.
@@ -403,7 +404,7 @@ Ključ se menja na svakih $16\text{ s}$ (8 segmenata od 2 s; Q-22). Slučajevi k
 * **Stvarni rezultat i dokaz:** *Očekivani dokazi:* Plejer timestamp log. | **Status:** `nije izvršeno`
 
 #### TC-33 — Premotavanje snimka ($\pm 5\text{ s}$) i vizuelni pregled kadrova ($250\text{ ms}$)
-* **Tip testa:** Sistemski | **Zahtevi:** `REQ-33`, `NFR-04`, `NFR-11`, `TR-SW-18`, `TR-SW-26`
+* **Tip testa:** Sistemski | **Zahtevi:** `REQ-43`, `NFR-04`, `NFR-11`, `TR-SW-24`, `TR-SW-43`
 * **Preduslovi i ulaz:** Reprodukcija `MEDIA-REC-CUT` (trajanje $\ge 60\text{ s}$, više ključeva).
 * **Koraci:**
   1. Na `00:00:10` pritisnuti `→` jednom, zatim `←` jednom.
@@ -413,7 +414,7 @@ Ključ se menja na svakih $16\text{ s}$ (8 segmenata od 2 s; Q-22). Slučajevi k
 * **Stvarni rezultat i dokaz:** *Očekivani dokazi:* Log seek događaja ($250\text{ ms}$ interval) + video/vizuelna provera. | **Status:** `nije izvršeno`
 
 #### TC-34 — Brisanje sopstvenog snimka i pripadajuće `.keys.json` tabele (`Delete`)
-* **Tip testa:** Integracioni + Sistemski | **Zahtevi:** `REQ-34`, `NFR-08`, `TR-SW-23`
+* **Tip testa:** Integracioni + Sistemski | **Zahtevi:** `REQ-44`, `NFR-08`, `TR-SW-23`, `TR-SW-30`, `TR-SW-42`
 * **Preduslovi i ulaz:** Postoji snimak `rec_del` sa fajlom na disku i `./sys_mem/keys/rec_del.keys.json`.
 * **Koraci:**
   1. Izabrati `Delete` iz padajućeg menija, proveriti tekst dijaloga i pritisnuti `ESC`.
@@ -423,7 +424,7 @@ Ključ se menja na svakih $16\text{ s}$ (8 segmenata od 2 s; Q-22). Slučajevi k
 * **Stvarni rezultat i dokaz:** *Očekivani dokazi:* `ls` pre i posle brisanja + screenshot dijaloga. | **Status:** `nije izvršeno`
 
 #### TC-35 — Minimalni okvir podešavanja i bezbedna odjava (`Log Out`)
-* **Tip testa:** Sistemski | **Zahtevi:** `REQ-35`, `NFR-08`, `TR-SW-04`
+* **Tip testa:** Sistemski | **Zahtevi:** `REQ-45`, `REQ-46`, `NFR-08`, `TR-SW-06`
 * **Preduslovi i ulaz:** Prijavljen `user_a` sa postojećim snimkom `rec_keep` i `rec_keep.keys.json`.
 * **Koraci:**
   1. Pritisnuti `S`, potvrditi da je **Log Out** 4. kategorija i izabrati `Log Out` (`ENTER`) u mirnom stanju.
@@ -433,7 +434,7 @@ Ključ se menja na svakih $16\text{ s}$ (8 segmenata od 2 s; Q-22). Slučajevi k
 * **Stvarni rezultat i dokaz:** *Očekivani dokazi:* `ls` provera tokena i `./sys_mem/keys/` + screenshot dijaloga. | **Status:** `nije izvršeno`
 
 #### TC-36 — Interno kopiranje enkriptovanog snimka (`Copy`)
-* **Tip testa:** Integracioni | **Zahtevi:** `REQ-36`, `NFR-01`, `NFR-06`, `NFR-13`, `TR-SW-19`, `TR-SW-21`
+* **Tip testa:** Integracioni | **Zahtevi:** `REQ-47`, `NFR-01`, `NFR-06`, `NFR-13`, `TR-SW-23`, `TR-SW-27`, `TR-SW-28`, `TR-SW-32`, `TR-SW-42`
 * **Preduslovi i ulaz:** Snimak `rec_orig` u `./recordings/`; dostupno $\ge 500\text{ MB}$.
 * **Koraci:**
   1. Izabrati `Copy`, uneti eksternu putanju `/media/usb/copy1` → `ENTER`.
@@ -444,7 +445,7 @@ Ključ se menja na svakih $16\text{ s}$ (8 segmenata od 2 s; Q-22). Slučajevi k
 * **Stvarni rezultat i dokaz:** *Očekivani dokazi:* `ls` kopije i `.keys.json`, `ffprobe` izlaz, screenshot potvrde. | **Status:** `nije izvršeno`
 
 #### TC-37 — Validacija parametara skraćivanja snimka (`Cut`)
-* **Tip testa:** Jedinični + Integracioni | **Zahtevi:** `REQ-37`, `TR-SW-22`
+* **Tip testa:** Jedinični + Integracioni | **Zahtevi:** `REQ-48`, `TR-SW-29`, `TR-SW-42`
 * **Preduslovi i ulaz:** Snimak trajanja tačno $60\text{ s}$.
 * **Koraci:**
   1. Otvoriti `Cut` dijalog i testirati unose: `0`, `-5`, `60`, `65`, `01:00`, nevalidan tekst `abc`.
@@ -453,7 +454,7 @@ Ključ se menja na svakih $16\text{ s}$ (8 segmenata od 2 s; Q-22). Slučajevi k
 * **Stvarni rezultat i dokaz:** *Očekivani dokazi:* `CTest` za validaciju + screenshot greške. | **Status:** `nije izvršeno`
 
 #### TC-38 — Izvršenje skraćivanja (`Cut`), očuvanje enkripcije i reindeksiranje `.keys.json`
-* **Tip testa:** Jedinični + Sistemski | **Zahtevi:** `REQ-38`, `NFR-01`, `NFR-06`, `NFR-11`, `NFR-15`, `TR-SW-22`
+* **Tip testa:** Jedinični + Sistemski | **Zahtevi:** `REQ-49`, `NFR-01`, `NFR-06`, `NFR-11`, `NFR-15`, `TR-SW-23`, `TR-SW-29`, `TR-SW-32`
 * **Preduslovi i ulaz:** `MEDIA-REC-CUT` trajanja $60\text{ s}$ sa promenama ključa na $16\text{ s}$, $32\text{ s}$ i $48\text{ s}$.
 * **Koraci:**
   1. Izvršiti `Cut` sa **Početka** u trajanju od $20\text{ s}$ (preko prve granice promene ključa).
@@ -467,7 +468,7 @@ Ključ se menja na svakih $16\text{ s}$ (8 segmenata od 2 s; Q-22). Slučajevi k
 ### 3.5 Meni podešavanja i zakazano snimanje — proširenja (`TC-39`–`TC-47`)
 
 #### TC-39 — Struktura i navigacija punog menija podešavanja (`Settings`)
-* **Tip testa:** Prihvatanje | **Zahtevi:** `REQ-39`, `TR-SW-26`
+* **Tip testa:** Prihvatanje | **Zahtevi:** `REQ-50`, `TR-SW-36`, `TR-SW-40`
 * **Preduslovi i ulaz:** Prijavljen korisnik na Live TV ekranu.
 * **Koraci:**
   1. Pritisnuti `S` i proveriti redosled i prisustvo 4 kategorije (`Video`, `Audio`, `Recordings`, `Log Out`).
@@ -476,27 +477,27 @@ Ključ se menja na svakih $16\text{ s}$ (8 segmenata od 2 s; Q-22). Slučajevi k
 * **Stvarni rezultat i dokaz:** *Očekivani dokazi:* Screenshot glavnog `Settings` menija. | **Status:** `nije izvršeno`
 
 #### TC-40 — Podešavanja kategorije `Video` i trajno čuvanje
-* **Tip testa:** Integracioni | **Zahtevi:** `REQ-40`, `TR-SW-03`
-* **Preduslovi i ulaz:** Otvoreno `Settings → Video`.
+* **Tip testa:** Integracioni | **Zahtevi:** `REQ-51`, `REQ-52`, `REQ-53`, `REQ-54`, `REQ-55`, `TR-SW-05`, `TR-SW-40`, `TR-SW-48`
+* **Preduslovi i ulaz:** Otvoreno `Settings → Video`, aktivan ABR kanal u `1080p · Auto`.
 * **Koraci:**
-  1. Promeniti `Brightness`, `Contrast`, `Font Size` i `Resolution` prozora.
-  2. Proveriti DevTools Network da promena `Resolution` ne menja izabranu DASH reprezentaciju streama.
-  3. Restartovati aplikaciju i proveriti vrednosti u `Settings → Video`.
-* **Očekivani rezultat:** Sve izmene se primenjuju odmah i ostaju sačuvane nakon restarta; promena rezolucije menja samo dimenzije prikaza aplikacije, ne i kvalitet OTT streama.
+  1. Promeniti `Osvetljenje`, `Kontrast`, `Veličina fonta` i `Kvalitet slike` (`1080p`, zatim `720p`, pa `Auto`).
+  2. Proveriti Info Banner (`I`), `GET /api/status` i Shaka varijantu pri promeni `Kvaliteta slike` (uključujući `Auto ↔ 1080p` na istom nivou).
+  3. Ponovo postaviti `720p`, restartovati aplikaciju i proveriti vrednosti u `Settings → Video`.
+* **Očekivani rezultat:** Stavka „Rezolucija prozora” ne postoji; sve izmene se odmah primenjuju i čuvaju nakon restarta; `Kvalitet slike` menja gornju ABR granicu i oznaku u Info Banneru (`720p` bez `Auto`, odnosno `1080p` / `1080p · Auto`).
 * **Stvarni rezultat i dokaz:** *Očekivani dokazi:* Konfiguracioni JSON + DevTools Network log. | **Status:** `nije izvršeno`
 
 #### TC-41 — Podešavanja kategorije `Audio`
-* **Tip testa:** Integracioni | **Zahtevi:** `REQ-41`, `TR-SW-03`
+* **Tip testa:** Integracioni | **Zahtevi:** `REQ-56`, `REQ-57`, `TR-SW-05`, `TR-SW-41`
 * **Preduslovi i ulaz:** Otvoreno `Settings → Audio`.
 * **Koraci:**
   1. Promeniti profil između `Mono` i `Stereo`.
-  2. Promeniti jačinu zvuka u meniju i proveriti sinhronizaciju sa globalnim `+`/`-` (`REQ-15`).
+  2. Promeniti jačinu zvuka u meniju i proveriti sinhronizaciju sa globalnim `+`/`-` (`REQ-16`).
   3. Proveriti prikaz izlaza zvuka.
 * **Očekivani rezultat:** Profil i jačina se čuvaju i usklađeni su sa OSD kontrolom zvuka; izlaz zvuka uvek prikazuje fiksnu vrednost **`Speaker`**.
 * **Stvarni rezultat i dokaz:** *Očekivani dokazi:* Screenshot `Settings → Audio` + konfiguracioni JSON. | **Status:** `nije izvršeno`
 
 #### TC-42 — Podešavanja kategorije `Recordings` i statistika memorije
-* **Tip testa:** Integracioni | **Zahtevi:** `REQ-42`, `TR-SW-03`, `TR-SW-19`, `TR-SW-27`
+* **Tip testa:** Integracioni | **Zahtevi:** `REQ-58`, `REQ-59`, `REQ-60`, `REQ-61`, `NFR-13`, `TR-SW-05`, `TR-SW-27`, `TR-SW-33`, `TR-SW-42`
 * **Preduslovi i ulaz:** Postoje snimci od `user_a` i `user_b`; aktivan Live TV stream poznatog bitrate-a.
 * **Koraci:**
   1. Otvoriti `Settings → Recordings` i proveriti prisustvo svih 7 stavki.
@@ -506,16 +507,17 @@ Ključ se menja na svakih $16\text{ s}$ (8 segmenata od 2 s; Q-22). Slučajevi k
 * **Stvarni rezultat i dokaz:** *Očekivani dokazi:* Poređenje sa `df`/`du` izlazom + screenshot. | **Status:** `nije izvršeno`
 
 #### TC-43 — Ručno zakazivanje snimanja i validacija 5 pravila
-* **Tip testa:** Jedinični + Integracioni | **Zahtevi:** `REQ-43`, `NFR-13`, `TR-SW-19`, `TR-SW-28`
+* **Tip testa:** Jedinični + Integracioni | **Zahtevi:** `REQ-62`, `NFR-13`, `TR-SW-27`, `TR-SW-34`, `TR-SW-42`
 * **Preduslovi i ulaz:** Otvoreno `Settings → Recordings → Zakaži snimanje`; postoji već jedan zakazan termin `18:00–18:30`.
 * **Koraci:**
   1. Testirati 5 negativnih slučajeva: (1) početak u prošlosti, (2) kraj pre/jednak početku, (3) prostor $< 500\text{ MB}$, (4) eksterna putanja `/media/usb`, (5) preklapajući termin `18:15–18:45`.
   2. Uneti validan budući termin `19:00–19:10` i potvrditi na `ENTER`.
-* **Očekivani rezultat:** Svih 5 nevalidnih unosa se odbija uz jasnu poruku greške; validan termin se perzistira na disk i pojavljuje u listi zakazanih snimanja.
+  3. Zakazati termin za sutra sa datumom upisanim kao `DD.MM.YYYY.`, `D.M.` i `sutra`; zatim termin `danas 23:00–01:00` (preko ponoći) i termin sa istim početkom i krajem (`22:00–22:00`).
+* **Očekivani rezultat:** Svih 5 nevalidnih unosa se odbija uz jasnu poruku greške; validan termin se perzistira na disk i pojavljuje u listi zakazanih snimanja; (3) svi oblici datuma za sutra se prihvataju; `23:00–01:00` se zakazuje do `01:00` sledećeg dana (`DD.MM. 23:00 – DD.MM. 01:00` u potvrdi, listi i `GET /api/schedule`), a `22:00–22:00` se odbija porukom **"Kraj mora biti posle početka"**.
 * **Stvarni rezultat i dokaz:** *Očekivani dokazi:* `CTest` za 5 pravila `Reminder` modula + screenshot. | **Status:** `nije izvršeno`
 
 #### TC-44 — Lista i otkazivanje zakazanih termina
-* **Tip testa:** Integracioni | **Zahtevi:** `REQ-44`, `TR-SW-28`
+* **Tip testa:** Integracioni | **Zahtevi:** `REQ-63`, `REQ-64`, `REQ-65`, `TR-SW-34`, `TR-SW-42`
 * **Preduslovi i ulaz:** Korisnik `user_a` ima 2 buduća zakazana termina.
 * **Koraci:**
   1. Otvoriti `Settings → Recordings → Zakazana snimanja` i proveriti prikaz polja (kanal, datum, početak–kraj, naziv).
@@ -524,7 +526,7 @@ Ključ se menja na svakih $16\text{ s}$ (8 segmenata od 2 s; Q-22). Slučajevi k
 * **Stvarni rezultat i dokaz:** *Očekivani dokazi:* Perzistentni fajl rasporeda pre/posle + screenshot. | **Status:** `nije izvršeno`
 
 #### TC-45 — Upozorenje $60\text{ s}$ pre zakazanog snimanja i rešavanje sukoba
-* **Tip testa:** Integracioni | **Zahtevi:** `REQ-45`, `NFR-03`, `TR-SW-28`
+* **Tip testa:** Integracioni | **Zahtevi:** `REQ-66`, `REQ-67`, `REQ-68`, `NFR-03`, `TR-SW-35`, `TR-SW-42`
 * **Preduslovi i ulaz:** Zakazan termin na `CH2` za `T0` ($2\text{ min}$ unapred), korisnik gleda `CH1`.
 * **Koraci:**
   1. Izmeriti trenutak pojave dijaloga upozorenja i proveriti opcije **Pređi** / **Otkaži**.
@@ -534,7 +536,7 @@ Ključ se menja na svakih $16\text{ s}$ (8 segmenata od 2 s; Q-22). Slučajevi k
 * **Stvarni rezultat i dokaz:** *Očekivani dokazi:* SSE log (`SCHEDULE_REMINDER` timestamp) + screenshot oba dijaloga. | **Status:** `nije izvršeno`
 
 #### TC-46 — Automatsko izvršenje zakazanog snimanja bez korisničke interakcije
-* **Tip testa:** Sistemski | **Zahtevi:** `REQ-46`, `TR-SW-28`
+* **Tip testa:** Sistemski | **Zahtevi:** `REQ-69`, `REQ-70`, `TR-SW-35`
 * **Preduslovi i ulaz:** Zakazan termin na `CH2` u trajanju od $30\text{ s}$, korisnik je na `CH1`.
 * **Koraci:**
   1. Kada se pojavi dijalog na $T_0 - 60\text{ s}$, ne pritiskati nijedan taster.
@@ -544,7 +546,7 @@ Ključ se menja na svakih $16\text{ s}$ (8 segmenata od 2 s; Q-22). Slučajevi k
 * **Stvarni rezultat i dokaz:** *Očekivani dokazi:* Middleware log tajmera + potvrda reprodukcije. | **Status:** `nije izvršeno`
 
 #### TC-47 — Evidencija i jednokratno obaveštenje o propuštenom snimanju
-* **Tip testa:** Sistemski | **Zahtevi:** `REQ-47`, `TR-SW-28`
+* **Tip testa:** Sistemski | **Zahtevi:** `REQ-71`, `TR-SW-35`
 * **Preduslovi i ulaz:** Zakazan termin za `user_a` za $2\text{ min}$ unapred.
 * **Koraci:**
   1. Ugasiti aplikaciju i middleware pre početka zakazanog termina (ili se odjaviti).
@@ -558,7 +560,7 @@ Ključ se menja na svakih $16\text{ s}$ (8 segmenata od 2 s; Q-22). Slučajevi k
 ### 3.6 Performanse, neblokirajuća odzivnost i asinhrono otkazivanje (`TC-48`)
 
 #### TC-48 — Neblokirajuća odzivnost UI-ja ($\le 100\text{ ms}$) pod opterećenjem mreže i diska
-* **Tip testa:** Integracioni + Sistemski | **Zahtevi:** `NFR-01`, `NFR-02`, `REQ-09`, `REQ-12`, `REQ-36`, `REQ-38`, `TR-SW-24`, `TR-SW-25`, `TR-SW-26`
+* **Tip testa:** Integracioni + Sistemski | **Zahtevi:** `REQ-10`, `REQ-13`, `REQ-47`, `REQ-49`, `NFR-01`, `NFR-02`, `TR-SW-01`, `TR-SW-31`, `TR-SW-32`, `TR-SW-36`, `TR-SW-37`
 * **Preduslovi i ulaz:** Aktivno snimanje ili velika `Copy`/`Cut` operacija u pozadini; dodatno simulirana spora mreža (kašnjenje $2\text{ s}$ preko `tc netem` ili mock servera).
 * **Koraci:**
   1. Tokom aktivnog `Copy`/`Cut` i sporog mrežnog odziva izvršiti niz od 20 pritisaka navigacionih tastera (`↑`, `↓`, `I`, `+`, `-`, `L`, `ESC`) i izmeriti vreme od `KeyboardEvent` do DOM/OSD ažuriranja u Chrome DevTools Performance profilu.
@@ -569,69 +571,83 @@ Ključ se menja na svakih $16\text{ s}$ (8 segmenata od 2 s; Q-22). Slučajevi k
 ### 3.7 Pogrešan ključ i snimanje neenkriptovanog kanala (`TC-49`–`TC-50`)
 
 #### TC-49 — Pogrešan ključ sa head-end-a prikazuje „No Signal” (Demo O03)
-* **Tip testa:** Sistemski + Prihvatanje | **Zahtevi:** `REQ-04`, `REQ-22`, `TR-SW-07`, `NFR-10`
+* **Tip testa:** Sistemski + Prihvatanje | **Zahtevi:** `REQ-03`, `REQ-05`, `REQ-06`, `REQ-28`, `NFR-10`, `TR-SW-11`, `TR-SW-12`, `TR-SW-19`, `TR-SW-20`
 * **Preduslovi i ulaz:** Prijavljen korisnik gleda `CH1`; varijanta (b): na `CH1` je istovremeno aktivno snimanje.
 * **Koraci:**
   1. Na head-end-u poslati `POST /admin/corrupt-key` sa `{"enabled": true, "channel_id": "ch1"}`.
   2. Sačekati da prijemnik pozove `GET CHANNEL KEY` (rotacija ključa ili promena kanala) i posmatrati ekran i middleware log.
   3. Posle $\ge 10\text{ s}$ poslati `{"enabled": false, "channel_id": "ch1"}`.
   4. U varijanti (b) zaustaviti snimanje, otvoriti `.keys.json` i pustiti snimak.
-* **Očekivani rezultat:** Dešifrovani segment ne prolazi proveru ISO BMFF potpisa; prosleđivanje se prekida i na ekranu se prikazuje **"No Signal"**; aplikacija se ne ruši. Dok traje „No Signal”, middleware log pokazuje `GET CHANNEL KEY` na svake $2\text{ s}$. Posle koraka 3 prvi ispravan ključ vraća Live TV prikaz bez ručne intervencije. U varijanti (b) snimanje se ne prekida: `.keys.json` nema unos sa pogrešnim ključem, interval „No Signal” je zapisan kao „SIGNAL LOST” segmenti sa unosom `key_id = 0`, posle oporavka postoji novi unos, a reprodukcija u tom intervalu prikazuje „SIGNAL LOST” (`TR-SW-07`, `TR-SW-13`, Q-116, Q-124).
+* **Očekivani rezultat:** Dešifrovani segment ne prolazi proveru ISO BMFF potpisa; prosleđivanje se prekida i na ekranu se prikazuje **"No Signal"**; aplikacija se ne ruši. Dok traje „No Signal”, middleware log pokazuje `GET CHANNEL KEY` na svake $2\text{ s}$. Posle koraka 3 prvi ispravan ključ vraća Live TV prikaz bez ručne intervencije. U varijanti (b) snimanje se ne prekida: `.keys.json` nema unos sa pogrešnim ključem, interval „No Signal” je zapisan kao „SIGNAL LOST” segmenti sa unosom `key_id = 0`, posle oporavka postoji novi unos, a reprodukcija u tom intervalu prikazuje „SIGNAL LOST” (`TR-SW-11`, `TR-SW-19`, `TR-SW-20`, Q-116, Q-124).
 * **Stvarni rezultat i dokaz:** *Očekivani dokazi:* Screenshot + middleware log (neuspela provera dešifrovanja) + head-end log. | **Status:** `nije izvršeno`
 
 #### TC-50 — Snimanje neenkriptovanog kanala uz lokalno šifrovanje
-* **Tip testa:** Sistemski | **Zahtevi:** `REQ-20`, `TR-SW-10`, `TR-SW-13`, `NFR-06`
+* **Tip testa:** Sistemski | **Zahtevi:** `REQ-26`, `NFR-06`, `TR-SW-16`, `TR-SW-17`, `TR-SW-19`
 * **Preduslovi i ulaz:** Prijavljen korisnik gleda `CH4` (`key_id = 0`).
 * **Koraci:**
   1. Pritisnuti `R` na `CH4` i snimati $15\text{ s}$; pauzirati (`SPACE`) $5\text{ s}$ i nastaviti $15\text{ s}$; preći na `CH1` $10\text{ s}$, pa nazad na `CH4` $10\text{ s}$; zaustaviti snimanje (`R`, `ENTER`).
   2. Pokrenuti `ffprobe` nad snimljenim segmentima i otvoriti `.keys.json` snimka.
   3. Pustiti snimak iz liste (`P` → `Play`).
-* **Očekivani rezultat:** `ffprobe` ne može da pročita snimljene segmente (sadržaj je šifrovan); `.keys.json` sadrži **tri** unosa za `CH4` sa različitim lokalno generisanim `key_hex` i negativnim `key_id` (`-1`, `-2`, `-3` — po jedan za svaki neprekidni blok: start, nastavak posle pauze, povratak sa `CH1`) i najmanje jedan unos za `CH1` sa `key_id > 0`; reprodukcija radi normalno (`TR-SW-10`, Q-114).
+* **Očekivani rezultat:** `ffprobe` ne može da pročita snimljene segmente (sadržaj je šifrovan); `.keys.json` sadrži **tri** unosa za `CH4` sa različitim lokalno generisanim `key_hex` i negativnim `key_id` (`-1`, `-2`, `-3` — po jedan za svaki neprekidni blok: start, nastavak posle pauze, povratak sa `CH1`) i najmanje jedan unos za `CH1` sa `key_id > 0`; reprodukcija radi normalno (`TR-SW-16`, `TR-SW-19`, Q-114).
 * **Stvarni rezultat i dokaz:** *Očekivani dokazi:* `ffprobe` izlaz + sadržaj `.keys.json` (samo u test okruženju) + screenshot. | **Status:** `nije izvršeno`
 
 ### 3.8 Dodavanje kanala tokom rada (`TC-51`)
 
 #### TC-51 — Dodavanje kanala tokom rada bez ponovnog pokretanja prijemnika
-* **Tip testa:** Integracioni + Sistemski | **Zahtevi:** `REQ-48`, `TR-SW-29`, `TR-SW-24`, `TR-SW-13`
+* **Tip testa:** Integracioni + Sistemski | **Zahtevi:** `REQ-72`, `TR-SW-04`, `TR-SW-07`, `TR-SW-14`, `TR-SW-16`, `TR-SW-31`
 * **Preduslovi i ulaz:** Pokrenuti head-end i prijemnik; prijavljen korisnik gleda `CH1`; lista ima 4 kanala. Izvor: lokalni video fajl serviran preko HTTP-a (radi bez interneta) ili YouTube URL.
 * **Koraci:**
-  1. Pokrenuti `python3 tests/integration/test_yt_dl.py` (validacija argumenata, čišćenje pri grešci, profil 1920×1080 / 25 fps / GOP 2 s, bezbedno ime, registracija i reload head-end-a bez prekida ključeva).
+  1. Pokrenuti `python3 tests/integration/test_yt_dl.py` (validacija argumenata, čišćenje pri grešci, ABR lestvica `v1080`–`v360` / 25 fps / GOP 2 s, bezbedno ime, registracija i reload head-end-a bez prekida ključeva).
   2. Dok se gleda `CH1`, dodati kanal: `scripts/yt_dl.py --url <izvor> --name "Probni kanal"`.
   3. Bez ponovnog učitavanja stranice otvoriti listu kanala (`L`), zatvoriti je i preći na novi kanal unosom njegovog broja.
   4. Na `CH1` pokrenuti snimanje (`R`), preći na novi kanal, posle $10\text{ s}$ zaustaviti i sačuvati; pustiti snimak i premotati na kraj.
-* **Očekivani rezultat:** (1) svi koraci testa prolaze; (2) alat vraća `headend_reloaded: true` i uspešan `refresh` prijemnika, a `ffprobe` nad novim kanalom pokazuje `1920x1080`, `25 fps`, `h264` i `aac` 48 kHz stereo; (3) lista ima 5 kanala, `CH1` se sve vreme gleda bez prekida, a zap na novi kanal prikazuje sliku; (4) snimanje se ne prekida pri prelasku, `.keys.json` ima unose za `CH1` i novi kanal, a reprodukcija radi i na delu sa novog kanala.
+* **Očekivani rezultat:** (1) svi koraci testa prolaze; (2) alat vraća `headend_reloaded: true`, uspešan `refresh` prijemnika i `representations[]` (`v1080`–`v360`), a `ffprobe` nad vršnim MP4 fajlom potvrđuje `1920x1080`, `25 fps`, `h264` i `aac` 48 kHz stereo; (3) lista ima 5 kanala, `CH1` se sve vreme gleda bez prekida, a zap na novi kanal prikazuje sliku; (4) snimanje se ne prekida pri prelasku, `.keys.json` ima unose za `CH1` i novi kanal, a reprodukcija radi i na delu sa novog kanala.
 * **Stvarni rezultat i dokaz:** *Očekivani dokazi:* izlaz `test_yt_dl.py`, JSON izlaz `yt_dl.py`, screenshot liste sa 5 kanala, `.keys.json` (samo u test okruženju). | **Status:** `nije izvršeno`
 
 ### 3.9 Kvalitet slike — adaptive streaming (`TC-52`–`TC-54`)
 
 #### TC-52 — Automatski pad i oporavak kvaliteta na promenljivoj mreži
-* **Tip testa:** Sistemski + Prihvatanje | **Zahtevi:** `REQ-49`, `REQ-14`, `TR-SW-30`, `NFR-10`
+* **Tip testa:** Jedinični + Sistemski + Prihvatanje | **Zahtevi:** `REQ-14`, `REQ-73`, `REQ-74`, `REQ-75`, `TR-SW-47`, `TR-SW-48`, `TR-SW-49`, `NFR-03`, `NFR-10`
 * **Preduslovi i ulaz:** Kanal pripremljen u ABR lestvici (`prepare_media.py --force` ili `yt_dl.py`), `Kvalitet slike = Auto`, mreža bez ograničenja.
 * **Koraci:**
-  1. Preći na kanal i pritisnuti `I`.
-  2. Ograničiti link: `curl -X POST localhost:8080/admin/bandwidth -d '{"kbps":1500}'`; posmatrati sliku 30 s.
-  3. Ukinuti ograničenje (`{"kbps":0}`) i posmatrati 60 s.
-* **Očekivani rezultat:** (1) slika 1920×1080, banner `1080p · Auto`; (2) u roku od $\le 5\text{ s}$ kvalitet pada direktno na `360p` (slika 640×360), na dnu ekrana se jednom pojavi **"Loša internet konekcija, kvalitet prikaza smanjen"** i nestane posle 3 s, slika ide bez „No Signal”; (3) kvalitet raste nivo po nivo (360p → 540p → 720p → 1080p, po jedan nivo na ≥ 3 segmenta), bez obaveštenja. Kanal bez ABR lestvice ostaje u jednom kvalitetu.
-* **Stvarni rezultat i dokaz:** *Očekivani dokazi:* log middleware-a (`kvalitet v1080 → v360 (network…)`), screenshot obaveštenja i bannera, `GET /api/status`. | **Status:** `nije izvršeno`
+  1. Pokrenuti `ctest` (`test_abr.cpp`); zatim u aplikaciji preći na ABR kanal i pritisnuti `I`.
+  2. Ograničiti link: `curl -X POST localhost:8080/admin/bandwidth -d '{"kbps":1500}'`; posmatrati sliku i log $30\text{ s}$.
+  3. Ukinuti ograničenje (`{"kbps":0}`) i posmatrati $60\text{ s}$.
+* **Očekivani rezultat:** (1) unit testovi `Abr.*` prolaze (`100%`), slika je `1920×1080`, banner `1080p · Auto`; (2) u roku od $\le 5\text{ s}$ kvalitet pada direktno na `360p` (`640×360`), na dnu ekrana se jednom pojavi **"Loša internet konekcija, kvalitet prikaza smanjen"** na $3000\text{ ms}$ (ne produžava se pri uzastopnim koracima), slika ide bez „No Signal”; (3) kvalitet raste nivo po nivo (`360p → 540p → 720p → 1080p`, na $\ge 3$ stabilna segmenta) bez donjeg obaveštenja. Jednokvalitetni kanal (`video`) ostaje na istom nivou.
+* **Stvarni rezultat i dokaz:** *Očekivani dokazi:* `ctest` izlaz, log middleware-a (`kvalitet v1080 → v360 (network…)`), screenshot obaveštenja i bannera, `GET /api/status`. | **Status:** `nije izvršeno`
 
 #### TC-53 — Ručni izbor kvaliteta kao gornja granica (`Settings → Video → Kvalitet slike`)
-* **Tip testa:** Integracioni + Prihvatanje | **Zahtevi:** `REQ-40`, `REQ-49`, `TR-SW-03`, `TR-SW-30`
-* **Preduslovi i ulaz:** Kao `TC-52`, mreža bez ograničenja.
+* **Tip testa:** Integracioni + Prihvatanje | **Zahtevi:** `REQ-55`, `REQ-73`, `REQ-75`, `TR-SW-05`, `TR-SW-40`, `TR-SW-48`, `TR-SW-49`
+* **Preduslovi i ulaz:** Kao `TC-52`, mreža bez ograničenja, aktivno `1080p · Auto`.
 * **Koraci:**
-  1. `S` → `Video` → `Kvalitet slike`: `←`/`→` do `720p`, zatim `ESC` dva puta; pritisnuti `I`.
-  2. Ograničiti link na 1500 kb/s, zatim ga ukinuti i sačekati 60 s.
-  3. Vratiti `Kvalitet slike` na `Auto`; restartovati prijemnik.
-* **Očekivani rezultat:** (1) stavka „Rezolucija prozora” više ne postoji; kvalitet odmah prelazi na 720p bez obaveštenja o mreži, banner prikazuje `720p` (bez „Auto”); (2) na sporoj mreži kvalitet pada i ispod 720p (uz obaveštenje), a posle oporavka raste **najviše do 720p**; (3) na `Auto` kvalitet raste do 1080p; izbor se pamti posle restarta.
+  1. `S` → `Video` → `Kvalitet slike`: promeniti `Auto → 1080p` (isti nivo), zatim na `720p`, pa `ESC` dva puta i pritisnuti `I`.
+  2. Ograničiti link na `1500 kb/s`, zatim ga ukinuti i sačekati $60\text{ s}$.
+  3. Vratiti `Kvalitet slike` na `Auto`, postaviti zatim `720p` i restartovati prijemnik.
+* **Očekivani rezultat:** (1) stavka „Rezolucija prozora” ne postoji; promena `Auto → 1080p` ažurira banner u `1080p`, a izbor `720p` odmah spušta na `720p` bez obaveštenja o mreži; (2) na sporoj mreži kvalitet pada ispod `720p` (uz `#notice`), a posle oporavka raste **najviše do `720p`**; (3) na `Auto` raste do `1080p`, a izbor se čuva posle restarta.
 * **Stvarni rezultat i dokaz:** *Očekivani dokazi:* screenshot podešavanja i bannera, log `ručni izbor kvaliteta`, `settings.json`. | **Status:** `nije izvršeno`
 
-#### TC-54 — Snimanje dok se kvalitet menja
-* **Tip testa:** Sistemski | **Zahtevi:** `REQ-49`, `REQ-23`, `REQ-30`, `TR-SW-13`, `TR-SW-30`
-* **Preduslovi i ulaz:** Kao `TC-52`, gleda se ABR kanal u 1080p.
+#### TC-54 — Snimanje dok se kvalitet menja (`Multi-Period` PVR + ABR)
+* **Tip testa:** Sistemski | **Zahtevi:** `REQ-29`, `REQ-39`, `REQ-76`, `TR-SW-19`, `TR-SW-24`, `TR-SW-50`, `NFR-10`, `NFR-11`
+* **Preduslovi i ulaz:** Kao `TC-52`, gleda se ABR kanal u `1080p`.
 * **Koraci:**
-  1. Pokrenuti snimanje (`R`), posle 8 s ograničiti link na 1500 kb/s, posle još 15 s ukinuti ograničenje, posle 12 s zaustaviti i sačuvati.
-  2. Otvoriti `recording.json` snimka; pustiti snimak i premotati u svaki deo.
-* **Očekivani rezultat:** snimanje se ne prekida; `recording.json` ima više Perioda sa različitim `height` (npr. 1080 → 360 → 540); reprodukcija radi u svakom delu u njegovoj rezoluciji.
+  1. Pokrenuti snimanje (`R`), posle $8\text{ s}$ ograničiti link na `1500 kb/s`, posle još $15\text{ s}$ ukinuti ograničenje, posle $12\text{ s}$ zaustaviti i sačuvati.
+  2. Proveriti `recording.json` i `.keys.json` snimka; pustiti snimak i premotati u svaki deo.
+* **Očekivani rezultat:** Snimanje se ne prekida; `recording.json` ima više Perioda (`p000`, `p001`, …) sa različitim `video_rep`/`width`/`height`/`bandwidth` (`1080 → 360 → 540…`); reprodukcija i premotavanje rade kroz sve delove bez greške enkripcije i uz lipsync $\le 150\text{ ms}$.
 * **Stvarni rezultat i dokaz:** *Očekivani dokazi:* sadržaj `recording.json`, screenshot reprodukcije. | **Status:** `nije izvršeno`
+
+### 3.10 Produženje zakazanog snimanja (`TC-55`)
+
+#### TC-55 — Produženje zakazanog snimanja pred kraj i ručno tokom snimanja
+* **Tip testa:** Sistemski + Prihvatanje | **Zahtevi:** `REQ-62`, `REQ-63`, `REQ-65`, `REQ-68`, `TR-SW-34`, `TR-SW-35`, `TR-SW-42`, `TR-SW-46`, `NFR-03`
+* **Preduslovi i ulaz:** Prijavljen korisnik; zakazan termin na `CH1` od `T` do `T + 2 min` i drugi termin na `CH2` od `T + 12 min`.
+* **Koraci:**
+  1. Sačekati početak snimanja (`Pređi` ili isticanje odbrojavanja).
+  2. Kada se `60 s` pre kraja pojavi `ExtendDialog`, izabrati `+30 min` (`→`) i pritisnuti `ENTER`.
+  3. Strelicom `↓` preći u polje, uneti kraj `+ 2 min` (`HH:MM`) i pritisnuti `ENTER`.
+  4. Sačekati prvobitni kraj; zatim, kada se `60 s` pre novog kraja ponovo pojavi dijalog, pritisnuti `ESC`.
+  5. Ponoviti zakazivanje (kraj `≥ 5 min` posle početka, sledeći termin `20 min` posle kraja); dok snimanje traje (pre poslednjeg minuta) otvoriti `S` → `Recordings` → `Zakazana snimanja`, izabrati termin u toku i pritisnuti `ENTER`; probati `+30 min`, pa `+15 min`; na budućem terminu pritisnuti `ENTER`.
+* **Očekivani rezultat:** (1) snimanje počinje; dijalog **"Zakazano snimanje ističe za minut"** sa odbrojavanjem, kanalom, nazivom, vremenom kraja, izborima `+15/+30/+60 min` i poljem za tačno vreme pojavljuje se `60 s` pre kraja (`SCHEDULE_END_REMINDER`); (2) `+30 min` se odbija porukom **"Termin se preklapa sa postojećim zakazanim snimanjem."** (`400 SCHEDULE_INVALID`), dijalog ostaje; (3) prikazuje se **"Snimanje je produženo do `HH:MM`"** (`POST /api/schedule/{id}/extend`), `GET /api/schedule` vraća novi `end`; (4) snimanje traje i posle prvobitnog kraja, upozorenje se ponavlja pred novi kraj, `ESC` ga zatvara, a snimanje se završava u novo vreme kraja u jedan snimak bez prekida; (5) termin u toku označen je sa `● snima se`, `ENTER` otvara **"Produži zakazano snimanje"** bez odbrojavanja, `+30 min` se odbija zbog preklapanja, `+15 min` se prihvata i lista odmah prikazuje novi kraj; `ENTER` na budućem terminu i dalje nudi otkazivanje.
+* **Stvarni rezultat i dokaz:** *Očekivani dokazi:* log middleware-a (`SCHEDULE_END_REMINDER`, `produženo: … do …`, `snimanje završeno`), screenshot dijaloga i poruka, trajanje snimka. | **Status:** `nije izvršeno`
 
 ---
 
@@ -639,11 +655,11 @@ Ključ se menja na svakih $16\text{ s}$ (8 segmenata od 2 s; Q-22). Slučajevi k
 
 Pred odbranu (03.12.2026.) izvršava se sledeći provereni redosled bez dodatnog podešavanja:
 
-1. **Prijava i Live TV (`0:00–0:45`):** Prva prijava (`TC-01`), pokretanje zaštićenog kanala (`TC-03`), brzi zapping sa `500 ms` debounce-om (`TC-09`), centrirana lista kanala `L` (`TC-11`), Info Banner `I` (`TC-13`), EPG `G` (`TC-17`) i Mute/`+` (`TC-16`).
-2. **Rotacija ključa bez pucanja streama (`0:45–1:30`):** Kratki prekid mreže dok server menja ključ kanala, povratak mreže i tiha obnova ključa bez prekida reprodukcije (`TC-04`, `TC-06`). Dodatno: head-end funkcija **„pošalji pogrešan ključ”** (način aktiviranja i očekivano ponašanje klijenta: Q-106, Q-107 u `open-questions.md`).
+1. **Prijava i Live TV (`0:00–0:45`):** Prva prijava (`TC-01`), pokretanje zaštićenog kanala (`TC-03`), brzi zapping sa `500 ms` debounce-om (`TC-09`), centrirana lista kanala `L` (`TC-11`), Info Banner `I` (`TC-13`, uključujući oznaku kvaliteta), EPG `G` (`TC-17`) i Mute/`+` (`TC-16`).
+2. **Rotacija ključa i adaptivni kvalitet (`0:45–1:30`):** Kratki prekid mreže dok server menja ključ kanala, povratak mreže i tiha obnova ključa (`TC-04`, `TC-06`), demo `POST /admin/corrupt-key` (`TC-49`) i opcioni ABR demo preko `POST /admin/bandwidth` (`TC-52`).
 3. **Zaštićeno snimanje, pauza i promena kanala (`1:30–2:30`):** Trenutni start na `R` (`TC-20`), pauza/nastavak na `SPACE` (`TC-25`), promena kanala tokom snimanja (`TC-23`), zaustavljanje i čuvanje (`TC-26`), `ffprobe` provera da je snimak enkriptovan (`NFR-06`).
 4. **Offline reprodukcija, premotavanje i demo grešaka ključa (`2:30–3:45`):** Isključivanje mreže (`TC-02`), otvaranje liste `P` (`TC-28`), `Play` + premotavanje `←`/`→` (`TC-30`, `TC-33`), zatim demonstracija blokade za **nedostajući ključ** i **pogrešan ključ** (`TC-31`).
-5. **Bezbednost, izolacija i proširenja (`3:45–5:00`):** Odbijanje kopiranja na USB (`TC-27`, `TC-36`), `Cut` (`TC-38`), `Settings → Log Out` sa očuvanim tabelama ključeva (`TC-35`), prijava drugog korisnika radi prikaza izolacije snimaka (`TC-28`).
+5. **Bezbednost, izolacija i proširenja (`3:45–5:00`):** Odbijanje kopiranja na USB (`TC-27`, `TC-36`), `Cut` (`TC-38`), `Settings → Video → Kvalitet slike` (`TC-40`), `Settings → Log Out` sa očuvanim tabelama ključeva (`TC-35`), prijava drugog korisnika radi prikaza izolacije snimaka (`TC-28`).
 
 ---
 
@@ -660,4 +676,5 @@ Pred odbranu (03.12.2026.) izvršava se sledeći provereni redosled bez dodatnog
 | Pogrešan ključ i snimanje neenkriptovanog kanala | `TC-49`–`TC-50` | 2 | 0 | 0 | 2 | 0 |
 | Dodavanje kanala tokom rada | `TC-51` | 1 | 0 | 0 | 1 | 0 |
 | Kvalitet slike (adaptive streaming) | `TC-52`–`TC-54` | 3 | 0 | 0 | 3 | 0 |
-| **UKUPNO** | **`TC-01`–`TC-54`** | **54** | **0** | **0** | **54** | **0** |
+| Produženje zakazanog snimanja | `TC-55` | 1 | 0 | 0 | 1 | 0 |
+| **UKUPNO** | **`TC-01`–`TC-55`** | **55** | **0** | **0** | **55** | **0** |

@@ -29,7 +29,7 @@
 
 | Izvor | Šta je | Kako se koristi |
 | :--- | :--- | :--- |
-| Dodeljeni zadatak O03 + `instrukcije_za_izradu_projekata.md` | **Merodavni** zahtevi i metodologija | Definišu šta se predaje, tri varijante okruženja, V-model, pravila za zahteve i testove, MVP, `hls.js`/MSE, `ffprobe`, CTest |
+| Dodeljeni zadatak O03 + `instrukcije_za_izradu_projekata.md` (+ usmene smernice) | **Merodavni** zahtevi i metodologija | Definišu šta se predaje, tri varijante okruženja, tok rada (V-model zadat usmeno na nastavi), pravila za zahteve i testove, MVP, `hls.js`/MSE, `ffprobe`, CTest |
 | `all-lectures.pdf` (Predavanja 1–7) | **Teorijska osnova** | OTT lanac, Data vs. Metadata, GOP/PTS/DTS, slojevi HAL/PAL/AL, Producer–Consumer, glue sloj, moduli DTV middleware-a |
 
 **Napomena:** „Project 2” iz Predavanja 7 (Android TV u Cuttlefish emulatoru, TIF, Comedia middleware, dva TV ulaza Broadcast + OTT) **nije** naš projekat. Naš O03 sa Linux + Web varijantom proizilazi iz dodeljenog zadatka i instrukcija. Predavanja koristimo kao konceptualni okvir, a arhitekturu mapiramo na njihove pojmove (vidi `specification/architecture_design.md`).
@@ -39,7 +39,7 @@
 * **Lanac:** Production (Versioning, A/V Coding, Metadata, Encryption, Chunking, Publishing) → Distribution (OTT: IP → TCP ili UDP/QUIC → HTTP(S) → HLS `.m3u8` / MPEG-DASH `.mpd` + chunkovi; one-to-one pull) → Consumption (Reception → Processing → Presentation).
 * **Data vs. Metadata:** u OTT-u se metapodaci isporučuju odvojeno, preko REST API-ja (JSON/XML) i manifest fajlova.
 * **REST metode koje predavanja navode:** `LOG IN`, `LOG OUT`, `GET SERVICES`, `GET SERVICE INFO` + generički „DRM licensing and key-related operations”. Metode **`GET EPG` i `GET CHANNEL KEY` su naša proširenja `[TIM]`**.
-* **Zaštita sadržaja:** predavanja opisuju CAS hijerarhiju (user key → service key/EMM → control word/ECM) i za OTT **CENC + DRM**. Naš XOR-128 nije iz predavanja — opravdan je zahtevom zadatka za „jednostavnu custom enkripciju”. Analogija za odbranu: *token ≈ user key, ključ kanala ≈ service key, rotacija ključa ≈ promena control worda*.
+* **Zaštita sadržaja:** predavanja opisuju CAS hijerarhiju (user key → service key/EMM → control word/ECM) i za OTT **CENC + DRM**. Naš XOR-128 nije iz predavanja — opravdan je zahtevom zadatka za „jednostavnu custom enkripciju”. Analogija za odbranu: *kredencijali / access token ≈ user key (autorizacija pretplate), ključ kanala (XOR-128) ≈ control word (direktno dešifruje `.m4s` segmente i rotira se na 16 s)*; srednji *service key* (EMM/ECM) kod nas ne postoji jer je OTT dvosmeran pa middleware direktno preko REST-a (`GET CHANNEL KEY`) traži ključ od servera.
 * **Video:** GOP počinje I-frejmom, zatim P/B frejmovi; sinhronizacija preko DTS/PTS prema zajedničkom taktu; lipsync tolerancija „roughly 150 milliseconds” (Predavanje 3).
 * **Host SW stek (Predavanje 5, Slika 3):** Drivers/HAL (*„Šta hardver može?”*) → Platform/PAL/OS (*„Šta programer želi?”*: OS in the small, Common libs, DTV SDK, A/V SDKs, CA SDK) → Middleware/AL (*„Šta korisnik želi?”*: Application runtime, DTV Middleware/OTT client, Media Player, UI Frameworks) → Applications (Live TV App).
 * **Linux + Web platforma (Predavanje 5):** full-screen pregledač bez chrome-a (Tizen/webOS model), proširen pluginovima/mostovima/native servisima za pristup middleware-u.
@@ -47,7 +47,7 @@
 * **Glue/wrapper sloj (Predavanja 6–7, Comedia CHAL/TDAL):** middleware definiše sopstveni platformski API da bi jezgro ostalo prenosivo.
 * **Moduli DTV middleware-a (Predavanje 7, Comedia):** Scan Control, Service Control, Player Control, Route (Xserv), EPG Control + Event Information DB, Reminder Control, PVR Control, Setup, Service/Mux DB, Table.
 * **Aplikacija:** samo komunikacija sa korisnikom — događaji tastera, pozivi MW API-ja, prijem događaja, osvežavanje prikaza.
-* **Dizajn deliverables (Predavanja 2, 5, 7):** numerisani dataflow dijagram, UML sekvence (logičke komande → API pozivi), blok dijagram svih slojeva, primeri call stack-a kroz slojeve.
+* **Dizajn deliverables (Predavanja 2, 3, 4, 5, 6, 7):** numerisani dataflow dijagram i UML sekvence logičkih komandi (Pred. 2), anotacija svake strelice konkretnim standardima, protokolima i formatima podataka — npr. HTTP, MPD, fMP4/CMAF, kodeci, JSON REST (Pred. 3–4), blok dijagram svih slojeva i primeri call stack-a kroz slojeve (Pred. 5), te UML sekvence na nivou konkretnih API poziva kroz platformu/HAL/PAL i middleware/aplikaciju (Pred. 6–7).
 
 ### 2.2 Šta potiče iz instrukcija `[INSTR]`
 
@@ -55,7 +55,7 @@
 * Zahtevi sa oznakom (`REQ-XX`), merljivi, sa načinom provere; razdvojiti obavezno od proširenja; rubni slučajevi (nedostajuća datoteka, neispravni podaci, promena izbora pre završetka operacije).
 * Tehnički postulati: formati, putanja signala, raslojavanje, interfejsi, moduli, dizajn šablon (npr. **MVP**) — **uz objašnjenje problema koji rešava i gde se vidi u rešenju**.
 * Označiti šta je *implementirano / biblioteka / simulirano*.
-* Linux + Web: definisati komunikacioni interfejs web ↔ native (HTTP/JSON, WebSocket); video u formatu pogodnom za pregledač (`hls.js`/MSE); **komandni i medijski tok razdvojiti**.
+* Linux + Web: definisati komunikacioni interfejs web ↔ native (HTTP/JSON; WebSocket ako su potrebni dvosmerni događaji); video u formatu pogodnom za pregledač (`hls.js`/MSE); **komandni i medijski tok razdvojiti**; transkodiranje koristiti samo kada je potrebno; gotov player ne dokazuje sopstvenu implementaciju parsiranja/logike.
 * Test: `oznaka → zahtev → preduslovi i ulaz → koraci → očekivano → stvarno i dokaz`; jedinični / integracioni / prihvatanja; statusi **uspešno / neuspešno / nije izvršeno / nije moguće proveriti**; nezavisna provera (`ffprobe`, kontrolne sume).
 * LLM ne sme sam izmišljati zahteve; ne menjati zahtev da bi test prošao; male proverljive iteracije; handover arhiva.
 
@@ -66,11 +66,11 @@
 * **Web UI / OSD:** HTML5/CSS3/JavaScript, MVP šablon, Shaka Player + MSE + `<video>`; Chromium/Chrome u kiosk režimu.
 * **Lokalni middleware:** C/C++17 servis; **`cpp-httplib`** (apt, REST + **SSE** događaji + mediji; provereno prevođenjem i testom 30.11.2026), `libcurl` (klijent ka head-end-u), `nlohmann/json`, GoogleTest + CTest. Događaji MW → UI idu preko **SSE** (`GET /api/events`, `EventSource`), a ne preko WebSocket-a, jer su jednosmerni (Q-42).
 * **Mediji:** MPEG-DASH (`.mpd` + `init.mp4` + `.m4s`, fMP4/CMAF), H.264/AVC zatvoreni GOP sa I-frejmom na početku segmenta, AAC-LC 48 kHz; svi testni kanali ujednačenih parametara (pripremljeni `FFmpeg`-om).
-* **Kanali (odluke 30.11.2026, Q-109–Q-117):** head-end učitava listu iz `channels.json`. Demo kanali **CH1 = Kaltura 1, CH2 = Kaltura 2, CH3 = Longtailvideo (kriptovani XOR-128), CH4 = Vodobox (nekriptovan)**, pripremljeni **jednokratno lokalno na disku head-end-a** (demo ne zavisi od interneta) i offline transkodovani `FFmpeg`-om na **1920×1080, 25 fps, H.264 Main, GOP 2 s, AAC-LC 48 kHz, segmenti 2 s** (CH1–CH3 se uvećavaju; izvori su 1024×576, 480×352, 416×234). Sve se ka prijemniku šalje kao **MPEG-DASH**; head-end izvodi petlju (klizni live MPD) i generiše EPG u blokovima od 15 min. Web UI koristi **Shaka Player**. CH4 ide kroz middleware (pass-through); pri snimanju se šifruje lokalnim slučajnim ključem po neprekidnom bloku. Otvoreno: Q-118 (da li HLS samo na ulazu head-end-a zadovoljava zadatak).
+* **Kanali (odluke 30.11.2026, Q-109–Q-117):** head-end učitava listu iz `channels.json`. Demo kanali **CH1 = Kaltura 1, CH2 = Kaltura 2, CH3 = Longtailvideo (kriptovani XOR-128), CH4 = Vodobox (nekriptovan)**, pripremljeni **jednokratno lokalno na disku head-end-a** (demo ne zavisi od interneta) i offline transkodovani `FFmpeg`-om na **1920×1080, 25 fps, H.264 Main, GOP 2 s, AAC-LC 48 kHz, segmenti 2 s** (CH1–CH3 se privremeno uvećavaju; izvori su 1024×576, 480×352, 416×234 — **plan za kasnije verzije:** izbaciti upscale i preći na adaptive streaming / ABR). Sve se ka prijemniku šalje kao **MPEG-DASH**; head-end izvodi petlju (klizni live MPD) i generiše EPG u blokovima od 15 min. Web UI koristi **Shaka Player**. CH4 ide kroz middleware (pass-through); pri snimanju se šifruje lokalnim slučajnim ključem po neprekidnom bloku. Otvoreno: Q-118 (da li HLS samo na ulazu head-end-a zadovoljava zadatak).
 * **Enkripcija:** XOR-128 (16-bajtni ključ, ciklično nad bajtovima `.m4s` segmenta); `key_id` u HTTP zaglavlju `X-Key-Id` (opciono `X-Next-Key-Id`); javni kanali (`encrypted:false` ili `key_id==0`) u *pass-through* režimu.
 * **Tabela ključeva snimka:** `./sys_mem/keys/<recording_id>.keys.json` — `recording_id`, `owner`, `algorithm:"XOR-128"`, `entries[]{segment_start, segment_end, channel_id, key_id, key_hex}`; pristup **isključivo** preko sistemske funkcije za dekriptovanje u `I_SystemCryptoPAL`; greške `ERR_KEY_MISSING` / `ERR_KEY_INVALID` (provera ISO BMFF `moof`/`mdat` potpisa posle XOR-a).
 * **Interfejsi:** `I_WebControlAPI` (REST + SSE), `I_LocalMediaStream` (`/media/live/...`, `/media/playback/...`), `I_OttMiddlewareClient`, `I_SystemCryptoPAL`, `I_StoragePAL`. **Svi ugovori (putanje, JSON, portovi, događaji, format snimka, „SIGNAL LOST”): `specification/interfaces.md` v0.2.**
-* **Demux:** hardverski TS/PID demux ne postoji, ali **softverski demux postoji** (Pred. 2): razdvajanje traka radi head-end (odvojeni video/audio *AdaptationSet*-ovi, AD-08) i Shaka Player (`SourceBuffer` po tipu), a demux fMP4 kontejnera radi MSE pregledača. Naš middleware ne demultipleksira (segmenti su neprozirni XOR blokovi). Titlovi nisu u zahtevima.
+* **Demux:** klasični TS/PID demux (razdvajanje multipleksiranih video/audio tokova) **ne postoji** — u skladu sa Pred. 4 (str. 53) za OTT/CMAF, head-end isporučuje već razdvojene video i audio trake (odvojeni *AdaptationSet*-ovi, `AD-08`). Naš C++ middleware ne demultipleksira (segmenti su neprozirni XOR blokovi); Shaka Player puni dva odvojena `SourceBuffer`-a, a jedino raspakivanje fMP4 kontejnera (`moof`/`mdat` u H.264/AAC okvire za dekodere) radi MSE u pregledaču. Titlovi nisu u zahtevima.
 * **Dizajn šabloni:** MVP (Web UI), Producer–Consumer (Stream RX → baferi → dekripcija / PVR Writer), Observer/Event Bus (MW → SSE → Presenter), Wrapper/Glue (PAL).
 * **Simulirano:** OTT MW REST server + DASH head-end sa rotacijom ključa, „sistemski deo memorije” (`./sys_mem/`).
 
@@ -135,7 +135,7 @@
 * Tehnički detalji u `user_story.md` (US su čiste korisničke priče).
 * Ručni unos ključa pri prijavi ili reprodukciji.
 * Snimanje već snimljenog sadržaja.
-* `Settings → Video → Resolution` kao promena kvaliteta OTT streama.
+* `Settings → Video → Resolution` kao promena kvaliteta OTT streama *(napomena: odlukom `Q-132` od 02.12.2026. stavka je zamenjena sa `Settings → Video → Kvalitet slike` za ABR gornju granicu; vidi [`AI_CONTEXT/kontekst_v4.md`](./kontekst_v4.md))*.
 * Prečice `X` (Log Out), `C` (Copy), `T` (Cut), `DELETE`.
 * 300 ms debounce i prag od 50 MB (usvojeno 500 ms i 500 MB).
 * Prikaz snimaka drugih korisnika.
@@ -176,6 +176,42 @@
 
 README.md je ažuriran (30.11.2026.) sa uputstvom za pokretanje, tasterima, simulacijama i testovima.
 
+### 6.1 Komande za pokretanje, testiranje i poznata ograničenja
+
+* **Instalacija, provera i pokretanje (iz korena repozitorijuma):**
+  * `scripts/install_deps.sh` — sistemski apt paketi i npm zavisnosti za E2E
+  * `scripts/check_env.sh` — provera zavisnosti
+  * `scripts/run_demo.sh` (opcije `--window`, `--no-browser`) — priprema medije pri prvom pokretanju, prevodi MW i pokreće head-end + MW + Chrome
+  * `scripts/stop_demo.sh` — zaustavljanje servisa
+  * Podaci prijemnika (snimci, ključevi, sesija, podešavanja, logovi): `~/.local/share/o03-receiver/` (van repozitorijuma)
+* **Build i testovi:**
+  * Unit (GoogleTest/CTest): `cmake --build build && (cd build && ctest)`
+  * Integracioni i E2E (zahtevaju `scripts/run_demo.sh --no-browser`; menjaju stanje/snimke):
+    * `python3 tests/integration/test_api_flow.py`
+    * `python3 tests/integration/test_schedule.py`
+    * `npm --prefix tests/e2e ci && npm --prefix tests/e2e test`
+* **Demo simulacije i dodavanje kanala:**
+  * Pogrešan ključ: `curl -X POST localhost:8080/admin/corrupt-key -d '{"enabled":true,"channel_id":"ch1"}'` (isključivanje: `"enabled":false`)
+  * Prekid mreže: `curl -X POST localhost:8080/admin/outage -d '{"enabled":true}'`
+  * Ključevi snimka: `scripts/demo_keys.sh missing|corrupt|restore <recording_id>`
+  * Dodavanje YouTube kanala: `python3 scripts/yt_dl.py --url "<URL>" --name "<Naziv>"`
+* **Poznata ograničenja i pretpostavke za proveru (`specification/assumptions.md`):**
+  * `A-01 [!]`: Prevođenje na ciljnom **Ubuntu 24.04 (GCC 13)** još nije provereno (razvijano na Ubuntu 26.04 / GCC 15).
+  * `A-11 [!]`: Privremeni 1080p upscale za CH1–CH3 dok se ne uvede adaptive streaming (ABR).
+  * `A-25 [!]`: Podešavanja su trenutno zajednička za uređaj (ne po korisniku).
+  * `A-34 [!]`: `SIGNAL LOST` segment se upisuje sa `key_id = 0` (nešifrovan).
+  * `Q-118`: HLS je samo na ulazu head-end-a, prijemnik prima isključivo MPEG-DASH — preporuka potvrditi na konsultacijama.
+  * Ukupno 61 pretpostavka (`A-01`–`A-61`) u `specification/assumptions.md` čeka pregled i potvrdu tima.
+
+### 6.2 Podsetnici za kasnije iteracije (ažurirano 02.12.2026.)
+
+> **Aktuelno stanje koda i ABR-a:** detaljan pregled finalnog stanja koda (`dusko_ABR` + `sinisa_grana`, 26/26 CTest, implementiran adaptive streaming sa `AbrController`, produženje zakazanog snimanja `POST /extend`, datumi preko ponoći i `REC_SPACE_LOW` upozorenje) nalazi se u [`AI_CONTEXT/kontekst_v4.md`](./kontekst_v4.md). Aktuelne specifikacije na ovoj grani (`02.12.2026`): `user_story.md` v2.7 (`US-22`), `use_case.md` v1.6 (`UC-09`, `UC-02` ABR, `UC-05` produženje/ponoć), `HLR.md` v3.4, `FR.md` v2.10 (`REQ-01`–`REQ-76`), `NFR.md` v1.8 (`NFR-01`–`NFR-16`), `TR-SW.md` v4.2 (`TR-SW-01`–`TR-SW-50`), `interfaces.md` v0.7, `test_specification.md` v2.5 (`TC-01`–`TC-55`), `traceability-matrix.md` v1.8, `open-questions.md` v1.11 (`Q-135`), `architecture_design.md` v1.4, `dataflow_signal_path.md` v2.2, `sequence_state_diagrams.md` v2.2, te svih **21 dijagram** u `specification/diagrams/` (**4 objedinjena** za PDF: `blok_dijagram_HAL_PAL_AL`, `dataflow_signal_path`, `uml_sequence_full`, `state_system_lifecycle` + **17 pojedinačnih** za slajdove: `DF-1`–`DF-6`, `SEQ-1`–`SEQ-8`, `ST-1`–`ST-3`).
+
+* **[PODSETNIK — 1.3 — REŠENO / PREOSTALO]** Adaptive streaming (ABR) je implementiran na osnovu `dusko_ABR` (`AbrController` + `v1080/v720/v540/v360`), a snimanje koristi Multi-Period sa metapodacima po periodu (`Q-130`, `Q-132`). Privremeni 1080p upscale u `prepare_media.py` / `yt_dl.py` namerno je zadržan u v1.1 za jednoobraznu demo lestvicu (uklanjanje upscale-a ostaje za narednu verziju).
+* **[PODSETNIK — 1.5]** Kada se završe svi integracioni i demo testovi na ciljnom uređaju, popuniti stvarne statuse i dokaze verifikacije (`uspešno` / `neuspešno` / dokazi) za `TC-01`–`TC-55` u `specification/test_specification.md`.
+* **[PODSETNIK — 2.3]** Dopuniti opis OTT Production lanca fazom *Program stream packaging / Fragmentation (CMAF/fMP4)* (Predavanje 2, str. 18; Predavanje 4, str. 53).
+* **[PODSETNIK — 3.1]** Sekcije 6, 8 i 9 iznad su istorijski presek od `30.11.2026.` — za trenutno stanje koda, build-a i testova uvek čitati [`AI_CONTEXT/kontekst_v4.md`](./kontekst_v4.md).
+
 ---
 
 ## 7. Ispravke u odnosu na `AI_CONTEXT_G7.md` v2.3
@@ -185,7 +221,7 @@ README.md je ažuriran (30.11.2026.) sa uputstvom za pokretanje, tasterima, simu
 3. §4.2 / §5: `test_specification.md` i `traceability-matrix.md` nisu prazni ni „naredni korak” — oba su urađena (v1.0).
 4. §4.2: `FR.md` je v2.2 (ne v2.1); v2.0 / v1.0 u §4.2 „Status” su zastarele.
 5. §4.2: radni direktorijum `/home/sinisa/...` je lokalna putanja jednog člana — koristiti relativne putanje.
-6. §2.1: MVP, Shaka Player/MSE, WebSocket, CTest i `ffprobe` dolaze iz **instrukcija**, ne iz predavanja; REST metode `GET KEY`/EPG nisu iz predavanja (predavanja: `LOG IN`, `LOG OUT`, `GET SERVICES`, `GET SERVICE INFO`).
+6. §2.1: MVP, `hls.js`/MSE, WebSocket, CTest i `ffprobe` dolaze iz **instrukcija**, ne iz predavanja (`Shaka Player` je izbor tima `[TIM]`); REST metode `GET KEY`/EPG nisu iz predavanja (predavanja: `LOG IN`, `LOG OUT`, `GET SERVICES`, `GET SERVICE INFO`).
 7. Dodata napomena da „Project 2” iz predavanja (Android/Cuttlefish/Comedia) nije naš projekat.
 8. Dodata otvorena pitanja OQ-09–OQ-11 (Sekcija 8).
 9. Dodato upozorenje o riziku roka (Sekcija 9).

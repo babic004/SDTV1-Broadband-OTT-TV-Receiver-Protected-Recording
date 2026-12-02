@@ -129,6 +129,118 @@ export class SaveDialog extends FormDialog {
   }
 }
 
+// Upozorenje 60 s pre KRAJA zakazanog snimanja sa mogućnošću produženja (REQ-50): npr. utakmica ode u produžetke.
+// Brzi izbori +15 / +30 / +60 min (← →) ili tačno vreme kraja u polju (↓). ENTER = produži, ESC ili isteklo
+// odbrojavanje = snimanje se završava u zakazano vreme. Posle produženja upozorenje stiže ponovo pred novi kraj.
+// Isti dijalog se otvara i bilo kada tokom snimanja iz liste „Zakazana snimanja” (opts.manual: bez odbrojavanja).
+const EXTEND_STEPS = [15, 30, 60];
+
+function parseIsoLocal(iso) {                          // "2026-12-03T21:45" → Date (lokalno vreme)
+  const [d, t] = iso.split('T');
+  const [y, mo, day] = d.split('-').map(Number);
+  const [h, mi] = t.split(':').map(Number);
+  return new Date(y, mo - 1, day, h, mi);
+}
+
+function isoLocal(date) {
+  const p = (n) => String(n).padStart(2, '0');
+  return `${date.getFullYear()}-${p(date.getMonth() + 1)}-${p(date.getDate())}T${p(date.getHours())}:${p(date.getMinutes())}`;
+}
+
+function hhmmOf(date) { return isoLocal(date).slice(11); }
+
+export class ExtendDialog extends Screen {
+  constructor(app, info, opts = {}) {
+    super(app);
+    this.info = info;
+    this.manual = !!opts.manual;             // otvoreno iz liste: bez odbrojavanja, ESC = nazad
+    this.onDone = opts.onDone || (() => {});
+    this.end = parseIsoLocal(info.end);
+    this.seconds = info.seconds_left ?? 60;
+  }
+
+  render() {
+    this.root.className = 'panel dialog';
+    const title = `${this.info.channel_name}${this.info.name ? ' — ' + this.info.name : ''}`;
+    this.countdown = el('div', 'countdown');
+    this.root.append(el('h2', null, this.manual ? 'Produži zakazano snimanje' : 'Zakazano snimanje ističe za minut'),
+      el('div', null, title), el('div', null, `Kraj snimanja: ${hhmmOf(this.end)}`));
+    if (!this.manual) this.root.appendChild(this.countdown);
+    const row = el('div', 'choice-row');
+    this.buttons = EXTEND_STEPS.map((m) => {
+      const b = el('button', 'choice extend', `+${m} min`);
+      b.type = 'button';
+      b.dataset.minutes = String(m);
+      row.appendChild(b);
+      return b;
+    });
+    const { wrap, input } = field('Ili tačno vreme kraja (HH:MM)', hhmmOf(new Date(this.end.getTime() + 15 * 60000)));
+    this.input = input;
+    this.error = el('div', 'error-text');
+    this.root.append(row, wrap, this.error,
+      el('div', 'hint', `← → — +15 / +30 / +60 min · ↓ — tačno vreme · ENTER — produži · ESC — ${this.manual ? 'nazad' : 'završi u zakazano vreme'}`));
+    if (!this.manual) {
+      this.tick();
+      this.timer = setInterval(() => this.tick(), 1000);
+    }
+    setTimeout(() => this.buttons[0].focus(), 0);
+  }
+
+  onUnmount() { clearInterval(this.timer); }
+
+  tick() {
+    if (this.seconds <= 0) {                 // bez izbora → middleware završava snimanje u zakazano vreme
+      this.app.router.pop(this);
+      return;
+    }
+    this.countdown.textContent = `${this.seconds} s`;
+    this.seconds -= 1;
+  }
+
+  // Novo vreme kraja iz polja: HH:MM posle sadašnjeg kraja (ako je „ranije” na satu — sledeći dan, npr. preko ponoći).
+  fromField() {
+    const m = this.input.value.trim().match(/^(\d{1,2}):(\d{2})$/);
+    if (!m || Number(m[1]) > 23 || Number(m[2]) > 59) return null;
+    const d = new Date(this.end);
+    d.setHours(Number(m[1]), Number(m[2]), 0, 0);
+    if (d <= this.end) d.setDate(d.getDate() + 1);
+    return d;
+  }
+
+  async extendTo(date) {
+    this.error.textContent = '';
+    try {
+      const r = await this.app.model.scheduleExtend(this.info.schedule_id, isoLocal(date));
+      this.app.router.pop(this);
+      toast(`Snimanje je produženo do ${(r.end || isoLocal(date)).slice(11)}`);
+      this.onDone();
+    } catch (e) {
+      this.error.textContent = e.message;     // npr. preklapanje sa sledećim zakazanim snimanjem
+    }
+  }
+
+  onKey(key) {
+    const active = document.activeElement;
+    const index = this.buttons.indexOf(active);
+    if (index >= 0 && (key === 'left' || key === 'right')) {
+      this.buttons[(index + (key === 'right' ? 1 : -1) + this.buttons.length) % this.buttons.length].focus();
+      return true;
+    }
+    if (key === 'down' || key === 'tab') { (active === this.input ? this.buttons[0] : this.input).focus(); return true; }
+    if (key === 'up') { this.buttons[0].focus(); return true; }
+    if (key === 'enter') {
+      if (index >= 0) this.extendTo(new Date(this.end.getTime() + Number(active.dataset.minutes) * 60000));
+      else if (active === this.input) {
+        const d = this.fromField();
+        if (d) this.extendTo(d);
+        else this.error.textContent = 'Unesite vreme u obliku HH:MM';
+      }
+      return true;
+    }
+    return false;                             // ESC: router zatvara dijalog — snimanje se završava u zakazano vreme
+  }
+}
+
 // Upozorenje 60 s pre zakazanog snimanja (REQ-45): Pređi / Otkaži, ESC = Otkaži.
 export class ReminderDialog extends Screen {
   constructor(app, info) {

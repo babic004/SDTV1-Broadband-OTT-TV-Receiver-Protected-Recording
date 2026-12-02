@@ -7,7 +7,7 @@ import { LoginScreen } from './screens/login.js';
 import { LiveScreen } from './screens/live.js';
 import { ChannelListScreen } from './screens/channel_list.js';
 import { PlaybackScreen } from './screens/playback.js';
-import { SaveDialog, ReminderDialog } from './screens/dialogs.js';
+import { SaveDialog, ReminderDialog, ExtendDialog } from './screens/dialogs.js';
 import { RecordingsScreen } from './screens/recordings.js';
 
 class App {
@@ -48,6 +48,7 @@ class App {
     this.setNoSignal(false);
     this.live = null;
     this.state.user = null;
+    this.state.quality = null;
     this.router.setBase(new LoginScreen(this, message));
   }
 
@@ -85,6 +86,7 @@ class App {
     const requestId = this.model.nextRequestId();
     this.state.lastZapRequest = requestId;
     this.model.zap(channel.channel_id, requestId).catch((e) => toast(e.message, true));
+    this.state.quality = null;           // kvalitet prethodnog kanala ne važi; novi stiže u ZAP_READY
     if (this.live) this.live.onChannelChanged(channel);
   }
 
@@ -193,6 +195,10 @@ class App {
     });
     m.on('SIGNAL_RESTORED', (d) => {
       this.state.liveManifest = d.manifest || this.state.liveManifest;
+      if (d.quality) {                   // npr. kanal pokrenut tokom prekida: ZAP_READY nije ni stigao
+        this.state.quality = d.quality;
+        if (this.live) this.live.updateQuality();
+      }
       this.setNoSignal(false);
       if (!this.router.contains(PlaybackScreen)) this.player.load(this.state.liveManifest, undefined, this.liveHeight());   // uvek live (Q-108)
     });
@@ -205,6 +211,7 @@ class App {
       }
     });
     m.on('REC_DISK_LOW', () => toast('Slobodan prostor je ispod 500 MB', true, 4000));
+    m.on('REC_SPACE_LOW', (d) => toast(`Malo prostora za snimanje: ostalo još oko ${d.free_minutes} min`, true, 6000));   // Q-135
     m.on('KEY_ERROR', (d) => {
       const playback = this.router.stack.find((s) => s instanceof PlaybackScreen);
       if (playback) playback.showKeyError(d);
@@ -216,6 +223,7 @@ class App {
     });
     m.on('OP_FAILED', (d) => toast(d.message || 'Operacija nije uspela', true, 4000));
     m.on('SCHEDULE_REMINDER', (d) => this.router.push(new ReminderDialog(this, d)));
+    m.on('SCHEDULE_END_REMINDER', (d) => this.router.push(new ExtendDialog(this, d)));   // REQ-50
     m.on('CHANNELS_UPDATED', (d) => {
       if (!Array.isArray(d.channels)) return;
       const currentId = this.currentChannel() ? this.currentChannel().channel_id : null;

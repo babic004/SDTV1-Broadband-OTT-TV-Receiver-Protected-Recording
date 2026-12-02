@@ -3,7 +3,7 @@
 **Dokument:** Korisničke priče (*User Stories*)  
 **Oznaka projekta:** O03 | **Grupa:** G7 (Grupa 7)  
 **Članovi tima:** Obradović Duško (RA 40/2023), Stevanović Siniša (RA 58/2023), Babić Nikola (RA 94/2023)  
-**Datum:** 02.12.2026. | **Verzija:** 2.6
+**Datum:** 02.12.2026. | **Verzija:** 2.7
 
 ---
 
@@ -83,7 +83,7 @@ Krajnji korisnik (pretplatnik / TV gledalac) koji koristi prijemnik povezan na e
   Kao prijavljeni gledalac, želim da na jednom mestu prilagodim prikaz slike, zvuka i opcije snimanja, vidim zauzeće prostora i pristupim odjavi, kako bih uređaj prilagodio svojim potrebama.
 
 * **US-20 — Zakazano snimanje:**  
-  Kao prijavljeni gledalac, želim da unapred zakažem snimanje željenog kanala u određenom terminu, dobijem obaveštenje pred početak i imam pregled zakazanih termina, kako ne bih propustio željenu emisiju.
+  Kao prijavljeni gledalac, želim da unapred zakažem snimanje željenog kanala u određenom terminu (uključujući snimanje preko ponoći), dobijem obaveštenje pred početak i imam pregled zakazanih termina, a da tokom ili pred kraj snimanja mogu da ga produžim ako emisija potraje (npr. produžeci utakmice), kako ne bih propustio željenu emisiju ni njen kraj.
 
 ### 2.4 Proširenja: ponuda kanala i kvalitet slike
 

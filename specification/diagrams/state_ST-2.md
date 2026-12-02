@@ -1,31 +1,32 @@
-# ST-2 — Stanja snimanja (PVR Control)
-
-Svaki prelaz koji menja kanal, ključ ili prekida tok otvara novi Period i novi unos u `.keys.json`.  
-Sledljivost: `REQ-20`–`REQ-26`; `TR-SW-10`–`TR-SW-15`, `TR-SW-23`. Opis: [sequence_state_diagrams.md](../sequence_state_diagrams.md).
+# ST-2 — Stanja snimanja (PvrControl::RecState)
 
 ```mermaid
 stateDiagram-v2
-  direction LR
+  direction TB
   [*] --> Idle
-  Idle --> Recording : R / zakazani termin [slobodno ≥ 500 MB, signal postoji]
-  Idle --> Idle : R pri "No Signal" → odbijeno
-  Recording --> Paused : SPACE
-  Paused --> Recording : SPACE (novi Period, novi unos u keys.json)
-  Recording --> NoSignal_Recording : SIGNAL_LOST (mreža ili pogrešan ključ)
-  NoSignal_Recording --> Recording : SIGNAL_RESTORED (novi Period, novi unos)
-  Recording --> Recording : promena kanala, key_id ili kvaliteta slike (novi Period / novi unos)
-  Recording --> Stopping : R / kraj termina / manje od 500 MB
-  Paused --> Stopping : R
-  NoSignal_Recording --> Stopping : R / manje od 500 MB
-  Stopping --> AwaitSave : closeKeyEntry, recording.json
-  AwaitSave --> Idle : ENTER (save) / ESC (podrazumevani naziv)
-  AwaitSave --> Idle : Odustani + potvrda (delete snimka i keys.json)
+  Idle --> Aktivno_snimanje : start()
 
-  note right of NoSignal_Recording
-    upisuje se SIGNAL LOST segment
-    unos u keys.json: key_id 0, nulti ključ
+  state Aktivno_snimanje {
+    direction LR
+    [*] --> Recording
+    Recording --> Paused : pause() [SPACE]
+    Paused --> Recording : resume() [SPACE, p00x]
+    Recording --> NoSignal : onSignalLost()
+    NoSignal --> Recording : onSignalRestored() [p00x]
+    NoSignal --> Paused : pause() [SPACE]
+  }
+
+  Aktivno_snimanje --> Idle : finishRecording()
+
+  note right of Aktivno_snimanje
+    U Recording: promena kanala, ABR kvaliteta ili key_id otvara novi Period/unos.
+    U NoSignal: slateLoop() na 2 s piše SIGNAL LOST (key_id=0).
+    U Paused: onLiveSegment() odbacuje segmente.
   end note
-  note right of Paused
-    segmenti se odbacuju
+  note left of Idle
+    start() (R / zakazani) zahteva ≥500 MB (inače 507, zauzet → 409).
+    Pri reason="user" UI otvara SaveDialog:
+    sačuvaj (POST save), ESC (ostaje podrazumevano)
+    ili Odustani + potvrda (DELETE snimak i keys.json).
   end note
 ```

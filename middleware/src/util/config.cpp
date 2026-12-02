@@ -53,7 +53,10 @@ Config Config::load(const fs::path& configFile, const fs::path& repoRoot) {
     c.epgRefreshMin = j["cache_min"].value("epg_refresh", c.epgRefreshMin);
     c.channelListTtlMin = j["cache_min"].value("channel_list_ttl", c.channelListTtlMin);
   }
-  if (j.contains("storage")) c.minFreeMb = j["storage"].value("min_free_mb", c.minFreeMb);
+  if (j.contains("storage")) {
+    c.minFreeMb = j["storage"].value("min_free_mb", c.minFreeMb);
+    c.warnFreeMinutes = j["storage"].value("warn_free_minutes", c.warnFreeMinutes);
+  }
   c.debugLog = j.value("debug_log", false);
 
   c.webRoot = repoRoot / "web";

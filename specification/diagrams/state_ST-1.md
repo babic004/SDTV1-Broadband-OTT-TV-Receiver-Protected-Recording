@@ -1,82 +1,87 @@
-# ST-1 — Stanja aplikacije (ekrani i tasteri)
-
-Model za `KeyRouter`: u svakom stanju su definisani tasteri i prelazi; `ESC` je uvek korak nazad za tačno jedan nivo. `SCHEDULE_REMINDER` otvara dijalog preko svakog stanja.  
-Sledljivost: `REQ-19` i svi UI zahtevi; `TR-SW-26`. Opis: [sequence_state_diagrams.md](../sequence_state_diagrams.md).
+# ST-1 — Stanja aplikacije (Router stek, ekrani i tasteri)
 
 ```mermaid
 stateDiagram-v2
   direction TB
   [*] --> Provera_sesije
-  Provera_sesije --> Login : nema tokena
+  Provera_sesije --> Login : logged_in = false
   Provera_sesije --> LiveTV : token važi
-  Provera_sesije --> Neispravna_sesija : 401
-  Neispravna_sesija --> Settings : S → Log Out
-  Login --> LiveTV : ENTER, 200
-  Login --> Login : 401 "Pogrešni podaci"
+  Provera_sesije --> Neispravna_sesija : session_invalid = true
+  Neispravna_sesija --> Settings : S (Log Out)
+  Neispravna_sesija --> Lista_snimaka : P
+  Login --> LiveTV : ENTER (200)
+  Login --> Login : 400/401/503
 
   state LiveTV {
-    direction TB
+    direction LR
     [*] --> Gledanje
-    Gledanje --> No_Signal : SSE SIGNAL_LOST
-    No_Signal --> Gledanje : SSE SIGNAL_RESTORED
-    Gledanje --> Gledanje : ↑ ↓ / cifre / numpad + - / M / I / R / SPACE
-    No_Signal --> No_Signal : ↑ ↓ / cifre (zap dozvoljen)
+    Gledanje --> No_Signal : SIGNAL_LOST
+    No_Signal --> Gledanje : SIGNAL_RESTORED
   }
 
   LiveTV --> Lista_kanala : L
-  Lista_kanala --> LiveTV : ENTER (zap) / ESC / L
+  Lista_kanala --> LiveTV : ENTER / ESC / L
   LiveTV --> EPG_grid : G
-  EPG_grid --> LiveTV : ENTER (zap) / ESC / G
-  LiveTV --> Dijalog_cuvanja : R (zaustavljanje snimanja)
-  Dijalog_cuvanja --> LiveTV : ENTER / Sačuvaj (200) / ESC
+  EPG_grid --> LiveTV : ENTER / ESC / G
+
+  LiveTV --> Dijalog_cuvanja : REC stopped (user)
+  Dijalog_cuvanja --> LiveTV : Save / ESC
   Dijalog_cuvanja --> Potvrda_odbacivanja : Odustani
   Potvrda_odbacivanja --> Dijalog_cuvanja : ESC
-  Potvrda_odbacivanja --> LiveTV : ENTER (DELETE 200)
-  Dijalog_cuvanja --> Dijalog_cuvanja : 409 / 400 poruka
+  Potvrda_odbacivanja --> LiveTV : ENTER (DELETE)
 
   LiveTV --> Settings : S
   state Settings {
     direction LR
     [*] --> Kategorije
-    Kategorije --> Video : ENTER
-    Kategorije --> Audio : ENTER
-    Kategorije --> Recordings : ENTER
+    Kategorije --> Video : → / ENTER (Kvalitet slike)
     Video --> Kategorije : ESC
+    Kategorije --> Audio : → / ENTER
     Audio --> Kategorije : ESC
-    Recordings --> Kategorije : ESC
+    Kategorije --> Recordings_kat : → / ENTER
+    Recordings_kat --> Kategorije : ESC
     Kategorije --> Potvrda_odjave : Log Out
     Potvrda_odjave --> Kategorije : ESC
-    Kategorije --> Kategorije : M (Mute, globalni taster)
+    Recordings_kat --> Zakazi_termin : Zakaži
+    Zakazi_termin --> Recordings_kat : ENTER / ESC
+    Recordings_kat --> Zakazana_lista : Termini
+    Zakazana_lista --> Recordings_kat : ESC
+    Zakazana_lista --> Extend_dijalog : ENTER (snima se)
+    Extend_dijalog --> Zakazana_lista : ENTER / ESC
   }
-  Settings --> LiveTV : ESC (iz Kategorije)
-  Potvrda_odjave --> Login : ENTER
-  Recordings --> Lista_snimaka : Prikaži listu
+  Settings --> LiveTV : ESC / S (Kategorije)
+  Potvrda_odjave --> Login : ENTER (logout)
+  Recordings_kat --> Lista_snimaka : Lista snimaka
 
   LiveTV --> Lista_snimaka : P
   Lista_snimaka --> LiveTV : ESC
   Lista_snimaka --> Drop_down : ENTER
   Drop_down --> Lista_snimaka : ESC
-  Drop_down --> Reprodukcija : Play (200)
+  Drop_down --> Reprodukcija : Play
   Drop_down --> Copy_dijalog : Copy
   Drop_down --> Cut_dijalog : Cut
   Drop_down --> Potvrda_brisanja : Delete
-  Copy_dijalog --> Lista_snimaka : ENTER (OP_DONE) / ESC
-  Cut_dijalog --> Lista_snimaka : ENTER (OP_DONE) / ESC
+  Copy_dijalog --> Lista_snimaka : ENTER / ESC
+  Cut_dijalog --> Lista_snimaka : ENTER / ESC
   Potvrda_brisanja --> Lista_snimaka : ENTER / ESC
 
   state Reprodukcija {
+    direction LR
     [*] --> Pusta
     Pusta --> Pauza : SPACE
     Pauza --> Pusta : SPACE
-    Pusta --> Pusta : ← → (±5 s)
-    Pusta --> Greska_kljuca : SSE KEY_ERROR
+    Pusta --> Greska_kljuca : KEY_ERROR
   }
-  Reprodukcija --> Lista_snimaka : ESC / kraj snimka
-  Greska_kljuca --> Lista_snimaka : ESC
+  Reprodukcija --> Lista_snimaka : ESC / ended
 
   note right of LiveTV
-    SCHEDULE_REMINDER otvara dijalog
-    "Pređi / Otkaži" preko svakog stanja.
-    ESC je uvek korak nazad za tačno jedan nivo.
+    Gledanje: ↑ ↓ · cifre · + - · M · I · R · SPACE
+    QUALITY_CHANGED: banner + 3 s donje obaveštenje
+    No Signal: ↑ ↓ · cifre · + - · M · S · P
+    SCHEDULE_REMINDER otvara ReminderDialog iznad svega
+    SCHEDULE_END_REMINDER otvara ExtendDialog iznad svega
+  end note
+  note right of Reprodukcija
+    ← → (±5 s, 250 ms) · + - · M rade u Pusta i Pauza
   end note
 ```
