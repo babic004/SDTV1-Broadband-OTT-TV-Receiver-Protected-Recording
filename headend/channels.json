@@ -32,6 +32,83 @@
       "type": "prepared",
       "encrypted": false,
       "source": "http://sample.vodobox.net/skate_phantom_flex_4k/skate_phantom_flex_4k.m3u8"
+    },
+    {
+      "channel_id": "ch5",
+      "number": 5,
+      "name": "Za milion godina",
+      "type": "youtube",
+      "encrypted": true,
+      "source": "https://www.youtube.com/watch?v=LI1H_o8FsnU",
+      "mp4_file": "headend/media/ch5/za_milion_godina_LI1H_o8FsnU.mp4",
+      "media_dir": "headend/media/ch5",
+      "manifest": "/live/ch5/manifest.mpd"
+    },
+    {
+      "channel_id": "ch6",
+      "number": 6,
+      "name": "PLjiŽ",
+      "type": "youtube",
+      "encrypted": true,
+      "source": "https://www.youtube.com/watch?v=PmjwHB7y41w",
+      "mp4_file": "headend/media/ch6/pljiz_PmjwHB7y41w.mp4",
+      "media_dir": "headend/media/ch6",
+      "manifest": "/live/ch6/manifest.mpd"
+    },
+    {
+      "channel_id": "ch7",
+      "number": 7,
+      "name": "Državni posao",
+      "type": "youtube",
+      "encrypted": true,
+      "source": "https://www.youtube.com/watch?v=WJ3dH25-SZw",
+      "mp4_file": "headend/media/ch7/drzavni_posao_WJ3dH25-SZw.mp4",
+      "media_dir": "headend/media/ch7",
+      "manifest": "/live/ch7/manifest.mpd"
+    },
+    {
+      "channel_id": "ch8",
+      "number": 8,
+      "name": "Miladin Šobić",
+      "type": "youtube",
+      "encrypted": true,
+      "source": "https://www.youtube.com/watch?v=5ipdIHdVusA",
+      "mp4_file": "headend/media/ch8/miladin_sobic_5ipdIHdVusA.mp4",
+      "media_dir": "headend/media/ch8",
+      "manifest": "/live/ch8/manifest.mpd"
+    },
+    {
+      "channel_id": "ch9",
+      "number": 9,
+      "name": "Leb i sol",
+      "type": "youtube",
+      "encrypted": true,
+      "source": "https://www.youtube.com/watch?v=cZKAUc060Jg",
+      "mp4_file": "headend/media/ch9/leb_i_sol_cZKAUc060Jg.mp4",
+      "media_dir": "headend/media/ch9",
+      "manifest": "/live/ch9/manifest.mpd"
+    },
+    {
+      "channel_id": "ch10",
+      "number": 10,
+      "name": "Sasvim prirodno",
+      "type": "youtube",
+      "encrypted": true,
+      "source": "https://www.youtube.com/watch?v=0AJ6L2pg9Ic",
+      "mp4_file": "headend/media/ch10/sasvim_prirodno_0AJ6L2pg9Ic.mp4",
+      "media_dir": "headend/media/ch10",
+      "manifest": "/live/ch10/manifest.mpd"
+    },
+    {
+      "channel_id": "ch11",
+      "number": 11,
+      "name": "Bajtbox",
+      "type": "youtube",
+      "encrypted": true,
+      "source": "https://www.youtube.com/watch?v=QFLYnv2TlWo",
+      "mp4_file": "headend/media/ch11/bajtbox_QFLYnv2TlWo.mp4",
+      "media_dir": "headend/media/ch11",
+      "manifest": "/live/ch11/manifest.mpd"
     }
   ]
 }

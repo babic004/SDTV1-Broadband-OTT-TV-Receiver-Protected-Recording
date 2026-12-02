@@ -1,0 +1,82 @@
+%%{init: {"flowchart": {"nodeSpacing": 22, "rankSpacing": 34, "padding": 16, "subGraphTitleMargin": {"top": 10, "bottom": 18}, "wrappingWidth": 230}, "themeVariables": {"fontFamily": "Ubuntu, Noto Sans, DejaVu Sans, sans-serif", "fontSize": "14px"}}}%%
+flowchart TB
+
+subgraph HOST[" "]
+  host_hdr["<b>HOST SW — Linux PC (Ubuntu 24.04)</b>"]
+
+  subgraph APP["Applications — Web UI (Chrome kiosk)"]
+    ui["<b>Web OSD ekrani</b><br/>Live TV · Lista · EPG · Snimci · Podešavanja<br/>upravljanje tastaturom (MVP)"]
+    player["<b>Video plejer</b><br/>Shaka Player · MSE · Web Audio"]
+  end
+
+  subgraph AL["Middleware / AL — Šta korisnik želi?"]
+    api["<b>Lokalni API (o03_receiver, C++)</b><br/>REST/SSE komande (:8090)<br/>lokalni video tok (:8091)"]
+    live["<b>Live TV, EPG i ABR</b><br/>prijava · kanali · prijem toka<br/>automatski kvalitet 1080p–360p"]
+    pvr["<b>Zaštićeno snimanje (PVR)</b><br/>snimanje · pauza · zakazivanje<br/>Copy · Cut · Delete"]
+  end
+
+  subgraph PAL["Platform / PAL — Šta programer želi?"]
+    os["<b>Linux OS i biblioteke</b><br/>niti · fajlovi · soketi<br/>H.264/AAC dekodiranje"]
+    crypto["<b>Kripto i tabele ključeva</b><br/>XOR-128 enkripcija/dekripcija<br/>izolovana sistemska memorija"]
+    storage["<b>Skladište i mreža</b><br/>samo interni disk (≥ 500 MB)<br/>HTTP klijent ka serveru"]
+  end
+
+  subgraph HAL["Drivers / HAL — Šta hardver može?"]
+    avhw["<b>Slika, zvuk i unos</b><br/>GPU → HDMI · zvučnici · tastatura"]
+    io["<b>Mreža i disk</b><br/>Ethernet / Wi-Fi · ext4"]
+    nohw["<b>Bez tjunera / HW CAS-a</b><br/>čisto softverski OTT"]
+  end
+
+end
+
+subgraph EXT["Izvan uređaja — Simulirani Head-end (headend.py · HTTP pull)"]
+  he_api["<b>OTT REST server</b><br/>prijava · lista kanala · EPG<br/>rotirajući ključevi"]
+  he_dash["<b>MPEG-DASH kanali</b><br/>CH1–CH4 + dodati kanali<br/>ABR segmenti (2 s) · XOR-128"]
+end
+
+subgraph LEG["Legenda"]
+  l1["Implementira tim"]
+  l2["Biblioteka / OS / HW"]
+  l3["Simulira tim"]
+  l4["Ne postoji u OTT-u"]
+end
+
+host_hdr ~~~ ui & player
+ui <--> api
+player <--> api
+api --> live
+api --> pvr
+live --> os
+live --> crypto
+pvr --> crypto
+pvr --> storage
+os --> avhw
+storage --> io
+storage ~~~ nohw
+avhw ~~~ he_api
+io -.-> he_api
+io -.-> he_dash
+nohw ~~~ he_dash
+he_api & he_dash ~~~ l1 & l2 & l3 & l4
+
+classDef impl fill:#dbeafe,stroke:#2563eb,stroke-width:1.5px,color:#0b1f4d
+classDef api fill:#93c5fd,stroke:#1d4ed8,stroke-width:2px,color:#0b1f4d
+classDef lib fill:#dcfce7,stroke:#16a34a,stroke-width:1.5px,color:#0b3d1c
+classDef sim fill:#ffedd5,stroke:#ea580c,stroke-width:1.5px,color:#4a1d05
+classDef na fill:#f3f4f6,stroke:#9ca3af,stroke-width:1px,color:#6b7280,stroke-dasharray:5 4
+classDef band fill:#0f172a,stroke:#0f172a,color:#ffffff
+
+class host_hdr band
+class ui,live,pvr,crypto,storage,l1 impl
+class api api
+class player,os,avhw,io,l2 lib
+class he_api,he_dash,l3 sim
+class nohw,l4 na
+
+style HOST fill:#ffffff,stroke:#0f172a,stroke-width:2px,color:#0f172a
+style APP fill:#eef2ff,stroke:#4338ca,stroke-width:1.5px,color:#1e1b4b
+style AL fill:#f0f9ff,stroke:#0369a1,stroke-width:1.5px,color:#0c4a6e
+style PAL fill:#f0fdf4,stroke:#15803d,stroke-width:1.5px,color:#14532d
+style HAL fill:#fafaf9,stroke:#57534e,stroke-width:1.5px,color:#1c1917
+style EXT fill:#fff7ed,stroke:#c2410c,stroke-width:1.5px,stroke-dasharray:6 4,color:#7c2d12
+style LEG fill:#ffffff,stroke:#d1d5db,stroke-width:1px,color:#374151

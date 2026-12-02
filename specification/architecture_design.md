@@ -81,7 +81,8 @@ Raspored prati Sliku 3 iz Predavanja 5: slojevi su složeni odozgo nadole (*Appl
 Boja bloka: **plava** = implementira tim · **zelena** = gotova biblioteka / OS · **narandžasta** = simulira tim · **siva isprekidana** = blok iz predavanja koji ne postoji u OTT prijemniku.
 Dijagram namerno nema strelica (kao ni Slika 3); putanje podataka i komandi prikazane su u [dataflow_signal_path.md](./dataflow_signal_path.md).
 
-Izvor: [`diagrams/blok_dijagram_HAL_PAL_AL.mmd`](./diagrams/blok_dijagram_HAL_PAL_AL.mmd) · slike za slajdove: [`.png`](./diagrams/blok_dijagram_HAL_PAL_AL.png), [`.svg`](./diagrams/blok_dijagram_HAL_PAL_AL.svg).
+Izvor: [`diagrams/blok_dijagram_HAL_PAL_AL.mmd`](./diagrams/blok_dijagram_HAL_PAL_AL.mmd) · slike za slajdove: [`.png`](./diagrams/blok_dijagram_HAL_PAL_AL.png), [`.svg`](./diagrams/blok_dijagram_HAL_PAL_AL.svg).  
+Pregledni (sažeti) dijagram za prezentaciju/brzi pregled: [`blok_dijagram_HAL_PAL_AL_pregled.mmd`](./diagrams/blok_dijagram_HAL_PAL_AL_pregled.mmd) · [`.png`](./diagrams/blok_dijagram_HAL_PAL_AL_pregled.png), [`.svg`](./diagrams/blok_dijagram_HAL_PAL_AL_pregled.svg).
 
 ```mermaid
 %%{init: {"flowchart": {"nodeSpacing": 14, "rankSpacing": 22, "padding": 14, "subGraphTitleMargin": {"top": 10, "bottom": 16}, "wrappingWidth": 230}, "themeVariables": {"fontFamily": "Ubuntu, Noto Sans, DejaVu Sans, sans-serif", "fontSize": "14px"}}}%%
