@@ -3,7 +3,7 @@
 **Dokument:** UML sekvencijalni dijagrami i dijagrami stanja (*Specifikacija dizajna, Faza 5*)  
 **Oznaka projekta:** O03 | **Grupa:** G7 (Grupa 7)  
 **Članovi tima:** Obradović Duško (RA 40/2023), Stevanović Siniša (RA 58/2023), Babić Nikola (RA 94/2023)  
-**Datum:** 02.12.2026. | **Verzija:** 1.3
+**Datum:** 02.12.2026. | **Verzija:** 1.4
 
 ---
 
@@ -22,7 +22,7 @@ Dokument zatvara Fazu 5 (dizajn) pre implementacije. Predavanja 5–7 traže sek
 | SEQ-3 | Rotacija ključa, prekid mreže i pogrešan ključ | `UC-01` A3; `REQ-04`, `REQ-06`; `TR-SW-07`, `TR-SW-09`, `TR-SW-13`; `TC-04`, `TC-06`, `TC-49` |
 | SEQ-4 | Ručno zaštićeno snimanje: start, pauza, promena kanala, stop i čuvanje | `UC-04`; `REQ-20`–`REQ-27`; `TR-SW-10`–`TR-SW-15`, `TR-SW-19`, `TR-SW-23`; `TC-20`–`TC-27`, `TC-50` |
 | SEQ-5 | Lista i reprodukcija snimka sa tri scenarija ključa | `UC-06`; `REQ-28`–`REQ-33`; `TR-SW-16`–`TR-SW-18`; `TC-28`–`TC-33` |
-| SEQ-6 | Zakazano snimanje (proširenje) | `UC-05`; `REQ-43`–`REQ-47`; `TR-SW-28`; `TC-43`–`TC-47` |
+| SEQ-6 | Zakazano snimanje (proširenje) | `UC-05`; `REQ-43`–`REQ-47`, `REQ-50`; `TR-SW-28`; `TC-43`–`TC-47`, `TC-55` |
 | SEQ-8 | Adaptive streaming: pad i oporavak kvaliteta, ručni izbor (proširenje) | `UC-02` A-Q1–A-Q3, `UC-08`; `REQ-14`, `REQ-40`, `REQ-49`; `TR-SW-13`, `TR-SW-30`; `TC-52`–`TC-54` |
 | SEQ-7 | Dodavanje kanala tokom rada (proširenje) | `UC-09`; `REQ-48`; `TR-SW-24`, `TR-SW-29`; `TC-51` |
 | ST-1 | Stanja aplikacije (ekrani i tasteri) | `REQ-19` i svi UI zahtevi; `TR-SW-26` |
@@ -434,7 +434,7 @@ Slika za slajd: [`diagrams/seq_SEQ-5.png`](./diagrams/seq_SEQ-5.png)
 
 Validacija pet pravila, upozorenje 60 s pre početka preko svakog ekrana, automatski prelazak i snimanje, propušten termin kada vlasnik nije prijavljen.
 
-Sledljivost: `UC-05`; `REQ-43`–`REQ-47`; `TR-SW-28`; `TC-43`–`TC-47`.
+Sledljivost: `UC-05`; `REQ-43`–`REQ-47`, `REQ-50`; `TR-SW-28`; `TC-43`–`TC-47`, `TC-55`.
 
 ```mermaid
 sequenceDiagram
@@ -465,7 +465,18 @@ sequenceDiagram
     alt Pređi ili isteklo 60 s
       REM->>SC: changeChannel(channel_id)
       REM->>PVR: start(channel_id, owner, name, location)
-      Note over REM: na kraju termina
+      Note over REM: kraj termina minus 60 s (REQ-50)
+      REM-)API: SCHEDULE_END_REMINDER {end, seconds_left 60}
+      API-)M: SSE, dijalog Produži +15 / +30 / +60 min ili tačno vreme
+      opt korisnik produži
+        M->>API: POST /api/schedule/{id}/extend {end}
+        alt nema preklapanja
+          API-->>M: 200 novi kraj, upozorenje ponovo pred novi kraj
+        else preklapa se sa sledećim terminom
+          API-->>M: 400 SCHEDULE_INVALID, dijalog ostaje
+        end
+      end
+      Note over REM: na kraju termina (eventualno produženog)
       REM->>PVR: stop() + čuvanje pod zadatim nazivom
     else Otkaži (ESC)
       REM->>STO: ukloni termin
@@ -480,7 +491,7 @@ Slika za slajd: [`diagrams/seq_SEQ-6.png`](./diagrams/seq_SEQ-6.png)
 
 ## 8. ST-1 — Stanja aplikacije (ekrani i tasteri)
 
-Model za `KeyRouter`: u svakom stanju su definisani tasteri i prelazi; `ESC` je uvek korak nazad za tačno jedan nivo. `SCHEDULE_REMINDER` otvara dijalog preko svakog stanja.
+Model za `KeyRouter`: u svakom stanju su definisani tasteri i prelazi; `ESC` je uvek korak nazad za tačno jedan nivo. `SCHEDULE_REMINDER` i `SCHEDULE_END_REMINDER` otvaraju dijalog preko svakog stanja.
 
 Sledljivost: `REQ-19` i svi UI zahtevi; `TR-SW-26`.
 
@@ -558,6 +569,8 @@ stateDiagram-v2
   note right of LiveTV
     SCHEDULE_REMINDER otvara dijalog
     "Pređi / Otkaži" preko svakog stanja.
+    SCHEDULE_END_REMINDER otvara dijalog
+    "Produži" preko svakog stanja.
     ESC je uvek korak nazad za tačno jedan nivo.
   end note
 ```

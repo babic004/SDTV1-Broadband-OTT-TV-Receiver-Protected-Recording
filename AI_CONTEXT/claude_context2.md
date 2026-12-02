@@ -196,3 +196,32 @@ Svi: 25 fps, H.264 Main `yuv420p`, GOP 50 (2 s), `-sc_threshold 0` → segmenti 
 * **Mermaid render:** `mmdc -p pp.json` gde je `pp.json = {"executablePath":"/usr/bin/google-chrome","args":["--no-sandbox"]}`; SVG sa `--no-font-embed`, PNG sa `--size <najveća dimenzija starog PNG-a>`. **`;` u Mermaid porukama/napomenama prekida parser.** Posle rendera pogledati sliku.
 * **Izmene specifikacije:** Python skripta sa listom (stari tekst, novi tekst, očekivan broj pojavljivanja) koja ništa ne upisuje ako ijedna zamena promaši.
 * Pre `run_demo.sh` posle izmene middleware-a nije potrebno ručno prevođenje.
+
+---
+
+## 9. Produženje zakazanog snimanja pred kraj (02.12.2026., grana `dusko_zakazivanje` od `dusko_ABR`)
+
+* **Zahtev korisnika:** zakazano snimanje (npr. utakmica) — korisnik dođe tokom snimanja; ako ode u produžetke, pred kraj može da pomeri vreme kraja.
+* **Odluke (Q-133):** 60 s pre kraja dijalog „Zakazano snimanje ističe za minut” sa odbrojavanjem; brzi izbori `+15/+30/+60 min` (← →) i polje za tačno vreme `HH:MM` (↓); `ENTER` produžava, `ESC`/isteklo odbrojavanje = kraj u zakazano vreme; upozorenje se ponavlja pred novi kraj (više produženja); **preklapanje sa sledećim zakazanim terminom se odbija uz poruku**; upozorenje se ne prikazuje ako je zakazani snimak ručno zaustavljen.
+* **Kod:** `mw/reminder.{h,cpp}` (`endReminded`, SSE `SCHEDULE_END_REMINDER`, `Reminder::extend`, callback „da li snimak još traje”), `mw/receiver.{h,cpp}` (`scheduleExtend`), `api/web_control_api.cpp` (`POST /api/schedule/{id}/extend`), `web/js/screens/dialogs.js` (`ExtendDialog`), `main.js`, `model.js`, `app.css`.
+* **Provera:** `ctest` 24/24; izolovani E2E u stvarnom vremenu 13/13 (upozorenje 60 s pre kraja, +30 odbijeno zbog preklapanja, tačno vreme prihvaćeno, snimanje traje posle prvobitnog kraja, upozorenje ponovo pred novi kraj, ESC → kraj tačno u novo vreme). Napomena: „Pređi” u upozorenju pred početak pokreće snimanje odmah (REQ-46).
+* **Specifikacija:** REQ-50, US-20, UC-05 (korak 5, A5), TR-SW-24/28, `interfaces.md` (ruta + SSE), SEQ-6 i ST-1 (sa slikama), TC-55, matrica (REQ 50, TC 55), Q-133.
+
+## 10. Zakazivanje za sutra i preko ponoći (02.12.2026., ista grana `dusko_zakazivanje`)
+
+* **Uzrok:** samo Web UI forma (`web/js/screens/settings.js`): datum je morao biti tačno `DD.MM.YYYY` (`03.12.2026.` sa tačkom → greška), a kraj je uvek bio istog dana kao početak (`23:00`–`01:00` → „Kraj mora biti posle početka”). Middleware je ispravan (API sa punim datumima je radio).
+* **Ispravka:** `parseDateInput` (`DD.MM.YYYY[.]`, `D.M[.]`, `danas`, `sutra`, provera nepostojećih datuma, prošli `D.M.` → sledeća godina), `scheduleRange` (kraj pre početka → sledeći dan, isti → greška), `rangeText` u potvrdi i listi (`02.12. 23:00 – 03.12. 01:00`).
+* **Provera:** 16/16 provera logike (uklj. 31.12. → 01.01., 31.02. nevažeći); forma u pregledaču: 5 načina za sutra/preko ponoći zakazano, `22:00–22:00` odbijeno, lista i `GET /api/schedule` tačni.
+* **Specifikacija:** REQ-43, UC-05 korak 1, TC-43 korak 3, Q-134.
+
+## 11. Upozorenje „malo prostora” (02.12.2026., ista grana)
+
+* **Odluka korisnika (Q-135):** samo upozorenje kada oprezna procena preostalog snimanja (1080p, kao u Podešavanjima) padne ispod 60 min — jednom po snimku; ostale uočene rupe korisnik nije tražio da se rešavaju (npr. zakazano snimanje koje ne može da počne zbog prostora se samo loguje, bez obaveštenja; produženje ne proverava prostor).
+* **Kod:** `util/config.{h,cpp}` + `config/receiver.json` (`storage.warn_free_minutes: 60`), `mw/pvr_control.{h,cpp}` (`spaceWarned_`, SSE `REC_SPACE_LOW`), `web/js/main.js` (poruka 6 s).
+* **Provera:** izolovano (prag podignut da procena bude ~30 / ~120 min): pri ~29 min jedna poruka „Malo prostora za snimanje: ostalo još oko 29 min” odmah po početku, pri ~119 min ništa; `ctest` 24/24.
+* **Uočeno, nije menjano:** tekstovi poruka o prostoru u kodu i u REQ-24 se razlikuju („Nema dovoljno prostora (potrebno najmanje 500 MB)” / „Nedovoljno prostora za snimanje”).
+
+## 12. Produženje bilo kada tokom zakazanog snimanja (02.12.2026., ista grana)
+
+* *Zakazana snimanja*: termin u toku označen `● snima se`; `ENTER` → `ExtendDialog` u režimu `manual` (naslov „Produži zakazano snimanje”, bez odbrojavanja, `ESC` = nazad, posle uspeha lista se osvežava); budući termini — `ENTER` i dalje otkazuje. Middleware nije menjan (`extend` je i ranije radio u bilo kom trenutku i ponovo naoružava upozorenje pred novi kraj).
+* **Provera:** izolovani E2E 10/10. **Specifikacija:** REQ-44, REQ-50, UC-05 A5, TC-55 korak 5, Q-133 (dopuna).

@@ -1,7 +1,7 @@
 // Podešavanja (S): Video, Audio, Recordings, Log Out (UC-08; REQ-35, REQ-39..REQ-44).
 import { Screen } from '../router.js';
 import { el, toast } from '../ui.js';
-import { ConfirmDialog, FormDialog } from './dialogs.js';
+import { ConfirmDialog, ExtendDialog, FormDialog } from './dialogs.js';
 import { RecordingsScreen } from './recordings.js';
 
 const CATEGORIES = ['Video', 'Audio', 'Recordings', 'Log Out'];
@@ -125,6 +125,57 @@ export class SettingsScreen extends Screen {
 // ---------------------------------------------------------------- zakazivanje (REQ-43, REQ-44)
 function pad(n) { return String(n).padStart(2, '0'); }
 
+// Datum iz forme za zakazivanje: "03.12.2026", "03.12.2026.", "3.12.", "3.12" (tekuća godina; ako je taj dan
+// već prošao — sledeća) ili "danas" / "sutra". Vraća ponoć tog dana ili null (REQ-43, Q-134).
+export function parseDateInput(text, now = new Date()) {
+  const t = text.trim().toLowerCase();
+  const today = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+  if (t === 'danas') return today;
+  if (t === 'sutra') return new Date(today.getFullYear(), today.getMonth(), today.getDate() + 1);
+  const m = t.match(/^(\d{1,2})\.(\d{1,2})(?:\.(\d{4}))?\.?$/);
+  if (!m) return null;
+  const day = Number(m[1]), month = Number(m[2]);
+  let d = new Date(m[3] ? Number(m[3]) : now.getFullYear(), month - 1, day);
+  if (d.getMonth() !== month - 1 || d.getDate() !== day) return null;      // npr. 31.02.
+  if (!m[3] && d < today) d = new Date(d.getFullYear() + 1, month - 1, day); // "5.1." u decembru = sledeće godine
+  return d;
+}
+
+// "HH:MM" → [h, m] ili null.
+function parseTimeInput(text) {
+  const m = text.trim().match(/^(\d{1,2}):(\d{2})$/);
+  if (!m || Number(m[1]) > 23 || Number(m[2]) > 59) return null;
+  return [Number(m[1]), Number(m[2])];
+}
+
+// Termin iz forme: kraj koji je na satu pre početka je SLEDEĆEG dana (npr. 23:00–01:00 = 2 h preko ponoći).
+export function scheduleRange(dateText, startText, endText, now = new Date()) {
+  const day = parseDateInput(dateText, now), s = parseTimeInput(startText), e = parseTimeInput(endText);
+  if (!day || !s || !e) throw new Error('Neispravan format datuma ili vremena');
+  const start = new Date(day.getFullYear(), day.getMonth(), day.getDate(), s[0], s[1]);
+  const end = new Date(day.getFullYear(), day.getMonth(), day.getDate(), e[0], e[1]);
+  if (end.getTime() === start.getTime()) throw new Error('Kraj mora biti posle početka');
+  if (end < start) end.setDate(end.getDate() + 1);
+  return { start, end };
+}
+
+function isoLocal(d) { return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`; }
+function shortDate(d) { return `${pad(d.getDate())}.${pad(d.getMonth() + 1)}.`; }
+function hm(d) { return `${pad(d.getHours())}:${pad(d.getMinutes())}`; }
+
+// „03.12. 20:00 – 21:00”, a preko ponoći „03.12. 23:00 – 04.12. 01:00”.
+export function rangeText(start, end) {
+  const sameDay = start.toDateString() === end.toDateString();
+  return `${shortDate(start)} ${hm(start)} – ${sameDay ? '' : shortDate(end) + ' '}${hm(end)}`;
+}
+
+function fromIso(iso) {
+  const [d, t] = iso.split('T');
+  const [y, mo, da] = d.split('-').map(Number);
+  const [h, mi] = t.split(':').map(Number);
+  return new Date(y, mo - 1, da, h, mi);
+}
+
 function scheduleDialog(app) {
   const now = new Date(Date.now() + 5 * 60 * 1000);
   const end = new Date(now.getTime() + 15 * 60 * 1000);
@@ -132,21 +183,18 @@ function scheduleDialog(app) {
   const channel = app.currentChannel();
   return new FormDialog(app, 'Zakaži snimanje', [
     { key: 'channel', label: `Broj kanala (${app.state.channels.map((c) => `${c.number} ${c.name}`).join(', ')})`, value: channel ? String(channel.number) : '1' },
-    { key: 'date', label: 'Datum (DD.MM.YYYY)', value: date },
-    { key: 'start', label: 'Početak (HH:MM)', value: `${pad(now.getHours())}:${pad(now.getMinutes())}` },
-    { key: 'end', label: 'Kraj (HH:MM)', value: `${pad(end.getHours())}:${pad(end.getMinutes())}` },
+    { key: 'date', label: 'Datum (DD.MM.YYYY, „danas” ili „sutra”)', value: date },
+    { key: 'start', label: 'Početak (HH:MM)', value: hm(now) },
+    { key: 'end', label: 'Kraj (HH:MM — ako je pre početka, sledećeg dana)', value: hm(end) },
     { key: 'name', label: 'Naziv snimka (prazno = podrazumevani)', value: '' },
     { key: 'location', label: 'Interna lokacija', value: app.state.settings.default_location || 'recordings' },
   ], async (v) => {
     const ch = app.state.channels.find((c) => String(c.number) === v.channel);
     if (!ch) throw new Error('Kanal ne postoji');
-    const m = v.date.match(/^(\d{1,2})\.(\d{1,2})\.(\d{4})$/);
-    if (!m || !/^\d{1,2}:\d{2}$/.test(v.start) || !/^\d{1,2}:\d{2}$/.test(v.end)) throw new Error('Neispravan format datuma ili vremena');
-    const day = `${m[3]}-${pad(m[2])}-${pad(m[1])}`;
-    const hm = (t) => t.split(':').map((x) => pad(x)).join(':');
-    await app.model.scheduleAdd({ channel_id: ch.channel_id, start: `${day}T${hm(v.start)}`, end: `${day}T${hm(v.end)}`,
+    const range = scheduleRange(v.date, v.start, v.end);
+    await app.model.scheduleAdd({ channel_id: ch.channel_id, start: isoLocal(range.start), end: isoLocal(range.end),
       name: v.name, location: v.location });
-    toast('Snimanje je zakazano');
+    toast(`Snimanje je zakazano: ${rangeText(range.start, range.end)}`, false, 3000);
   });
 }
 
@@ -180,16 +228,22 @@ class ScheduledList extends Screen {
     this.items.forEach((s, i) => {
       const row = el('div', 'row' + (i === this.focus ? ' focus' : ''));
       row.style.gridTemplateColumns = '1fr 2fr';
-      row.append(el('span', null, s.channel_name), el('span', null, `${s.start.replace('T', ' ')} – ${s.end.slice(11)} ${s.name || ''}`));
+      const recording = s.state === 'recording';
+      row.append(el('span', null, (recording ? '● snima se · ' : '') + s.channel_name),
+        el('span', null, `${rangeText(fromIso(s.start), fromIso(s.end))} ${s.name || ''}`));
       this.root.appendChild(row);
     });
-    this.root.appendChild(el('div', 'hint', '↑ ↓ — izbor · ENTER — otkaži termin · ESC — nazad'));
+    this.root.appendChild(el('div', 'hint', '↑ ↓ — izbor · ENTER — otkaži termin (za snimanje u toku: produži) · ESC — nazad'));
   }
   onKey(key) {
     if (!this.items.length) return false;
     if (key === 'up' || key === 'down') { this.focus = (this.focus + (key === 'down' ? 1 : -1) + this.items.length) % this.items.length; this.reload(); return true; }
     if (key === 'enter') {
       const item = this.items[this.focus];
+      if (item.state === 'recording') {        // REQ-50: produženje bilo kada tokom zakazanog snimanja
+        this.app.router.push(new ExtendDialog(this.app, item, { manual: true, onDone: () => this.reload() }));
+        return true;
+      }
       this.app.router.push(new ConfirmDialog(this.app, 'Otkazivanje', `Otkazati zakazano snimanje (${item.channel_name}, ${item.start.replace('T', ' ')})?`,
         async () => { await this.app.model.scheduleCancel(item.schedule_id); this.reload(); }));
       return true;

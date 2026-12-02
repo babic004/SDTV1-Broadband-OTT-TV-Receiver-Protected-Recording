@@ -3,7 +3,7 @@
 **Dokument:** Ugovori interfejsa, formati, portovi i konfiguracija (*Interfaces & Configuration*)  
 **Oznaka projekta:** O03 | **Grupa:** G7 (Grupa 7)  
 **Članovi tima:** Obradović Duško (RA 40/2023), Stevanović Siniša (RA 58/2023), Babić Nikola (RA 94/2023)  
-**Datum:** 02.12.2026. | **Verzija:** 0.4
+**Datum:** 02.12.2026. | **Verzija:** 0.6
 
 ---
 
@@ -146,6 +146,7 @@ Alat upisuje medije u `headend/media/<channel_id>/` (isti raspored kao CH1–CH4
 | Delete | `DELETE /api/recordings/{id}` | — | `200` · `409 RECORDING_ACTIVE` |
 | Podešavanja | `GET /api/settings` · `PUT /api/settings` | ceo objekat podešavanja | `200` |
 | Zakazivanje | `GET /api/schedule` · `POST /api/schedule` · `DELETE /api/schedule/{id}` | `{"channel_id","start","end","name","location"}` | `201` · `400 SCHEDULE_INVALID` sa razlogom |
+| Produženje termina | `POST /api/schedule/{id}/extend` | `{"end": "2026-12-03T22:15"}` (lokalno vreme) | `200` termin sa novim `end` · `400 SCHEDULE_INVALID` (nije posle sadašnjeg kraja, preklapanje) · `409 NOT_RECORDING` (snimanje je završeno) — `REQ-50` |
 
 ### 4.1 SSE događaji (`GET /api/events`)
 
@@ -159,8 +160,10 @@ Format: `event: <IME>` + `data: <JSON>`.
 | `KEY_ERROR` | `{"recording_id","code":"ERR_KEY_MISSING"/"ERR_KEY_INVALID"}` |
 | `REC_STATUS` | `{"state":"recording"/"paused"/"stopped","recording_id","name"}` |
 | `REC_DISK_LOW` | `{"free_mb"}` |
+| `REC_SPACE_LOW` | `{"free_mb","free_minutes"}` — tokom snimanja procena preostalog snimanja pala je ispod `storage.warn_free_minutes`; jednom po snimku, UI prikazuje „Malo prostora za snimanje: ostalo još oko N min” (Q-135) |
 | `OP_DONE` / `OP_FAILED` | `{"request_id","op","recording_id", ...}` |
 | `SCHEDULE_REMINDER` | `{"schedule_id","channel_id","start","seconds_left":60}` |
+| `SCHEDULE_END_REMINDER` | `{"schedule_id","channel_id","channel_name","name","end","seconds_left":60}` — 60 s pre kraja termina koji se snima; UI prikazuje dijalog „Zakazano snimanje ističe za minut” sa produženjem (`REQ-50`) |
 | `CHANNELS_UPDATED` | `{"channels": [...], "from_cache": false}` — nova lista kanala posle `POST /api/channels/refresh`; UI zadržava tekući kanal (`TR-SW-29`) |
 | `QUALITY_CHANGED` | `{"channel_id","rep_id":"v720","width":1280,"height":720,"label":"720p","reason":"network"/"recovered"/"manual","auto":true,"cap_height":0,"estimate_kbps","levels":[1080,720,540,360]}` — middleware je promenio kvalitet Live-a; UI prelazi na isti kvalitet, a za `reason = network` uz pad prikazuje obaveštenje 3 s (`TR-SW-30`) |
 
@@ -231,6 +234,8 @@ Sve putanje, portovi i vremenske konstante middleware-a nalaze se u **jednom faj
 | `paths.channel_cache` | `state/channels_cache.json` | Keš liste kanala (30 min) |
 | `paths.schedule` | `state/schedule.json` | Zakazana snimanja |
 | `paths.logs` | `logs/` | `mw.log` (Q-48) |
+| `storage.min_free_mb` | `500` | Prag ispod kog se snimanje ne pokreće / zaustavlja (`REQ-24`) |
+| `storage.warn_free_minutes` | `60` | Upozorenje kada procena preostalog snimanja padne ispod ovoliko minuta (Q-135) |
 
 **Interna lokacija (Q-60, Q-61):** svaka putanja čiji `realpath` leži **unutar `data_root`**. Sve van njega (uključujući `/media`, `/run/media`, `/mnt`) smatra se eksternom i odbija se sa `400 EXTERNAL_PATH`. U dijalozima korisnik kuca putanju relativnu u odnosu na `data_root` (npr. `recordings/emisije`).
 

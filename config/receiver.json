@@ -37,6 +37,7 @@
   },
 
   "storage": {
-    "min_free_mb": 500
+    "min_free_mb": 500,
+    "warn_free_minutes": 60
   }
 }

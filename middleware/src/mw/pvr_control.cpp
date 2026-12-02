@@ -223,6 +223,7 @@ OpResult PvrControl::start(const std::string& owner, const ChannelInfo& channel,
   active_ = meta;
   state_ = RecState::Recording;
   needNewPeriod_ = true;
+  spaceWarned_ = false;
   lastLiveNumber_ = -1;
   nextLocalKeyId_ = -1;
   LOG_INFO("PVR", "snimanje počelo: " << meta.name << " (" << meta.id << ") → " << meta.dir.string());
@@ -428,9 +429,19 @@ void PvrControl::writeLiveSegment(const LiveSegment& seg) {
     appendSegment(*period, video, audio, seg.channelId, localKey_);
   }
 
-  if (storage_.freeMegabytes(active_->dir) < config_.minFreeMb) {          // REQ-24
-    events_.publish("REC_DISK_LOW", {{"free_mb", storage_.freeMegabytes(active_->dir)}});
+  int64_t freeMb = storage_.freeMegabytes(active_->dir);
+  if (freeMb < config_.minFreeMb) {                                         // REQ-24
+    events_.publish("REC_DISK_LOW", {{"free_mb", freeMb}});
     finishRecording("disk_low");
+    return;
+  }
+  // Rano upozorenje (Q-135): oprezna procena preostalog snimanja (isto kao „Slobodna memorija ~min” u
+  // Podešavanjima, računato za 1080p) pala je ispod praga — jednom po snimku.
+  int64_t freeMinutes = int64_t(double(freeMb - config_.minFreeMb) / kMegabytesPerMinute);
+  if (!spaceWarned_ && freeMinutes < config_.warnFreeMinutes) {
+    spaceWarned_ = true;
+    LOG_WARN("PVR", "malo prostora: još oko " << freeMinutes << " min snimanja (" << freeMb << " MB)");
+    events_.publish("REC_SPACE_LOW", {{"free_mb", freeMb}, {"free_minutes", freeMinutes}});
   }
 }
 

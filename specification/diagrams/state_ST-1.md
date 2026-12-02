@@ -1,6 +1,6 @@
 # ST-1 — Stanja aplikacije (ekrani i tasteri)
 
-Model za `KeyRouter`: u svakom stanju su definisani tasteri i prelazi; `ESC` je uvek korak nazad za tačno jedan nivo. `SCHEDULE_REMINDER` otvara dijalog preko svakog stanja.  
+Model za `KeyRouter`: u svakom stanju su definisani tasteri i prelazi; `ESC` je uvek korak nazad za tačno jedan nivo. `SCHEDULE_REMINDER` i `SCHEDULE_END_REMINDER` otvaraju dijalog preko svakog stanja.  
 Sledljivost: `REQ-19` i svi UI zahtevi; `TR-SW-26`. Opis: [sequence_state_diagrams.md](../sequence_state_diagrams.md).
 
 ```mermaid
@@ -77,6 +77,8 @@ stateDiagram-v2
   note right of LiveTV
     SCHEDULE_REMINDER otvara dijalog
     "Pređi / Otkaži" preko svakog stanja.
+    SCHEDULE_END_REMINDER otvara dijalog
+    "Produži" preko svakog stanja.
     ESC je uvek korak nazad za tačno jedan nivo.
   end note
 ```

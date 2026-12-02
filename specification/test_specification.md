@@ -3,7 +3,7 @@
 **Dokument:** Specifikacija i plan provere (*Test Specification & Verification Plan*)  
 **Oznaka projekta:** O03 | **Grupa:** G7 (Grupa 7)  
 **Članovi tima:** Obradović Duško (RA 40/2023), Stevanović Siniša (RA 58/2023), Babić Nikola (RA 94/2023)  
-**Datum:** 02.12.2026. | **Verzija:** 1.11
+**Datum:** 02.12.2026. | **Verzija:** 1.15
 
 ---
 
@@ -64,7 +64,7 @@ Ključ se menja na svakih $16\text{ s}$ (8 segmenata od 2 s; Q-22). Slučajevi k
 
 ---
 
-## 3. Detaljni test slučajevi (`TC-01`–`TC-54`)
+## 3. Detaljni test slučajevi (`TC-01`–`TC-55`)
 
 ### 3.1 Autentifikacija, sesija i Live TV prijem (`TC-01`–`TC-07`)
 
@@ -316,7 +316,8 @@ Ključ se menja na svakih $16\text{ s}$ (8 segmenata od 2 s; Q-22). Slučajevi k
 * **Koraci:**
   1. Postaviti raspoloživi prostor na $499\text{ MB}$ i pritisnuti `R`.
   2. Postaviti prostor na $505\text{ MB}$, pokrenuti snimanje (`R`) i tokom snimanja popuniti prostor tako da padne ispod $500\text{ MB}$.
-* **Očekivani rezultat:** (1) Snimanje se odbija uz poruku **"Nedovoljno prostora za snimanje"**; (2) pri padu ispod $500\text{ MB}$ emituje se `REC_DISK_LOW`, snimanje se automatski zaustavlja, dotadašnji snimak i `.keys.json` ostaju sačuvani i prikazuje se **"Snimanje prekinuto: nedovoljno prostora. Snimak je sačuvan do ovog trenutka."**.
+  3. Postaviti prostor tako da *Slobodna memorija* pokazuje oko 30 min (npr. `storage.min_free_mb` = slobodno − 1000 MB u test konfiguraciji) i pokrenuti snimanje; ponoviti sa oko 120 min.
+* **Očekivani rezultat:** (1) Snimanje se odbija uz poruku **"Nedovoljno prostora za snimanje"**; (2) pri padu ispod $500\text{ MB}$ emituje se `REC_DISK_LOW`, snimanje se automatski zaustavlja, dotadašnji snimak i `.keys.json` ostaju sačuvani i prikazuje se **"Snimanje prekinuto: nedovoljno prostora. Snimak je sačuvan do ovog trenutka."**; (3) pri ~30 min odmah po početku snimanja jednom se prikazuje **"Malo prostora za snimanje: ostalo još oko 29 min"** (broj odgovara *Slobodnoj memoriji* u Podešavanjima), emituje se `REC_SPACE_LOW`, a snimanje se nastavlja; pri ~120 min upozorenja nema.
 * **Stvarni rezultat i dokaz:** *Očekivani dokazi:* `CTest` za `I_StoragePAL` + sistemski log i screenshot. | **Status:** `nije izvršeno`
 
 #### TC-25 — Pauziranje i nastavljanje snimanja (`SPACE`)
@@ -511,7 +512,8 @@ Ključ se menja na svakih $16\text{ s}$ (8 segmenata od 2 s; Q-22). Slučajevi k
 * **Koraci:**
   1. Testirati 5 negativnih slučajeva: (1) početak u prošlosti, (2) kraj pre/jednak početku, (3) prostor $< 500\text{ MB}$, (4) eksterna putanja `/media/usb`, (5) preklapajući termin `18:15–18:45`.
   2. Uneti validan budući termin `19:00–19:10` i potvrditi na `ENTER`.
-* **Očekivani rezultat:** Svih 5 nevalidnih unosa se odbija uz jasnu poruku greške; validan termin se perzistira na disk i pojavljuje u listi zakazanih snimanja.
+  3. Zakazati termin za sutra sa datumom upisanim kao `DD.MM.YYYY.`, `D.M.` i `sutra`; zatim termin `danas 23:00–01:00` (preko ponoći) i termin sa istim početkom i krajem (`22:00–22:00`).
+* **Očekivani rezultat:** Svih 5 nevalidnih unosa se odbija uz jasnu poruku greške; validan termin se perzistira na disk i pojavljuje u listi zakazanih snimanja; (3) svi oblici datuma za sutra se prihvataju; `23:00–01:00` se zakazuje do `01:00` sledećeg dana (potvrda i lista: `DD.MM. 23:00 – DD.MM. 01:00`, `GET /api/schedule` sa krajem sledećeg dana), a `22:00–22:00` se odbija porukom **"Kraj mora biti posle početka"**.
 * **Stvarni rezultat i dokaz:** *Očekivani dokazi:* `CTest` za 5 pravila `Reminder` modula + screenshot. | **Status:** `nije izvršeno`
 
 #### TC-44 — Lista i otkazivanje zakazanih termina
@@ -633,6 +635,20 @@ Ključ se menja na svakih $16\text{ s}$ (8 segmenata od 2 s; Q-22). Slučajevi k
 * **Očekivani rezultat:** snimanje se ne prekida; `recording.json` ima više Perioda sa različitim `height` (npr. 1080 → 360 → 540); reprodukcija radi u svakom delu u njegovoj rezoluciji.
 * **Stvarni rezultat i dokaz:** *Očekivani dokazi:* sadržaj `recording.json`, screenshot reprodukcije. | **Status:** `nije izvršeno`
 
+### 3.10 Produženje zakazanog snimanja (`TC-55`)
+
+#### TC-55 — Produženje zakazanog snimanja pred kraj (npr. produžeci utakmice)
+* **Tip testa:** Sistemski + Prihvatanje | **Zahtevi:** `REQ-50`, `REQ-46`, `REQ-43`, `TR-SW-28`
+* **Preduslovi i ulaz:** Prijavljen korisnik; zakazan termin na `CH1` od `T` do `T + 2 min` i drugi termin na `CH2` od `T + 12 min`.
+* **Koraci:**
+  1. Sačekati početak snimanja (`Pređi` ili isticanje odbrojavanja).
+  2. Kada se 60 s pre kraja pojavi dijalog, izabrati `+30 min` (`→`) i pritisnuti `ENTER`.
+  3. Strelicom `↓` preći u polje, uneti kraj + 2 min (`HH:MM`) i pritisnuti `ENTER`.
+  4. Sačekati prvobitni kraj; zatim, kada se 60 s pre novog kraja ponovo pojavi dijalog, pritisnuti `ESC`.
+  5. Ponoviti zakazivanje (kraj ≥ 5 min posle početka, sledeći termin 20 min posle kraja); dok snimanje traje (pre poslednjeg minuta) otvoriti `S` → `Recordings` → `Zakazana snimanja`, izabrati termin u toku i pritisnuti `ENTER`; probati `+30 min`, pa `+15 min`; na budućem terminu pritisnuti `ENTER`.
+* **Očekivani rezultat:** (1) snimanje počinje; dijalog **"Zakazano snimanje ističe za minut"** sa odbrojavanjem, kanalom, nazivom, vremenom kraja, izborima `+15/+30/+60 min` i poljem za tačno vreme pojavljuje se 60 s pre kraja; (2) `+30 min` se odbija porukom **"Termin se preklapa sa postojećim zakazanim snimanjem."**, dijalog ostaje; (3) prikazuje se **"Snimanje je produženo do `HH:MM`"**, `GET /api/schedule` vraća novi `end`; (4) snimanje traje i posle prvobitnog kraja, upozorenje se ponavlja pred novi kraj, `ESC` ga zatvara, a snimanje se završava u novo vreme kraja u jedan snimak bez prekida; (5) termin u toku je označen sa `● snima se`, `ENTER` otvara **"Produži zakazano snimanje"** bez odbrojavanja, `+30 min` se odbija zbog preklapanja, `+15 min` se prihvata i lista odmah prikazuje novi kraj; `ENTER` na budućem terminu i dalje nudi otkazivanje.
+* **Stvarni rezultat i dokaz:** *Očekivani dokazi:* log middleware-a (`SCHEDULE_END_REMINDER`, `produženo: … do …`, `snimanje završeno`), screenshot dijaloga i poruka, trajanje snimka. | **Status:** `nije izvršeno`
+
 ---
 
 ## 4. Scenario za ponovljivu 5-minutnu demonstraciju uživo (HDMI + projektor)
@@ -660,4 +676,5 @@ Pred odbranu (03.12.2026.) izvršava se sledeći provereni redosled bez dodatnog
 | Pogrešan ključ i snimanje neenkriptovanog kanala | `TC-49`–`TC-50` | 2 | 0 | 0 | 2 | 0 |
 | Dodavanje kanala tokom rada | `TC-51` | 1 | 0 | 0 | 1 | 0 |
 | Kvalitet slike (adaptive streaming) | `TC-52`–`TC-54` | 3 | 0 | 0 | 3 | 0 |
-| **UKUPNO** | **`TC-01`–`TC-54`** | **54** | **0** | **0** | **54** | **0** |
+| Produženje zakazanog snimanja | `TC-55` | 1 | 0 | 0 | 1 | 0 |
+| **UKUPNO** | **`TC-01`–`TC-55`** | **55** | **0** | **0** | **55** | **0** |

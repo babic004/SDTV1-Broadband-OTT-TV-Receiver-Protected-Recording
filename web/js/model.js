@@ -77,6 +77,7 @@ export class Model {
   scheduleAdd(item) { return this.post('/api/schedule', item); }
   scheduleCancel(id) { return this.del(`/api/schedule/${id}`); }
   scheduleDecide(id, action) { return this.post(`/api/schedule/${id}/decision`, { action }); }
+  scheduleExtend(id, end) { return this.post(`/api/schedule/${id}/extend`, { end }); }
 
   // ---- SSE događaji (GET /api/events); EventSource se sam ponovo povezuje
   on(name, handler) {
